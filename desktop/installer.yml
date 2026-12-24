@@ -7,7 +7,7 @@ directories:
 # The build already contains every library it uses, so none are packed separately.
 files:
   - dist/**
-  - desktop/main.js
+  - desktop/*.{js,cjs}
   - package.json
   - LICENSE
   - "!node_modules"

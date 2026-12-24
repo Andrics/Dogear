@@ -8,9 +8,10 @@ Dogear is free and open source. There is no Dogear account, no subscription and 
 
 - **Read anything.** Paste text, or open an e-book (EPUB), subtitles (SRT, VTT), a text file or a saved web page.
 - **See what you know.** New words, words you're learning and words you know look different on every page.
-- **Look words up in place.** Definitions come from Wiktionary or a dictionary you download, sentence translations from MyMemory. You can also save whole phrases.
+- **Look words up in place.** Definitions come from Wiktionary or a dictionary you download, sentence translations from MyMemory, or from DeepL with your own key. You can also save whole phrases.
 - **Download dictionaries.** Get one for each language you want, inside the app, and look words up without internet. Japanese comes with kana and Chinese with pinyin. No dictionary is included, so the app stays small, and removing one frees its space.
 - **Listen.** Your device reads lessons aloud sentence by sentence. If you have a recording, add it. With subtitles, the text follows the audio.
+- **Watch.** Open a video from your device with its subtitles. They scroll along below it, or show as captions on the full screen. Tap a word to look it up, or drag over several to translate them. The video plays from where it is, so it takes no extra space.
 - **Review.** Saved words come back just before you'd forget them, by recalling the meaning or typing the word.
 - **Keep track.** Known words, a daily goal and days in a row.
 - **Switch devices.** Connect your own Dropbox, and your words, lessons and progress follow you between computer and phone. Neither has to be on for the other to catch up.
@@ -59,6 +60,14 @@ You need a Dropbox account. A free one is enough. On each device:
 
 Dogear then syncs by itself while it's open and online. If you use two devices at once, the changes from both are kept, and the latest change to a word wins. Audio you added stays on the device you added it to.
 
+## Translating with DeepL
+
+In the Windows and Android apps, you can add your own [DeepL API key](https://www.deepl.com/pro-api) in **Settings**. The key is encrypted with the protection Windows or Android offers, and only the app itself can use it, to ask DeepL for a translation. The page that shows your lessons can't read it back. It stays out of sync, backups and logs, so add it on each device.
+
+No app can protect a key from harmful software that has already taken over your device. If you suspect that, replace the key in your DeepL account.
+
+The browser version can't use DeepL, because DeepL doesn't answer web pages.
+
 ## Building the Android app
 
 The Android app is the same app, wrapped with [Capacitor](https://capacitorjs.com). You need Android Studio, or a JDK 21 and the Android SDK:
@@ -83,7 +92,7 @@ Run `npm version minor --no-git-tag-version` in a pull request. Merging it build
 
 - The word you tap is sent to Wiktionary, unless a dictionary you downloaded has it. You can turn this off in Settings, and then it's only sent when you ask.
 - Opening Settings checks GitHub for dictionaries, and that is where they are downloaded from.
-- A sentence is sent to MyMemory only when you press Translate.
+- A sentence is sent to MyMemory only when you press Translate, or drag over words while watching a video. With a DeepL key of your own, it goes to DeepL instead, and to MyMemory only for languages DeepL doesn't have.
 - Some voices, depending on your device, read text aloud through the maker's servers.
 - If you connect Dropbox to sync, your words, lessons and progress go to a folder in your own Dropbox.
 
@@ -111,6 +120,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `src/sync`                         | Keeping devices in step through a shared file store, and the Dropbox connection                      |
 | `src/dictionaries.ts`                | Downloading dictionaries, and looking words up in them                                               |
 | `dictionaries`                       | Makes the dictionary files from their original sources                                               |
+| `src/videos.ts`                      | Opening videos from where they are                                                                   |
 | `src/platform.ts`, `src/speech.ts` | What differs between a browser and the apps                                                          |
 | `desktop`                          | The window and installer for Windows                                                                 |
 | `src/data/starters.ts`             | The starter stories                                                                                  |

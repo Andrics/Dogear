@@ -2,8 +2,9 @@
 // desktop browser can't: that it starts, keeps its data, and handles the back button.
 // Run it with `npm run test:android` on a device where the app is freshly installed.
 import assert from 'node:assert/strict'
-import { mkdirSync } from 'node:fs'
-import { _android as android } from '@playwright/test'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { setTimeout as wait } from 'node:timers/promises'
+import { _android as android, type Page } from '@playwright/test'
 
 const pkg = 'io.github.andrics.dogear'
 const shots = 'test-results/android'
@@ -21,6 +22,56 @@ const open = async () => {
     throw error
   })
   return page
+}
+
+const playsVideo = async (page: Page) => {
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 1)
+  // Moving to a place needs the app to serve a part of the file.
+  await page.getByLabel('Position').fill('9')
+  await page.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 9)
+  await page.getByRole('button', { name: 'Pause' }).click()
+}
+
+/** Finds a text or label anywhere on the screen, in other apps too, and gives its middle. */
+const onScreen = async (text: RegExp, seconds = 30) => {
+  let seen: string[] = []
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(1000)) {
+    const xml = String(
+      await device.shell(
+        'uiautomator dump /sdcard/screen.xml >/dev/null 2>&1; cat /sdcard/screen.xml',
+      ),
+    )
+    const nodes = [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => ({
+      labels: [/ text="([^"]*)"/, / content-desc="([^"]*)"/].flatMap(
+        (of) => of.exec(node)?.[1] || [],
+      ),
+      bounds: (/ bounds="([^"]*)"/.exec(node)?.[1]?.match(/\d+/g) ?? []).map(Number),
+    }))
+    seen = nodes.flatMap((node) => node.labels)
+    const found = nodes.find((node) => node.labels.some((label) => text.test(label)))
+    if (found) {
+      const [left = 0, top = 0, right = 0, bottom = 0] = found.bounds
+      return { x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2) }
+    }
+  }
+  throw new Error(`${text} is not on the screen. It shows: ${seen.join(' | ')}`)
+}
+const tapOnScreen = async (text: RegExp, seconds?: number) => {
+  const { x, y } = await onScreen(text, seconds)
+  await device.shell(`input tap ${x} ${y}`)
+}
+
+// The published app can't be driven from here, so this only sees that it starts with the same
+// words in it, and that it is closed to a connected computer.
+if (process.argv.includes('published')) {
+  assert.match(String(await device.shell(`run-as ${pkg} ls 2>&1`)), /not debuggable/)
+  await device.shell(`am start -W -n ${pkg}/.MainActivity`)
+  await onScreen(/^Spanish library$/)
+  await device.screenshot({ path: `${shots}/published.png` })
+  await device.close()
+  console.log('The published app starts, and is closed to a connected computer')
+  process.exit()
 }
 
 try {
@@ -48,8 +99,74 @@ try {
   await device.screenshot({ path: `${shots}/library.png` })
   console.log('The back button closed the word, then the lesson')
 
+  // The first time an app fills the screen, Android explains how to leave, on top of the app.
+  // That note takes the first press of the back button.
+  await device.shell('settings put secure immersive_mode_confirmations confirmed')
+  // Picks a video with Android's own file chooser, which hands over an address, not a copy.
+  await device.push(readFileSync('tests/fixtures/clip.webm'), '/sdcard/Download/clip.webm')
+  await device.shell('touch /sdcard/Download/clip.webm')
+  await device.shell(
+    'content call --uri content://media --method scan_volume --arg external_primary',
+  )
+  const known = await device.shell(
+    'content query --uri content://media/external/video/media --projection _display_name',
+  )
+  assert.match(String(known), /clip\.webm/, `Android doesn't know the video: ${known}`)
+  await page.getByRole('link', { name: 'Add something' }).click()
+  await page.getByLabel(/Open a file/).setInputFiles({
+    name: 'clip.srt',
+    mimeType: 'application/x-subrip',
+    buffer: Buffer.from('1\n00:00:00,500 --> 00:00:11,000\nUn gato en la ventana.\n'),
+  })
+  await page.getByRole('button', { name: 'Choose a video' }).click()
+  // It opens on recent files, which may not list a file that was only just put there.
+  const file = /^clip(\.webm)?$/
+  if (!(await onScreen(file, 8).catch(() => null))) {
+    await tapOnScreen(/^Show roots$/)
+    await device.screenshot({ path: `${shots}/chooser-places.png` })
+    await tapOnScreen(/^Downloads$/)
+  }
+  await onScreen(file)
+  await device.screenshot({ path: `${shots}/chooser.png` })
+  await tapOnScreen(file)
+  await page.getByText('clip.webm').waitFor()
+  await page.getByRole('button', { name: 'Add and watch' }).click()
+  await playsVideo(page)
+  await page.getByRole('button', { name: 'Full screen' }).click()
+  await page.locator('.caption').filter({ hasText: 'Un gato' }).waitFor()
+  await page.waitForFunction(() => innerWidth > innerHeight)
+  await device.screenshot({ path: `${shots}/video.png` })
+  await device.shell('input keyevent KEYCODE_BACK')
+  await page.getByLabel('Scroll with the video').waitFor()
+  assert.match(page.url(), /#\/watch\//, 'The back button left the video')
+  await page.waitForFunction(() => innerWidth < innerHeight)
+  console.log('Played a video on the full screen, sideways')
+
+  // A made-up key goes through Android's key store to DeepL itself, which refuses it.
+  const key = '00000000-test-0000-0000-000000000000:fx'
+  await page.evaluate(() => {
+    location.hash = '#/settings'
+  })
+  await page.getByLabel('DeepL API key').fill(key)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const outcome = page.getByText(/DeepL didn't accept this key|DeepL couldn't be reached/)
+  await outcome.waitFor()
+  console.log(`DeepL: ${await outcome.textContent()}`)
+  const remove = page.getByRole('button', { name: 'Remove the key' })
+  if (await remove.isVisible()) await remove.click()
+  await page.getByLabel('DeepL API key').waitFor()
+  const log = await device.shell('logcat -d')
+  assert(!log.includes(key), "The key is in the phone's log")
+  await page.evaluate(() => {
+    location.hash = '#/library'
+  })
+
   await device.shell(`am force-stop ${pkg}`)
   page = await open()
+  await page.getByRole('link', { name: 'clip', exact: true }).click()
+  await playsVideo(page)
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  console.log('The video still played after a restart')
   await page.getByRole('link', { name: 'La página doblada' }).click()
   await page.locator('.word.s1').first().waitFor()
   await device.screenshot({ path: `${shots}/reopened.png` })

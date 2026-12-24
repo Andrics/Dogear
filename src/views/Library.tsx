@@ -13,6 +13,7 @@ import {
   useVocabulary,
   type Vocabulary,
 } from '../store'
+import { attachVideo, chooseVideo } from '../videos'
 
 export function Library() {
   const { lang } = useSettings()
@@ -21,8 +22,10 @@ export function Library() {
   const recorded = useLiveQuery(
     async () => new Set(await db.recordings.toCollection().primaryKeys()),
   )
+  const filmed = useLiveQuery(async () => new Set(await db.videos.toCollection().primaryKeys()))
   if (!lessons) return null
 
+  const open = (lesson: Lesson) => `#/${filmed?.has(lesson.id) ? 'watch' : 'read'}/${lesson.id}`
   const started = lessons
     .filter((l) => l.furthest > 0 && !l.finishedAt)
     .sort((a, b) => b.openedAt - a.openedAt)[0]
@@ -43,14 +46,14 @@ export function Library() {
         <h1>{language(lang).name} library</h1>
         <a className="button primary" href="#/import">
           <Icon name="plus" />
-          Add something to read
+          Add something
         </a>
       </header>
 
       {started && (
-        <a className="continue" href={`#/read/${started.id}`}>
+        <a className="continue" href={open(started)}>
           <span>
-            Continue reading
+            {filmed?.has(started.id) ? 'Continue watching' : 'Continue reading'}
             <strong lang={lang}>{started.title}</strong>
           </span>
           <Icon name="next" />
@@ -61,8 +64,8 @@ export function Library() {
         <div className="empty">
           <h2>Nothing here yet</h2>
           <p>
-            Paste an article, or open an e-book, a text file or subtitles from a show. Anything in{' '}
-            {language(lang).name} works.
+            Paste an article, or open an e-book, a video, a text file or subtitles from a show.
+            Anything in {language(lang).name} works.
           </p>
         </div>
       )}
@@ -74,7 +77,9 @@ export function Library() {
             key={lesson.id}
             lesson={lesson}
             vocabulary={vocabulary}
+            href={open(lesson)}
             recorded={recorded?.has(lesson.id) ?? false}
+            filmed={filmed?.has(lesson.id) ?? false}
           />
         ))
         if (!course) return <ul key={group[0]?.id}>{rows}</ul>
@@ -109,14 +114,21 @@ export function Library() {
 async function remove(lessons: Lesson[]) {
   const ids = lessons.map((l) => l.id)
   const recordings = await db.recordings.where('lessonId').anyOf(ids).toArray()
+  const videos = await db.videos.where('lessonId').anyOf(ids).toArray()
   await removeLessons(ids)
   toast(lessons.length === 1 ? 'Lesson deleted' : `${lessons.length} lessons deleted`, {
     label: 'Undo',
-    run: () => restoreLessons(lessons, recordings).catch(toastError),
+    run: () => restoreLessons(lessons, recordings, videos).catch(toastError),
   })
 }
 
-function LessonRow(props: { lesson: Lesson; vocabulary: Vocabulary; recorded: boolean }) {
+function LessonRow(props: {
+  lesson: Lesson
+  vocabulary: Vocabulary
+  href: string
+  recorded: boolean
+  filmed: boolean
+}) {
   const { lesson, vocabulary } = props
   const file = useRef<HTMLInputElement>(null)
   const unknown = lesson.vocab.filter((w) => !vocabulary.words.has(w)).length
@@ -134,12 +146,12 @@ function LessonRow(props: { lesson: Lesson; vocabulary: Vocabulary; recorded: bo
 
   return (
     <li className="lesson">
-      <a href={`#/read/${lesson.id}`} lang={lesson.lang}>
+      <a href={props.href} lang={lesson.lang}>
         {lesson.title}
       </a>
       <span className="lesson-facts">
         {read}
-        {props.recorded && ', with audio'}
+        {props.filmed ? ', with video' : props.recorded && ', with audio'}
       </span>
       <span
         className="mix"
@@ -161,6 +173,20 @@ function LessonRow(props: { lesson: Lesson; vocabulary: Vocabulary; recorded: bo
           </button>
           <button type="button" onClick={() => file.current?.click()}>
             {props.recorded ? 'Replace audio' : 'Add audio'}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              chooseVideo()
+                .then(async (video) => {
+                  if (!video) return
+                  await attachVideo(lesson.id, video)
+                  go(`watch/${lesson.id}`)
+                })
+                .catch(toastError)
+            }
+          >
+            {props.filmed ? 'Replace video' : 'Add video'}
           </button>
           <button type="button" onClick={() => remove([lesson]).catch(toastError)}>
             Delete

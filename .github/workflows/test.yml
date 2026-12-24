@@ -125,12 +125,17 @@ jobs:
           export DOGEAR_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
           unset KEYSTORE_BASE64
           ./gradlew assembleDebug --no-daemon --no-configuration-cache
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          mkdir -p "$RUNNER_TEMP/tested"
+          mv "$apk" "$RUNNER_TEMP/tested/app-debug.apk"
+          # The same app again, but closed to anyone who connects a computer. This one is published.
+          DOGEAR_PUBLISH=true ./gradlew assembleDebug --no-daemon --no-configuration-cache
 
           # An app signed with any other key could never be updated, so make sure of it.
           expected="$(keytool -exportcert -alias dogear -keystore "$DOGEAR_KEYSTORE" \
             -storepass:env DOGEAR_KEYSTORE_PASSWORD | sha256sum | cut -d ' ' -f 1)"
           apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
-          "$apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | tee "$RUNNER_TEMP/signer.txt"
+          "$apksigner" verify --print-certs "$apk" | tee "$RUNNER_TEMP/signer.txt"
           grep -q "$expected" "$RUNNER_TEMP/signer.txt"
       - uses: actions/upload-artifact@v7
         with:
@@ -151,8 +156,10 @@ jobs:
           profile: pixel_7
           disable-animations: true
           script: |
-            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            adb install -r "$RUNNER_TEMP/tested/app-debug.apk"
             npm run test:android
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            npm run test:android -- published
       - uses: actions/upload-artifact@v7
         if: always()
         with:

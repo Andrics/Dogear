@@ -36,6 +36,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // The published app can't be looked into from a computer. The tests need to.
+            debuggable System.getenv('DOGEAR_PUBLISH') == null
+        }
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
