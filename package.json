@@ -5,6 +5,7 @@
   "description": "A free, open source app for learning languages by reading and listening to things you enjoy.",
   "license": "AGPL-3.0-only",
   "type": "module",
+  "main": "desktop/main.js",
   "engines": {
     "node": ">=24"
   },
@@ -20,6 +21,9 @@
     "e2e": "playwright test",
     "test:android": "node tests/android/smoke.ts",
     "start": "npm run build && vite preview --port 4173 --strictPort --open",
+    "desktop": "npm run build && electron .",
+    "desktop:installer": "npm run build && electron-builder --win --config desktop/installer.yml",
+    "test:desktop": "node tests/desktop/smoke.ts",
     "android:sync": "npm run build && cap sync android"
   },
   "dependencies": {
@@ -47,6 +51,8 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
     "typescript": "^7.1.2",

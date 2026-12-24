@@ -1,0 +1,155 @@
+// Uses the desktop program the way a person would, to catch what a browser test can't:
+// that it starts from its own files, keeps its data, and opens links outside.
+//
+//   npm run test:desktop                        the program from this folder, after a build
+//   npm run test:desktop -- Dogear-Setup.exe    on Windows: installs it, updates it, removes it
+//
+// With an installer it replaces an installed Dogear and its data, so use it on a test machine.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
+import { _electron as electron, type Page } from '@playwright/test'
+
+const installer = process.argv[2]
+const shots = 'test-results/desktop'
+mkdirSync(shots, { recursive: true })
+
+const programs = join(process.env.LOCALAPPDATA ?? '', 'Programs')
+const folder = join(programs, 'dogear')
+const program = join(folder, 'Dogear.exe')
+const shortcut = join(process.env.APPDATA ?? '', 'Microsoft/Windows/Start Menu/Programs/Dogear.lnk')
+
+const data = installer
+  ? join(process.env.APPDATA ?? '', 'Dogear')
+  : mkdtempSync(join(tmpdir(), 'dogear-'))
+
+function install() {
+  assert(installer)
+  execFileSync(installer, ['/S'], { timeout: 180_000 })
+  assert(existsSync(program), `Not installed. Programs has: ${readdirSync(programs)}`)
+  assert(existsSync(shortcut), 'No Start menu shortcut')
+}
+
+async function open() {
+  const app = await electron.launch(
+    installer ? { executablePath: program } : { args: ['.', `--user-data-dir=${data}`] },
+  )
+  const page = await app.firstWindow()
+  page.setDefaultTimeout(30_000)
+  page.on('pageerror', (error) => {
+    throw error
+  })
+  return { app, page }
+}
+
+const openStory = (page: Page) => page.getByRole('link', { name: 'La página doblada' }).click()
+
+async function wordIsThere(when: string) {
+  const { app, page } = await open()
+  await openStory(page)
+  await page.locator('.word.s1').first().waitFor()
+  await page.screenshot({ path: `${shots}/${when.replaceAll(' ', '-')}.png` })
+  await app.close()
+  console.log(`The word was still there after ${when}`)
+}
+
+if (installer) {
+  rmSync(data, { recursive: true, force: true })
+  install()
+  console.log('Installed, with a Start menu shortcut')
+}
+
+const { app, page } = await open()
+try {
+  // The stored words belong to this address, and encryption only works in a secure one.
+  assert.equal(await page.evaluate(() => location.origin), 'app://dogear')
+  assert(await page.evaluate(() => isSecureContext && !!crypto.subtle))
+  await page.getByRole('button', { name: 'Español' }).click()
+  await openStory(page)
+  await page
+    .locator('.text [data-t]')
+    .filter({ hasText: /^mercado$/ })
+    .click()
+  await page.getByLabel('Meaning').fill('market')
+  await page.getByLabel('Meaning').press('Enter')
+  await page.locator('.word.s1').first().waitFor()
+  await page.screenshot({ path: `${shots}/word.png` })
+  console.log('Saved a word')
+
+  // Links must open in the browser and leave the window where it is.
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = []
+    Object.assign(globalThis, { opened })
+    shell.openExternal = async (url) => {
+      opened.push(url)
+    }
+  })
+  await page.getByRole('link', { name: 'Wiktionary' }).first().click()
+  await page.evaluate(() => {
+    location.hash = '#/settings'
+  })
+  // An ordinary click would wait for the page to change, which is what must not happen.
+  await page.getByRole('link', { name: 'MyMemory' }).dispatchEvent('click')
+  await wait(1000)
+  const opened = await app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)
+  assert.equal(opened.length, 2, `Opened: ${opened}`)
+  assert.match(opened[0] ?? '', /^https:\/\/en\.wiktionary\.org\/wiki\/mercado/)
+  assert.match(opened[1] ?? '', /^https:\/\/mymemory\.translated\.net/)
+  assert.equal(app.windows().length, 1)
+  assert.match(page.url(), /^app:\/\/dogear\//)
+  console.log('Links opened outside the program')
+
+  // Shows whether the real services answer this address. They can be down, so it's only a note.
+  const answers = await page.evaluate(() =>
+    Promise.all(
+      [
+        'https://en.wiktionary.org/api/rest_v1/page/definition/mercado',
+        'https://api.mymemory.translated.net/get?q=mercado&langpair=es%7Cen',
+      ].map((url) =>
+        fetch(url).then(
+          (response) => `${new URL(url).host} ${response.status}`,
+          (error) => `${new URL(url).host} ${error}`,
+        ),
+      ),
+    ),
+  )
+  console.log(`Services: ${answers.join(', ')}`)
+
+  if (process.platform === 'win32') {
+    const voices = await page.evaluate(async () => {
+      for (let i = 0; i < 20 && !speechSynthesis.getVoices().length; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 250))
+      }
+      return speechSynthesis.getVoices().map((voice) => voice.name)
+    })
+    assert(voices.length > 0, 'No voices for reading aloud')
+    console.log(`Voices: ${voices.join(', ')}`)
+  }
+} catch (error) {
+  await page.screenshot({ path: `${shots}/failure.png` }).catch(() => {})
+  throw error
+} finally {
+  await app.close()
+}
+
+await wordIsThere('a restart')
+
+if (installer) {
+  install()
+  await wordIsThere('an update')
+
+  execFileSync(join(folder, 'Uninstall Dogear.exe'), ['/S'])
+  // The uninstaller hands over to a copy of itself, so it is still working when it returns.
+  for (let i = 0; i < 60 && (existsSync(program) || existsSync(shortcut)); i++) await wait(1000)
+  assert(!existsSync(program), 'The program is still there after uninstalling')
+  assert(!existsSync(shortcut), 'The shortcut is still there after uninstalling')
+  console.log('Uninstalled')
+
+  install()
+  await wordIsThere('installing again')
+} else {
+  rmSync(data, { recursive: true, force: true })
+}

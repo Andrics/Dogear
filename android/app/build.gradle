@@ -1,5 +1,9 @@
 apply plugin: 'com.android.application'
 
+// The version is set in one place, package.json. 1.2.3 becomes version code 10203.
+def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def appVersionParts = appVersion.tokenize('.')*.toInteger()
+
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
@@ -10,12 +14,25 @@ android {
     defaultConfig {
         applicationId "io.github.andrics.dogear"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "0.1.0"
+        versionCode appVersionParts[0] * 10000 + appVersionParts[1] * 100 + appVersionParts[2]
+        versionName appVersion
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // Set by the Test workflow. Without it, Android's own debug key on this computer is used.
+    def keystore = System.getenv('DOGEAR_KEYSTORE')
+    if (keystore) {
+        signingConfigs {
+            debug {
+                storeFile file(keystore)
+                storeType 'PKCS12'
+                storePassword System.getenv('DOGEAR_KEYSTORE_PASSWORD')
+                keyAlias 'dogear'
+                keyPassword System.getenv('DOGEAR_KEYSTORE_PASSWORD')
+            }
         }
     }
     buildTypes {
