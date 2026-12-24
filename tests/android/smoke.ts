@@ -33,25 +33,33 @@ const playsVideo = async (page: Page) => {
   await page.getByRole('button', { name: 'Pause' }).click()
 }
 
-/** Finds a text anywhere on the screen, in other apps too, and gives its middle. */
-const onScreen = async (text: RegExp) => {
+/** Finds a text or label anywhere on the screen, in other apps too, and gives its middle. */
+const onScreen = async (text: RegExp, seconds = 30) => {
   let seen: string[] = []
-  for (let i = 0; i < 30; i++) {
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(1000)) {
     const xml = String(
       await device.shell(
         'uiautomator dump /sdcard/screen.xml >/dev/null 2>&1; cat /sdcard/screen.xml',
       ),
     )
-    const nodes = [...xml.matchAll(/ text="([^"]*)"[^>]* bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)]
-    seen = nodes.flatMap(([, label]) => (label ? [label] : []))
-    const node = nodes.find(([, label]) => text.test(label ?? ''))
-    if (node) {
-      const [left = 0, top = 0, right = 0, bottom = 0] = node.slice(2).map(Number)
+    const nodes = [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => ({
+      labels: [/ text="([^"]*)"/, / content-desc="([^"]*)"/].flatMap(
+        (of) => of.exec(node)?.[1] || [],
+      ),
+      bounds: (/ bounds="([^"]*)"/.exec(node)?.[1]?.match(/\d+/g) ?? []).map(Number),
+    }))
+    seen = nodes.flatMap((node) => node.labels)
+    const found = nodes.find((node) => node.labels.some((label) => text.test(label)))
+    if (found) {
+      const [left = 0, top = 0, right = 0, bottom = 0] = found.bounds
       return { x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2) }
     }
-    await wait(1000)
   }
   throw new Error(`${text} is not on the screen. It shows: ${seen.join(' | ')}`)
+}
+const tapOnScreen = async (text: RegExp, seconds?: number) => {
+  const { x, y } = await onScreen(text, seconds)
+  await device.shell(`input tap ${x} ${y}`)
 }
 
 // The published app can't be driven from here, so this only sees that it starts with the same
@@ -93,6 +101,7 @@ try {
 
   // Picks a video with Android's own file chooser, which hands over an address, not a copy.
   await device.push(readFileSync('tests/fixtures/clip.webm'), '/sdcard/Download/clip.webm')
+  await device.shell('touch /sdcard/Download/clip.webm')
   await device.shell(
     'content call --uri content://media --method scan_volume --arg external_primary',
   )
@@ -107,9 +116,16 @@ try {
     buffer: Buffer.from('1\n00:00:00,500 --> 00:00:11,000\nUn gato en la ventana.\n'),
   })
   await page.getByRole('button', { name: 'Choose a video' }).click()
-  const file = await onScreen(/^clip(\.webm)?$/)
+  // It opens on recent files, which may not list a file that was only just put there.
+  const file = /^clip(\.webm)?$/
+  if (!(await onScreen(file, 8).catch(() => null))) {
+    await tapOnScreen(/^Show roots$/)
+    await device.screenshot({ path: `${shots}/chooser-places.png` })
+    await tapOnScreen(/^Downloads$/)
+  }
+  await onScreen(file)
   await device.screenshot({ path: `${shots}/chooser.png` })
-  await device.shell(`input tap ${file.x} ${file.y}`)
+  await tapOnScreen(file)
   await page.getByText('clip.webm').waitFor()
   await page.getByRole('button', { name: 'Add and watch' }).click()
   await playsVideo(page)
