@@ -94,8 +94,12 @@ try {
   // Picks a video with Android's own file chooser, which hands over an address, not a copy.
   await device.push(readFileSync('tests/fixtures/clip.webm'), '/sdcard/Download/clip.webm')
   await device.shell(
-    'am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/clip.webm',
+    'content call --uri content://media --method scan_volume --arg external_primary',
   )
+  const known = await device.shell(
+    'content query --uri content://media/external/video/media --projection _display_name',
+  )
+  assert.match(String(known), /clip\.webm/, `Android doesn't know the video: ${known}`)
   await page.getByRole('link', { name: 'Add something' }).click()
   await page.getByLabel(/Open a file/).setInputFiles({
     name: 'clip.srt',
