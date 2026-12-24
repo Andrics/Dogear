@@ -1,40 +1,5 @@
-import { expect, type Page, test } from '@playwright/test'
-
-/** Stands in for the dictionary and translation services, so tests never use the network. */
-async function mockServices(page: Page) {
-  await page.route('https://en.wiktionary.org/**', (route) => {
-    const word = decodeURIComponent(route.request().url().split('/').pop() ?? '')
-    if (word !== 'mercado') return route.fulfill({ status: 404, json: {} })
-    return route.fulfill({
-      json: {
-        es: [{ partOfSpeech: 'Noun', definitions: [{ definition: '<a href="/x">market</a>' }] }],
-      },
-    })
-  })
-  await page.route('https://api.mymemory.translated.net/**', (route) =>
-    route.fulfill({
-      json: { responseStatus: 200, responseData: { translatedText: 'A translation' } },
-    }),
-  )
-}
-
-async function begin(page: Page, name = 'Español') {
-  await mockServices(page)
-  await page.goto('/')
-  await page.getByRole('button', { name }).click()
-  await expect(page.getByRole('heading', { name: /library/ })).toBeVisible()
-}
-
-async function openStory(page: Page) {
-  await page.getByRole('link', { name: 'La página doblada' }).click()
-  await expect(page.locator('.text')).toContainText('Todos los sábados')
-}
-
-const word = (page: Page, text: string) =>
-  page
-    .locator('.text [data-t]')
-    .filter({ hasText: new RegExp(`^${text}$`) })
-    .first()
+import { expect, test } from '@playwright/test'
+import { begin, openStory, word } from './helpers'
 
 test.beforeEach(({ page }) => {
   // Any uncaught error fails the test that caused it.

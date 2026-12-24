@@ -13,8 +13,11 @@ export interface Backup {
 }
 
 export interface MergeResult {
+  /** How many lessons and words were added or updated. */
   lessons: number
   terms: number
+  /** Whether anything at all changed on this device. */
+  changed: boolean
 }
 
 /** Recordings are left out, because they would make the file far too big to pass around. */
@@ -100,13 +103,42 @@ export function parseBackup(source: string): Backup {
 }
 
 /**
+ * Two copies of one lesson. The latest change wins, except that opening a lesson or
+ * reading further on either device always counts.
+ */
+function mergeLesson(mine: Lesson, theirs: Lesson): Lesson {
+  const winner = theirs.updatedAt > mine.updatedAt ? theirs : mine
+  const merged = {
+    ...winner,
+    createdAt: Math.min(mine.createdAt, theirs.createdAt),
+    openedAt: Math.max(mine.openedAt, theirs.openedAt),
+  }
+  if (mine.text === theirs.text) {
+    merged.furthest = Math.max(mine.furthest, theirs.furthest)
+    merged.finishedAt = Math.max(mine.finishedAt, theirs.finishedAt)
+  }
+  return merged
+}
+
+function sameLesson(a: Lesson, b: Lesson): boolean {
+  return (
+    a.updatedAt === b.updatedAt &&
+    a.createdAt === b.createdAt &&
+    a.openedAt === b.openedAt &&
+    a.furthest === b.furthest &&
+    a.finishedAt === b.finishedAt
+  )
+}
+
+/**
  * Brings a backup into this device. For each item the most recent change wins, so
  * importing twice, or in either order on two devices, ends in the same place.
  */
 export async function mergeBackup(db: AppDatabase, backup: Backup): Promise<MergeResult> {
   const tables = [db.lessons, db.recordings, db.terms, db.activity, db.tombstones]
   return db.transaction('rw', tables, async () => {
-    const graves = new Map((await db.tombstones.toArray()).map((t) => [t.id, t.at]))
+    const before = new Map((await db.tombstones.toArray()).map((t) => [t.id, t.at]))
+    const graves = new Map(before)
     for (const t of backup.tombstones) {
       if (t.at > (graves.get(t.id) ?? 0)) graves.set(t.id, t.at)
     }
@@ -125,11 +157,20 @@ export async function mergeBackup(db: AppDatabase, backup: Backup): Promise<Merg
           item.updatedAt > (graves.get(`${kind}:${item.id}`) ?? -1),
       )
 
-    const newLessons = newer(lessons, backup.lessons, 'lesson')
+    const newLessons = backup.lessons.flatMap((theirs) => {
+      if (theirs.updatedAt <= (graves.get(`lesson:${theirs.id}`) ?? -1)) return []
+      const mine = lessons.get(theirs.id)
+      if (!mine) return [theirs]
+      const merged = mergeLesson(mine, theirs)
+      return sameLesson(mine, merged) ? [] : [merged]
+    })
     const newTerms = newer(terms, backup.terms, 'term')
-    await db.lessons.bulkPut(newLessons)
-    await db.terms.bulkPut(newTerms)
-    await db.activity.bulkPut(newer(activity, backup.activity, 'activity'))
+    const newActivity = newer(activity, backup.activity, 'activity')
+    // Writing nothing would still count as a change to whoever is watching the tables.
+    if (newLessons.length > 0) await db.lessons.bulkPut(newLessons)
+    if (newTerms.length > 0) await db.terms.bulkPut(newTerms)
+    if (newActivity.length > 0) await db.activity.bulkPut(newActivity)
+    let changed = newLessons.length + newTerms.length + newActivity.length > 0
 
     for (const lesson of newLessons) lessons.set(lesson.id, lesson)
     for (const term of newTerms) terms.set(term.id, term)
@@ -141,15 +182,20 @@ export async function mergeBackup(db: AppDatabase, backup: Backup): Promise<Merg
       if (item && item.updatedAt > at) {
         // It was made again after being deleted.
         graves.delete(id)
-        await db.tombstones.delete(id)
+        if (before.has(id)) await db.tombstones.delete(id)
       } else if (item && kind === 'lesson') {
+        changed = true
         await db.lessons.delete(key)
         await db.recordings.delete(key)
       } else if (item) {
+        changed = true
         await db.terms.delete(key)
       }
     }
-    await db.tombstones.bulkPut([...graves].map(([id, at]) => ({ id, at })))
-    return { lessons: newLessons.length, terms: newTerms.length }
+    const newGraves = [...graves].filter(([id, at]) => before.get(id) !== at)
+    if (newGraves.length > 0) {
+      await db.tombstones.bulkPut(newGraves.map(([id, at]) => ({ id, at })))
+    }
+    return { lessons: newLessons.length, terms: newTerms.length, changed }
   })
 }

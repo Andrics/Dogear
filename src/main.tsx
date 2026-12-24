@@ -8,16 +8,19 @@ import { App } from './App'
 import { closeOnBack } from './back'
 import { isNative, listenForBack } from './platform'
 import { start } from './store'
+import { startSync } from './sync'
 
 const root = createRoot(document.getElementById('root') as HTMLElement)
 
 start().then(
-  () =>
+  () => {
     root.render(
       <StrictMode>
         <App />
       </StrictMode>,
-    ),
+    )
+    void startSync()
+  },
   () =>
     root.render(
       <main className="page">
