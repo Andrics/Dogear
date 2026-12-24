@@ -117,9 +117,14 @@ for (const { code } of others) {
   })) {
     entries.push(JSON.parse(line))
   }
-  const collection = new Collection(code)
-  readWiktionary(entries, collection)
-  await finish(collection)
+  // One language that fails shouldn't hide what is wrong with the others.
+  try {
+    const collection = new Collection(code)
+    readWiktionary(entries, collection)
+    await finish(collection)
+  } catch (error) {
+    problems.push(`${code}: ${error}`)
+  }
 }
 rmSync(parts, { recursive: true })
 

@@ -220,6 +220,9 @@ const NOT_FORMS = new Set([
   'auxiliary',
   'canonical',
 ])
+// Tables start with the everyday forms. Finnish ones go on with every form for "my", "your" and
+// so on, which would come to more than sixteen million.
+const MOST_FORMS: Record<string, number> = { fi: 60 }
 const NOT_WORDS = new Set(['character', 'symbol', 'punct', 'romanization'])
 
 export function readWiktionaryLine(line: string): { code: string; entry: WiktionaryEntry } | null {
@@ -239,11 +242,12 @@ export function readWiktionaryLine(line: string): { code: string; entry: Wiktion
   if (definitions.length + formDefinitions.length === 0) return null
   const written = new Set<string>()
   let reading = ''
+  const most = MOST_FORMS[code] ?? 200
   for (const { form = '', tags = [] } of forms) {
     if (tags.length === 1 && tags[0] === 'romanization') reading ||= form
     if (tags.some((tag) => NOT_FORMS.has(tag))) continue
     if (form.length > 40 || !/^[\p{L}\p{M}'’-]+$/u.test(form) || !/\p{L}/u.test(form)) continue
-    if (form !== word) written.add(form)
+    if (form !== word && written.size < most) written.add(form)
   }
   const kind = KINDS[pos] ?? pos.replaceAll('_', ' ')
   return {
