@@ -8,9 +8,9 @@ import { DisconnectedError } from './remote'
 
 /**
  * Identifies Dogear to Dropbox. It isn't a secret: every app without a server shows it.
- * Without one, the app offers no sync.
+ * Set it to nothing to build without sync.
  */
-export const APP_KEY: string = import.meta.env.VITE_DROPBOX_APP_KEY ?? ''
+export const APP_KEY: string = import.meta.env.VITE_DROPBOX_APP_KEY ?? 'sainoayt945ca4y'
 
 const SECOND = 1000
 const MINUTE = 60 * SECOND
