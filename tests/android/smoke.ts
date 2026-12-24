@@ -3,6 +3,7 @@
 // Run it with `npm run test:android` on a device where the app is freshly installed.
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
+import { setTimeout as wait } from 'node:timers/promises'
 import { _android as android, type Page } from '@playwright/test'
 
 const pkg = 'io.github.andrics.dogear'
@@ -30,6 +31,39 @@ const playsVideo = async (page: Page) => {
   await page.getByLabel('Position').fill('9')
   await page.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 9)
   await page.getByRole('button', { name: 'Pause' }).click()
+}
+
+/** Finds a text anywhere on the screen, in other apps too, and gives its middle. */
+const onScreen = async (text: RegExp) => {
+  let seen: string[] = []
+  for (let i = 0; i < 30; i++) {
+    const xml = String(
+      await device.shell(
+        'uiautomator dump /sdcard/screen.xml >/dev/null 2>&1; cat /sdcard/screen.xml',
+      ),
+    )
+    const nodes = [...xml.matchAll(/ text="([^"]*)"[^>]* bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)]
+    seen = nodes.flatMap(([, label]) => (label ? [label] : []))
+    const node = nodes.find(([, label]) => text.test(label ?? ''))
+    if (node) {
+      const [left = 0, top = 0, right = 0, bottom = 0] = node.slice(2).map(Number)
+      return { x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2) }
+    }
+    await wait(1000)
+  }
+  throw new Error(`${text} is not on the screen. It shows: ${seen.join(' | ')}`)
+}
+
+// The published app can't be driven from here, so this only sees that it starts with the same
+// words in it, and that it is closed to a connected computer.
+if (process.argv.includes('published')) {
+  assert.match(String(await device.shell(`run-as ${pkg} ls 2>&1`)), /not debuggable/)
+  await device.shell(`am start -W -n ${pkg}/.MainActivity`)
+  await onScreen(/^Spanish library$/)
+  await device.screenshot({ path: `${shots}/published.png` })
+  await device.close()
+  console.log('The published app starts, and is closed to a connected computer')
+  process.exit()
 }
 
 try {
@@ -69,9 +103,9 @@ try {
     buffer: Buffer.from('1\n00:00:00,500 --> 00:00:11,000\nUn gato en la ventana.\n'),
   })
   await page.getByRole('button', { name: 'Choose a video' }).click()
-  await device.wait({ text: /^clip(\.webm)?$/ })
+  const file = await onScreen(/^clip(\.webm)?$/)
   await device.screenshot({ path: `${shots}/chooser.png` })
-  await device.tap({ text: /^clip(\.webm)?$/ })
+  await device.shell(`input tap ${file.x} ${file.y}`)
   await page.getByText('clip.webm').waitFor()
   await page.getByRole('button', { name: 'Add and watch' }).click()
   await playsVideo(page)
@@ -83,6 +117,25 @@ try {
   await page.getByLabel('Scroll with the video').waitFor()
   await page.waitForFunction(() => innerWidth < innerHeight)
   console.log('Played a video on the full screen, sideways')
+
+  // A made-up key goes through Android's key store to DeepL itself, which refuses it.
+  const key = '00000000-test-0000-0000-000000000000:fx'
+  await page.evaluate(() => {
+    location.hash = '#/settings'
+  })
+  await page.getByLabel('DeepL API key').fill(key)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const outcome = page.getByText(/DeepL didn't accept this key|DeepL couldn't be reached/)
+  await outcome.waitFor()
+  console.log(`DeepL: ${await outcome.textContent()}`)
+  const remove = page.getByRole('button', { name: 'Remove the key' })
+  if (await remove.isVisible()) await remove.click()
+  await page.getByLabel('DeepL API key').waitFor()
+  const log = await device.shell('logcat -d')
+  assert(!log.includes(key), "The key is in the phone's log")
+  await page.evaluate(() => {
+    location.hash = '#/library'
+  })
 
   await device.shell(`am force-stop ${pkg}`)
   page = await open()

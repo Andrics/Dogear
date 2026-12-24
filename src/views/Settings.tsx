@@ -6,6 +6,7 @@ import { LANGUAGES } from '../lib/languages'
 import { localDate } from '../lib/progress'
 import { accept, saveFile } from '../platform'
 import { loadVocabulary, updateSettings, useSettings } from '../store'
+import { DeepLSettings } from './DeepLSettings'
 import { DictionarySettings } from './DictionarySettings'
 import { SyncSettings } from './SyncSettings'
 
@@ -90,8 +91,8 @@ export function Settings() {
             Look words up as soon as I tap them
             <small>
               A word that isn't in a dictionary on this device is sent to Wiktionary. Its
-              definitions are in English. Sentences are only sent, to MyMemory, when you press
-              Translate or drag over words in a video.
+              definitions are in English. Sentences are only sent, to DeepL if you add a key below
+              and to MyMemory otherwise, when you press Translate or drag over words in a video.
             </small>
           </span>
           <input
@@ -103,6 +104,8 @@ export function Settings() {
       </section>
 
       <DictionarySettings />
+
+      <DeepLSettings />
 
       <SyncSettings />
 
@@ -169,7 +172,8 @@ export function Settings() {
           by the <a href="https://www.edrdg.org/edrdg/licence.html">EDRDG</a> for Japanese, and from{' '}
           <a href="https://cc-cedict.org">CC-CEDICT</a> for Chinese. All are shared under{' '}
           <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Translations
-          come from <a href="https://mymemory.translated.net">MyMemory</a>.
+          come from <a href="https://mymemory.translated.net">MyMemory</a>, or from DeepL with your
+          own key.
         </p>
       </section>
     </main>

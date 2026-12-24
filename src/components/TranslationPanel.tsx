@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { translate } from '../lib/dictionary'
 import { useSettings } from '../store'
+import { translate } from '../translate'
 import { Icon } from './Icon'
 
 /** Translates words that were dragged over, and the line they are in when asked. */

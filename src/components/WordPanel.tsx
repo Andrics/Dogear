@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { db } from '../db'
 import { lookUpOnDevice } from '../dictionaries'
-import { dictionaryLinks, type Entry, translate } from '../lib/dictionary'
+import { dictionaryLinks, type Entry } from '../lib/dictionary'
 import { language } from '../lib/languages'
 import { newTerm, STATUS_NAMES, type Status, type Term, termId, withStatus } from '../lib/terms'
 import type { Sentence } from '../lib/text'
@@ -15,6 +15,7 @@ import {
   useSettings,
   useVocabulary,
 } from '../store'
+import { translate } from '../translate'
 import { DictionaryDownload } from './DictionaryDownload'
 import { Icon } from './Icon'
 import { StatusPicker } from './StatusPicker'

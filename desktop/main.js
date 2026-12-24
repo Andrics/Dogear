@@ -2,6 +2,7 @@
 import { isAbsolute, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { app, BrowserWindow, Menu, nativeTheme, net, protocol, session, shell } from 'electron'
+import { listenForDeepL } from './deepl.js'
 
 const files = fileURLToPath(new URL('../dist/', import.meta.url))
 
@@ -39,6 +40,7 @@ function createWindow() {
     minHeight: 480,
     autoHideMenuBar: true,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1714' : '#e8eeea',
+    webPreferences: { preload: fileURLToPath(new URL('preload.cjs', import.meta.url)) },
   })
   const { webContents } = window
 
@@ -99,6 +101,7 @@ if (!app.requestSingleInstanceLock()) {
     // It would mark every word of the language being learned, and may download word lists.
     session.defaultSession.setSpellCheckerEnabled(false)
     protocol.handle('app', serve)
+    listenForDeepL(home)
     createWindow()
   })
 }

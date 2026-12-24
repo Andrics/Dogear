@@ -7,7 +7,7 @@
 // With an installer it replaces an installed Dogear and its data, so use it on a test machine.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -45,6 +45,7 @@ async function open() {
   return { app, page }
 }
 
+const deepLKey = '00000000-test-0000-0000-000000000000:fx'
 const clip = resolve('tests/fixtures/clip.webm')
 
 const openStory = (page: Page) => page.getByRole('link', { name: 'La página doblada' }).click()
@@ -143,6 +144,42 @@ try {
   await page.getByRole('button', { name: 'Leave full screen' }).click()
   console.log('Played a video with captions, on the full screen')
 
+  // DeepL is stood in for, so what matters here is where the key ends up.
+  await page.evaluate(() => {
+    location.hash = '#/settings'
+  })
+  await app.evaluate(({ net }) => {
+    const asked: string[] = []
+    Object.assign(globalThis, { asked })
+    net.fetch = async (url, init) => {
+      if (!String(url).includes('deepl.com')) throw new Error('Not DeepL')
+      asked.push(`${url} ${new Headers(init?.headers).get('authorization')}`)
+      return Response.json({ translations: [{ text: 'From DeepL' }] })
+    }
+  })
+  await page.getByLabel('DeepL API key').fill(deepLKey)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  if (process.platform === 'win32') {
+    await page.getByRole('button', { name: 'Remove the key' }).waitFor()
+    const asked = await app.evaluate(() => (globalThis as unknown as { asked: string[] }).asked)
+    assert.deepEqual(asked, [`https://api-free.deepl.com/v2/translate DeepL-Auth-Key ${deepLKey}`])
+    await page.evaluate(() => {
+      location.hash = '#/library'
+    })
+    await openStory(page)
+    await page
+      .locator('.text [data-t]')
+      .filter({ hasText: /^libro$/ })
+      .first()
+      .click()
+    await page.getByRole('button', { name: 'Translate', exact: true }).click()
+    await page.getByText('From DeepL').waitFor()
+    console.log('Translated with a DeepL key')
+  } else {
+    await page.getByText("This device can't keep the key safe").waitFor()
+    console.log('Refused to keep a DeepL key without encryption')
+  }
+
   // Shows whether the real services answer this address. They can be down, so it's only a note.
   const answers = await page.evaluate(() =>
     Promise.all(
@@ -175,6 +212,19 @@ try {
 } finally {
   await app.close()
 }
+
+assert(existsSync(join(data, 'deepl.key')) === (process.platform === 'win32'))
+for (const file of readdirSync(data, { recursive: true, withFileTypes: true })) {
+  if (!file.isFile()) continue
+  const content = readFileSync(join(file.parentPath, file.name))
+  for (const encoding of ['utf8', 'utf16le'] as const) {
+    assert(
+      !content.includes(Buffer.from(deepLKey, encoding)),
+      `The key can be read in ${file.name}`,
+    )
+  }
+}
+console.log('No file has the DeepL key in it')
 
 await wordIsThere('a restart')
 

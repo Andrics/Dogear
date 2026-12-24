@@ -6,6 +6,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { closeOnBack } from './back'
+import { startDeepL } from './deepl'
 import { isDesktop, isNative, listenForBack } from './platform'
 import { start } from './store'
 import { startSync } from './sync'
@@ -20,6 +21,7 @@ start().then(
       </StrictMode>,
     )
     void startSync()
+    void startDeepL()
   },
   () =>
     root.render(
