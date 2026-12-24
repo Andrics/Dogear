@@ -20,9 +20,9 @@ on:
 permissions:
   contents: read
 
+# A run takes long, so one that has started may finish. Only the newest waits after it.
 concurrency:
   group: dictionaries-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
