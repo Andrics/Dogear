@@ -1168,6 +1168,17 @@ td {
   display: block;
 }
 
+.steps {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.problem {
+  padding: 0.625rem 0.875rem;
+  border-left: 4px solid var(--coral);
+  background: var(--sheet);
+}
+
 .setting input[type="number"] {
   width: 7rem;
 }

@@ -13,6 +13,8 @@ export default defineConfig({
   // The built app is tested, since that is what people get.
   webServer: {
     command: 'npm run build && npm run preview -- --port 4173 --strictPort',
+    // Any value will do, since the tests stand in for Dropbox.
+    env: { VITE_DROPBOX_APP_KEY: 'test-key' },
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
   },

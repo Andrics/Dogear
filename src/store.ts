@@ -31,7 +31,7 @@ const DEFAULTS: Settings = {
   reviewMode: 'flip',
 }
 
-function createStore<T>(initial: T) {
+export function createStore<T>(initial: T) {
   let value = initial
   const listeners = new Set<() => void>()
   return {
@@ -134,6 +134,8 @@ export async function saveTerm(term: Term) {
     await db.terms.put(term)
     await db.tombstones.delete(`term:${term.id}`)
   })
+  // A sync may have reloaded the words just before this one was stored.
+  if (!getVocabulary().all.has(term.id)) showTerms([term])
   if (!before && term.status > 0 && term.status < KNOWN) await count(term.lang, 'saved')
   if (term.status === KNOWN && before?.status !== KNOWN) await count(term.lang, 'known')
 }
@@ -203,6 +205,11 @@ export async function addLessons(lessons: Lesson[], recording?: File) {
 
 export async function updateLesson(id: string, change: Partial<Lesson>) {
   await db.lessons.update(id, { ...change, updatedAt: Date.now() })
+}
+
+/** Remembers that a lesson was opened. Not an edit, so it never outweighs reading elsewhere. */
+export async function markOpened(id: string) {
+  await db.lessons.update(id, { openedAt: Date.now() })
 }
 
 export async function removeLessons(ids: string[]) {
