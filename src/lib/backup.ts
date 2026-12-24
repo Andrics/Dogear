@@ -66,7 +66,9 @@ function isActivity(v: Partial<Activity> | null): v is Activity {
   return (
     !!v &&
     [v.id, v.lang, v.date, v.device].every(text) &&
-    [v.read, v.saved, v.known, v.reviewed, v.updatedAt].every(number)
+    [v.read, v.saved, v.known, v.reviewed, v.updatedAt].every(number) &&
+    (v.time === undefined ||
+      (typeof v.time === 'object' && v.time !== null && Object.values(v.time).every(number)))
   )
 }
 

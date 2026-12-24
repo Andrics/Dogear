@@ -14,7 +14,7 @@ const PATHS = {
   library: 'M5 4.5h4v15H5zM9 4.5h4v15H9zM14.5 6l3.4-1 3.6 13.6-3.4 1z',
   review: 'M4.5 7.5h11v12h-11zM8.5 7.5v-3h11v12h-4',
   words: 'M4 6h16M4 12h11M4 18h14',
-  progress: 'M5 19.5v-6M12 19.5v-15M19 19.5v-10',
+  stats: 'M5 19.5v-6M12 19.5v-15M19 19.5v-10',
   settings: 'M4 7.5h9M17 7.5h3M4 16.5h3M11 16.5h9M15 5.5v4M9 14.5v4',
   more: 'M6 12h.01M12 12h.01M18 12h.01',
 }

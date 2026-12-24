@@ -36,7 +36,7 @@ test('turning the page marks the rest as known, and undo takes it back', async (
   await expect(page.getByText(/\d+ new words/)).toBeVisible()
   await expect(page.getByText('Finished')).toBeVisible()
 
-  await page.goto('/#/progress')
+  await page.goto('/#/stats')
   await expect(page.getByText(/^1\d\d of 500 words read/)).toBeVisible()
 })
 
@@ -238,6 +238,9 @@ test('follows a recording with the subtitles', async ({ page }) => {
   await expect(page.locator('.reading')).toHaveText('Buenos días.')
   await page.getByRole('button', { name: 'Forward 5 seconds' }).click()
   await expect(page.locator('.reading')).toHaveText('Hasta luego.')
+  await expect(page.getByText('0:07 / 0:10')).toBeAttached()
+  await page.goto('/#/stats')
+  await expect(page.getByRole('listitem').filter({ hasText: 'Listening' })).toContainText('<1 min')
 })
 
 test('works from the keyboard', async ({ page, isMobile }) => {

@@ -30,6 +30,7 @@ import {
   useSettings,
   type Vocabulary,
 } from '../store'
+import { useStudyTime } from '../studytime'
 
 export function Reader({ id }: { id: string }) {
   return (
@@ -53,6 +54,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
 
   const [selection, setSelection] = useState<Selection | null>(null)
   const [reading, setReading] = useState<number | null>(null)
+  const [recordingPlays, setRecordingPlays] = useState(false)
   const recorder = useRef<RecorderHandle>(null)
   const top = useRef<HTMLDivElement>(null)
   const hasRecording = useLiveQuery(
@@ -63,6 +65,10 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
     async () => (await db.videos.where('lessonId').equals(lesson.id).count()) > 0,
     [lesson.id],
   )
+
+  // While a recording is paused, its last line stays lit, so that says nothing here.
+  const listening = hasRecording ? recordingPlays : reading !== null
+  useStudyTime(lang, listening ? 'listening' : 'reading', listening)
 
   useEffect(() => {
     markOpened(lesson.id).catch(toastError)
@@ -387,7 +393,13 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
       </div>
 
       {hasRecording && (
-        <Recorder ref={recorder} lessonId={lesson.id} cues={lesson.cues} onCue={onCue} />
+        <Recorder
+          ref={recorder}
+          lessonId={lesson.id}
+          cues={lesson.cues}
+          onCue={onCue}
+          onPlaying={setRecordingPlays}
+        />
       )}
     </main>
   )

@@ -8,10 +8,10 @@ import { useRoute } from './router'
 import { updateSettings, useSettings, useVocabulary } from './store'
 import { Import } from './views/Import'
 import { Library } from './views/Library'
-import { Progress } from './views/Progress'
 import { Reader } from './views/Reader'
 import { Review } from './views/Review'
 import { Settings } from './views/Settings'
+import { Stats } from './views/Stats'
 import { Subtitles } from './views/Subtitles'
 import { Watch } from './views/Watch'
 import { Words } from './views/Words'
@@ -20,7 +20,7 @@ const TABS = [
   { path: 'library', name: 'Library', icon: 'library' },
   { path: 'review', name: 'Review', icon: 'review' },
   { path: 'words', name: 'Words', icon: 'words' },
-  { path: 'progress', name: 'Progress', icon: 'progress' },
+  { path: 'stats', name: 'Stats', icon: 'stats' },
 ] as const
 
 export function App() {
@@ -56,8 +56,8 @@ export function App() {
         <Review key={lang} />
       ) : view === 'words' ? (
         <Words key={lang} />
-      ) : view === 'progress' ? (
-        <Progress />
+      ) : view === 'stats' ? (
+        <Stats key={lang} />
       ) : view === 'settings' ? (
         <Settings />
       ) : (
