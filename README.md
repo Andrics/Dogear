@@ -30,7 +30,7 @@ If you've been using Dogear in a browser, its words don't move over on their own
 
 [**Download Dogear for Android**](https://github.com/Andrics/LanguageLearning/releases/latest/download/Dogear.apk) on your phone and open the file. Your phone may ask you to allow installing apps from your browser. Everything stays on the phone, and it doesn't need your computer.
 
-For now, a new version can't be installed over an older one. **Save a backup** in Settings first and keep it outside Dogear, because uninstalling the old version erases your lessons and words.
+To update, download and open the newer file. Your lessons and words stay. Uninstalling Dogear from your phone erases them, so save a backup in Settings first if you ever need to.
 
 ## Run it in your browser
 
