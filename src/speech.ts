@@ -1,0 +1,73 @@
+import { TextToSpeech } from '@capacitor-community/text-to-speech'
+import { language } from './lib/languages'
+import { isNative } from './platform'
+
+// Android's web view has no speech of its own, so the app there uses the system voices.
+
+let current = 0
+let release: () => void = () => {}
+
+export function stopSpeaking() {
+  current++
+  // Android never answers a request that was stopped, so whoever is waiting is told here.
+  release()
+  if (isNative) void TextToSpeech.stop().catch(() => {})
+  else window.speechSynthesis?.cancel()
+}
+
+function browserVoice(lang: string): SpeechSynthesisVoice | undefined {
+  const { speech, code } = language(lang)
+  const voices = window.speechSynthesis.getVoices()
+  const tag = (v: SpeechSynthesisVoice) => v.lang.replace('_', '-').toLowerCase()
+  return (
+    voices.find((v) => tag(v) === speech.toLowerCase()) ??
+    voices.find((v) => tag(v).split('-')[0] === code)
+  )
+}
+
+/**
+ * Reads text aloud. Resolves to true when it was read to the end, and to false when
+ * something else stopped it.
+ */
+export async function speak(text: string, lang: string, rate: number): Promise<boolean> {
+  stopSpeaking()
+  const mine = current
+  const { speech, name } = language(lang)
+  const noVoice = `There is no ${name} voice on this device. You can add one in its text-to-speech settings.`
+
+  if (isNative) {
+    const stopped = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    try {
+      await Promise.race([TextToSpeech.speak({ text, lang: speech, rate }), stopped])
+    } catch (error) {
+      if (mine !== current) return false
+      throw /language|support/i.test(String(error)) ? new Error(noVoice) : error
+    }
+    return mine === current
+  }
+
+  const synth = window.speechSynthesis
+  if (!synth) throw new Error("This browser can't read aloud.")
+  const voice = browserVoice(lang)
+  // Some browsers list their voices late, so only give up once there is a list.
+  if (!voice && synth.getVoices().length > 0) throw new Error(noVoice)
+  return new Promise((resolve, reject) => {
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.lang = speech
+    utterance.rate = rate
+    if (voice) utterance.voice = voice
+    utterance.onend = () => resolve(mine === current)
+    utterance.onerror = (event) => {
+      if (mine !== current || event.error === 'canceled' || event.error === 'interrupted') {
+        resolve(false)
+      } else if (event.error === 'language-unavailable' || event.error === 'voice-unavailable') {
+        reject(new Error(noVoice))
+      } else {
+        reject(new Error('Reading aloud failed.'))
+      }
+    }
+    synth.speak(utterance)
+  })
+}

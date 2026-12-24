@@ -1,0 +1,260 @@
+import { useSyncExternalStore } from 'react'
+import { starterLessons } from './data/starters'
+import { db, type Lesson, type Recording } from './db'
+import { type Lookup, lookUp } from './lib/dictionary'
+import { type Activity, type Count, localDate } from './lib/progress'
+import { KNOWN, newTerm, type Term } from './lib/terms'
+
+export interface Settings {
+  /** Empty until the person picks one. */
+  lang: string
+  /** Language that sentences are translated into. */
+  translateTo: string
+  theme: 'auto' | 'light' | 'dark'
+  textSize: number
+  speechRate: number
+  /** Words to read each day. */
+  dailyGoal: number
+  /** Look words up online as soon as they are tapped. */
+  autoLookup: boolean
+  reviewMode: 'flip' | 'type'
+}
+
+const DEFAULTS: Settings = {
+  lang: '',
+  translateTo: 'en',
+  theme: 'auto',
+  textSize: 21,
+  speechRate: 0.9,
+  dailyGoal: 500,
+  autoLookup: true,
+  reviewMode: 'flip',
+}
+
+function createStore<T>(initial: T) {
+  let value = initial
+  const listeners = new Set<() => void>()
+  return {
+    get: () => value,
+    set(next: T) {
+      value = next
+      for (const listener of listeners) listener()
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+  }
+}
+
+const settingsStore = createStore<Settings>(DEFAULTS)
+export const getSettings = settingsStore.get
+export const useSettings = () => useSyncExternalStore(settingsStore.subscribe, settingsStore.get)
+
+export async function updateSettings(change: Partial<Settings>) {
+  const langChanged = change.lang !== undefined && change.lang !== getSettings().lang
+  if (langChanged) {
+    await addStarters(change.lang as string)
+    await loadVocabulary(change.lang as string)
+  }
+  settingsStore.set({ ...getSettings(), ...change })
+  await db.meta.put({ key: 'settings', value: getSettings() })
+}
+
+/**
+ * Every saved word of the current language, held in memory because the reader
+ * needs the stage of every word on the page at once.
+ */
+export interface Vocabulary {
+  lang: string
+  /** Single words by their stored form. */
+  words: Map<string, Term>
+  /** Phrases by their first word. */
+  phrases: Map<string, Term[]>
+  all: Map<string, Term>
+}
+
+function buildVocabulary(lang: string, terms: Iterable<Term>): Vocabulary {
+  const words = new Map<string, Term>()
+  const phrases = new Map<string, Term[]>()
+  const all = new Map<string, Term>()
+  for (const term of terms) {
+    all.set(term.id, term)
+    const first = term.parts[0] as string
+    if (term.parts.length === 1) words.set(first, term)
+    else phrases.set(first, [...(phrases.get(first) ?? []), term])
+  }
+  return { lang, words, phrases, all }
+}
+
+const vocabularyStore = createStore<Vocabulary>(buildVocabulary('', []))
+export const getVocabulary = vocabularyStore.get
+export const useVocabulary = () =>
+  useSyncExternalStore(vocabularyStore.subscribe, vocabularyStore.get)
+
+export async function loadVocabulary(lang: string) {
+  vocabularyStore.set(buildVocabulary(lang, await db.terms.where('lang').equals(lang).toArray()))
+}
+
+function showTerms(changed: Term[], removed: string[] = []) {
+  const current = getVocabulary()
+  const all = new Map(current.all)
+  for (const id of removed) all.delete(id)
+  for (const term of changed) if (term.lang === current.lang) all.set(term.id, term)
+  vocabularyStore.set(buildVocabulary(current.lang, all.values()))
+}
+
+let device = ''
+
+/** Adds to today's counts. */
+export async function count(lang: string, what: Count, amount = 1) {
+  if (amount <= 0) return
+  const date = localDate()
+  const id = `${lang}|${date}|${device}`
+  await db.transaction('rw', db.activity, async () => {
+    const today: Activity = (await db.activity.get(id)) ?? {
+      id,
+      lang,
+      date,
+      device,
+      read: 0,
+      saved: 0,
+      known: 0,
+      reviewed: 0,
+      updatedAt: 0,
+    }
+    await db.activity.put({ ...today, [what]: today[what] + amount, updatedAt: Date.now() })
+  })
+}
+
+export async function saveTerm(term: Term) {
+  const before = getVocabulary().all.get(term.id)
+  showTerms([term])
+  await db.transaction('rw', db.terms, db.tombstones, async () => {
+    await db.terms.put(term)
+    await db.tombstones.delete(`term:${term.id}`)
+  })
+  if (!before && term.status > 0 && term.status < KNOWN) await count(term.lang, 'saved')
+  if (term.status === KNOWN && before?.status !== KNOWN) await count(term.lang, 'known')
+}
+
+export async function removeTerms(ids: string[]) {
+  showTerms([], ids)
+  const at = Date.now()
+  await db.transaction('rw', db.terms, db.tombstones, async () => {
+    await db.terms.bulkDelete(ids)
+    await db.tombstones.bulkPut(ids.map((id) => ({ id: `term:${id}`, at })))
+  })
+}
+
+/** Marks words as known in one go and returns their ids, so it can be undone. */
+export async function markKnown(lang: string, norms: string[]): Promise<string[]> {
+  const words = getVocabulary().words
+  const terms = [...new Set(norms)]
+    .filter((norm) => !words.has(norm))
+    .map((norm) => newTerm({ lang, text: norm, parts: [norm], status: KNOWN }))
+  showTerms(terms)
+  await db.transaction('rw', db.terms, db.tombstones, async () => {
+    await db.terms.bulkPut(terms)
+    await db.tombstones.bulkDelete(terms.map((t) => `term:${t.id}`))
+  })
+  await count(lang, 'known', terms.length)
+  return terms.map((t) => t.id)
+}
+
+export async function undoMarkKnown(lang: string, ids: string[]) {
+  await removeTerms(ids)
+  await db.transaction('rw', db.activity, async () => {
+    const id = `${lang}|${localDate()}|${device}`
+    const today = await db.activity.get(id)
+    if (today) {
+      const known = Math.max(0, today.known - ids.length)
+      await db.activity.put({ ...today, known, updatedAt: Date.now() })
+    }
+  })
+}
+
+/** Adds a word list. Words that are already saved keep their stage and meaning. */
+export async function importTerms(terms: Term[]): Promise<number> {
+  const existing = new Set(
+    await db.terms
+      .where('id')
+      .anyOf(terms.map((t) => t.id))
+      .primaryKeys(),
+  )
+  const added = terms.filter((t) => !existing.has(t.id))
+  await db.transaction('rw', db.terms, db.tombstones, async () => {
+    await db.terms.bulkPut(added)
+    await db.tombstones.bulkDelete(added.map((t) => `term:${t.id}`))
+  })
+  showTerms(added)
+  return added.length
+}
+
+export async function addLessons(lessons: Lesson[], recording?: File) {
+  await db.transaction('rw', db.lessons, db.recordings, async () => {
+    await db.lessons.bulkPut(lessons)
+    const first = lessons[0]
+    if (recording && first) {
+      await db.recordings.put({ lessonId: first.id, name: recording.name, blob: recording })
+    }
+  })
+}
+
+export async function updateLesson(id: string, change: Partial<Lesson>) {
+  await db.lessons.update(id, { ...change, updatedAt: Date.now() })
+}
+
+export async function removeLessons(ids: string[]) {
+  const at = Date.now()
+  await db.transaction('rw', db.lessons, db.recordings, db.tombstones, async () => {
+    await db.lessons.bulkDelete(ids)
+    await db.recordings.bulkDelete(ids)
+    await db.tombstones.bulkPut(ids.map((id) => ({ id: `lesson:${id}`, at })))
+  })
+}
+
+export async function restoreLessons(lessons: Lesson[], recordings: Recording[]) {
+  const updatedAt = Date.now()
+  await db.transaction('rw', db.lessons, db.recordings, db.tombstones, async () => {
+    await db.lessons.bulkPut(lessons.map((l) => ({ ...l, updatedAt })))
+    await db.recordings.bulkPut(recordings)
+    await db.tombstones.bulkDelete(lessons.map((l) => `lesson:${l.id}`))
+  })
+}
+
+/** Puts the built-in lessons in the library, unless they were deleted before. */
+async function addStarters(lang: string) {
+  for (const lesson of starterLessons(lang)) {
+    const gone = await db.tombstones.get(`lesson:${lesson.id}`)
+    if (!gone && !(await db.lessons.get(lesson.id))) await db.lessons.add(lesson)
+  }
+}
+
+/** Looks a word up, using the copy on this device when there is one. */
+export async function cachedLookup(text: string, norm: string, lang: string): Promise<Lookup> {
+  const id = `${lang}|${norm}`
+  const cached = await db.lookups.get(id)
+  if (cached) return cached.lookup
+  const lookup = await lookUp(text, norm, lang)
+  if (lookup.senses.length > 0) await db.lookups.put({ id, lookup, at: Date.now() })
+  return lookup
+}
+
+export async function start() {
+  const saved = await db.meta.get('settings')
+  settingsStore.set({ ...DEFAULTS, ...(saved?.value as Partial<Settings> | undefined) })
+  const stored = await db.meta.get('device')
+  device = typeof stored?.value === 'string' ? stored.value : crypto.randomUUID()
+  if (!stored) await db.meta.put({ key: 'device', value: device })
+  const { lang } = getSettings()
+  if (lang) {
+    await addStarters(lang)
+    await loadVocabulary(lang)
+  }
+  // Another tab may have changed the words while this one was in the background.
+  document.addEventListener('visibilitychange', () => {
+    const current = getSettings().lang
+    if (!document.hidden && current) void loadVocabulary(current)
+  })
+}

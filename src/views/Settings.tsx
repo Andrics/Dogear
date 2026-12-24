@@ -1,0 +1,166 @@
+import { useRef } from 'react'
+import { toast, toastError } from '../components/Toast'
+import { db } from '../db'
+import { createBackup, mergeBackup, parseBackup } from '../lib/backup'
+import { LANGUAGES } from '../lib/languages'
+import { localDate } from '../lib/progress'
+import { accept, saveFile } from '../platform'
+import { loadVocabulary, updateSettings, useSettings } from '../store'
+
+export function Settings() {
+  const settings = useSettings()
+  const file = useRef<HTMLInputElement>(null)
+
+  const restore = async (source: string) => {
+    const result = await mergeBackup(db, parseBackup(source))
+    await loadVocabulary(settings.lang)
+    toast(
+      result.lessons + result.terms === 0
+        ? 'Everything in that file was already here'
+        : `Brought in lessons: ${result.lessons}, words: ${result.terms}`,
+    )
+  }
+
+  return (
+    <main className="page narrow">
+      <h1>Settings</h1>
+
+      <section className="settings">
+        <h2>Reading</h2>
+        <label className="setting">
+          <span>Colours</span>
+          <select
+            value={settings.theme}
+            onChange={(e) => updateSettings({ theme: e.target.value as typeof settings.theme })}
+          >
+            <option value="auto">Same as this device</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+        <label className="setting">
+          <span>Words to read each day</span>
+          <input
+            type="number"
+            min={50}
+            max={50000}
+            step={50}
+            defaultValue={settings.dailyGoal}
+            onBlur={(e) => {
+              const dailyGoal = Math.round(Number(e.target.value))
+              if (dailyGoal >= 50 && dailyGoal <= 50000) void updateSettings({ dailyGoal })
+              else e.target.value = String(settings.dailyGoal)
+            }}
+          />
+        </label>
+        <label className="setting">
+          <span>Voice speed</span>
+          <select
+            value={settings.speechRate}
+            onChange={(e) => updateSettings({ speechRate: Number(e.target.value) })}
+          >
+            {[0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5].map((rate) => (
+              <option key={rate} value={rate}>
+                {rate}×
+              </option>
+            ))}
+          </select>
+        </label>
+      </section>
+
+      <section className="settings">
+        <h2>Looking things up</h2>
+        <label className="setting">
+          <span>Translate into</span>
+          <select
+            value={settings.translateTo}
+            onChange={(e) => updateSettings({ translateTo: e.target.value })}
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="setting">
+          <span>
+            Look words up as soon as I tap them
+            <small>
+              The word is sent to Wiktionary. Its definitions are in English. Sentences are only
+              sent, to MyMemory, when you press Translate.
+            </small>
+          </span>
+          <input
+            type="checkbox"
+            checked={settings.autoLookup}
+            onChange={(e) => updateSettings({ autoLookup: e.target.checked })}
+          />
+        </label>
+      </section>
+
+      <section className="settings">
+        <h2>Backup, and moving between devices</h2>
+        <p>
+          Everything is stored on this device only. Save a backup now and then, and open it on your
+          phone or another computer to bring your lessons and words along. Opening one adds to what
+          is there, and the latest change to each word wins. Audio isn't included.
+        </p>
+        <div className="panel-row">
+          <button
+            type="button"
+            className="primary"
+            onClick={() =>
+              createBackup(db)
+                .then((backup) =>
+                  saveFile(
+                    `dogear-backup-${localDate()}.json`,
+                    JSON.stringify(backup),
+                    'application/json',
+                  ),
+                )
+                .catch(toastError)
+            }
+          >
+            Save a backup
+          </button>
+          <button type="button" onClick={() => file.current?.click()}>
+            Open a backup
+          </button>
+          <input
+            ref={file}
+            type="file"
+            accept={accept('.json,application/json')}
+            hidden
+            aria-label="Backup file"
+            onChange={(e) => {
+              const input = e.currentTarget
+              input.files?.[0]
+                ?.text()
+                .then(restore)
+                .catch(toastError)
+                .finally(() => {
+                  input.value = ''
+                })
+            }}
+          />
+        </div>
+      </section>
+
+      <section className="settings">
+        <h2>About</h2>
+        <p>
+          Dogear is free and open source, under the AGPL-3.0 license.{' '}
+          <a href="https://github.com/Andrics/LanguageLearning" target="_blank" rel="noreferrer">
+            See the code, or report a problem
+          </a>
+          .
+        </p>
+        <p className="hint">
+          Definitions come from <a href="https://en.wiktionary.org">Wiktionary</a>, under CC BY-SA
+          4.0. Translations come from <a href="https://mymemory.translated.net">MyMemory</a>.
+        </p>
+      </section>
+    </main>
+  )
+}

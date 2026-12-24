@@ -1,0 +1,37 @@
+import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
+import '@fontsource-variable/literata/wght.css'
+import './styles.css'
+import { registerSW } from 'virtual:pwa-register'
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { App } from './App'
+import { closeOnBack } from './back'
+import { isNative, listenForBack } from './platform'
+import { start } from './store'
+
+const root = createRoot(document.getElementById('root') as HTMLElement)
+
+start().then(
+  () =>
+    root.render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    ),
+  () =>
+    root.render(
+      <main className="page">
+        <h1>Dogear can't open its storage</h1>
+        <p>
+          Your lessons and words are kept on this device, and the browser isn't allowing that.
+          Private windows often block it. Try a normal window.
+        </p>
+      </main>,
+    ),
+)
+
+listenForBack(closeOnBack)
+// The Android app already has its files on the device.
+if (!isNative) registerSW({ immediate: true })
+// Asks the browser not to clear the words when the disk gets full.
+void navigator.storage?.persist?.()

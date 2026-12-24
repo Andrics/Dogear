@@ -1,1 +1,78 @@
-# LanguageLearning
+# Dogear
+
+Learn a language by reading and listening to things you actually like. Tap a word to see what it means, and Dogear remembers which words you know, so every page gets easier.
+
+Dogear is free and open source. There is no account, no subscription and no server: your lessons and words stay on your own device.
+
+## What it does
+
+- **Read anything.** Paste text, or open an e-book (EPUB), subtitles (SRT, VTT), a text file or a saved web page.
+- **See what you know.** New words, words you're learning and words you know look different on every page.
+- **Look words up in place.** Definitions come from Wiktionary, sentence translations from MyMemory. You can also save whole phrases.
+- **Listen.** Your device reads lessons aloud sentence by sentence. If you have a recording, add it. With subtitles, the text follows the audio.
+- **Review.** Saved words come back just before you'd forget them, by recalling the meaning or typing the word.
+- **Keep track.** Known words, a daily goal and days in a row.
+- **Bring your words along.** Import a word list as CSV, export one for Anki or a spreadsheet, and move everything between devices with a backup file.
+
+There are 30 languages, including ones written without spaces such as Chinese and Japanese. Nine come with a short starter story: Spanish, French, German, Italian, Portuguese, Dutch, Russian, Japanese and Chinese.
+
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+```sh
+git clone https://github.com/Andrics/LanguageLearning.git
+cd LanguageLearning
+npm install
+npm start
+```
+
+Dogear opens at <http://localhost:4173>. Your words belong to that address in that browser, so keep using the same one, and save a backup from Settings now and then.
+
+## Android
+
+The Android app is the same app with everything on the phone. It doesn't need your computer. To build it yourself you need Android Studio, or a JDK 21 and the Android SDK:
+
+```sh
+npm install
+npm run android:sync
+cd android && ./gradlew assembleDebug
+```
+
+The app ends up in `android/app/build/outputs/apk/debug/`. Every pull request that changes the app also builds one, which you can download from that pull request's checks.
+
+## What leaves your device
+
+- The word you tap is sent to Wiktionary. You can turn this off in Settings, and then it's only sent when you ask.
+- A sentence is sent to MyMemory only when you press Translate.
+- Some voices, depending on your device, read text aloud through the maker's servers.
+
+Nothing else is sent anywhere.
+
+## Working on it
+
+```sh
+npm run dev        # start with live reload
+npm test           # unit tests
+npm run e2e        # browser tests, on a computer and a phone screen
+npm run lint       # style and common mistakes
+npm run typecheck
+```
+
+The browser tests need Chromium once: `npx playwright install chromium`.
+
+| Where                              | What                                                                                                 |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `src/lib`                          | The rules, with no screen or storage: splitting text, stages and reviews, importing, merging backups |
+| `src/db.ts`, `src/store.ts`        | What is stored on the device, and the only code that changes it                                      |
+| `src/views`, `src/components`      | The screens                                                                                          |
+| `src/platform.ts`, `src/speech.ts` | What differs between a browser and Android                                                           |
+| `src/data/starters.ts`             | The starter stories                                                                                  |
+
+Bug reports and pull requests are welcome. A starter story in another language is a good first one.
+
+## License
+
+[AGPL-3.0](LICENSE). You can use, change and share Dogear, and if you offer a changed version to others, you share its code too. The starter stories were written for this project and fall under the same license.
+
+Dogear is an independent project and isn't connected to any other language learning service.
