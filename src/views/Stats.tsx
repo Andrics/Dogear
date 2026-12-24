@@ -152,8 +152,9 @@ function History(props: Record<Range, Period[]>) {
         <PeriodTable periods={periods} />
       ) : (
         <>
-          {measure === 'time' && <TimeLegend periods={periods} />}
           <Bars key={`${range} ${measure}`} periods={periods} measure={measure} />
+          {/* Below, so that the bars stay in place when it goes. */}
+          {measure === 'time' && <TimeLegend periods={periods} />}
           {measure === 'time' && untimed && (
             <p className="hint">
               Dogear started keeping time in version 0.5.0, so what you did before has none.
@@ -218,8 +219,13 @@ function Bars({ periods, measure }: { periods: Period[]; measure: Measure }) {
             key={p.date}
             type="button"
             aria-label={`${dateLabel(p.date, 'long')}: ${show(of(p))}`}
-            onPointerEnter={() => setActive(i)}
-            onPointerLeave={(e) => e.pointerType === 'mouse' && setActive(null)}
+            // Not when it enters, which also happens when the page scrolls under a resting mouse
+            // to show the bar that was reached with the keyboard.
+            onPointerMove={() => setActive(i)}
+            onPointerDown={() => setActive(i)}
+            onPointerLeave={(e) => {
+              if (e.pointerType === 'mouse') setActive((now) => (now === i ? null : now))
+            }}
             onFocus={() => setActive(i)}
             onBlur={() => setActive(null)}
           >
