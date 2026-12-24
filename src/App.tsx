@@ -12,6 +12,7 @@ import { Progress } from './views/Progress'
 import { Reader } from './views/Reader'
 import { Review } from './views/Review'
 import { Settings } from './views/Settings'
+import { Subtitles } from './views/Subtitles'
 import { Watch } from './views/Watch'
 import { Words } from './views/Words'
 
@@ -47,6 +48,8 @@ export function App() {
         <Reader id={id} />
       ) : view === 'watch' ? (
         <Watch id={id} />
+      ) : view === 'subtitles' ? (
+        <Subtitles id={id} />
       ) : view === 'import' ? (
         <Import key={lang} />
       ) : view === 'review' ? (
@@ -99,7 +102,7 @@ function TopBar({ view }: { view: string }) {
         onChange={(e) => {
           const next = e.target.value
           // A lesson belongs to its language, so leave it first.
-          if (view === 'read' || view === 'watch') window.location.hash = '#/library'
+          if (['read', 'watch', 'subtitles'].includes(view)) window.location.hash = '#/library'
           updateSettings({ lang: next }).catch(toastError)
         }}
       >

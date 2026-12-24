@@ -877,7 +877,8 @@ kbd {
 
 /* Watching */
 
-.view-watch .topbar {
+.view-watch .topbar,
+.view-subtitles .topbar {
   display: none;
 }
 
@@ -1156,6 +1157,106 @@ kbd {
 
   .caption {
     bottom: calc(7.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Making subtitles */
+
+.maker .stage-area video {
+  max-height: 34dvh;
+}
+
+.maker .stage-area .sound-only {
+  height: 0;
+}
+
+.tap {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem 0.75rem;
+}
+
+.next-line {
+  min-height: 1.5em;
+  font: 600 1.25rem / 1.4 var(--read);
+}
+
+.next-line .hint {
+  font: 1rem var(--ui);
+}
+
+.start-now {
+  min-height: 3.25rem;
+  padding-inline: 1.5rem;
+}
+
+.maker-lines .line {
+  display: block;
+  padding: 0;
+}
+
+.maker-lines .line[aria-current] {
+  background: var(--ground);
+}
+
+.maker-lines [data-spoken] .what {
+  background: var(--reading);
+}
+
+.maker-lines .pick {
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  color: var(--ink);
+  text-align: start;
+}
+
+.maker-lines .when {
+  flex: none;
+  width: 4.5rem;
+  color: var(--muted);
+}
+
+.maker-lines .what {
+  font: 1.0625rem / 1.5 var(--read);
+}
+
+.line-editor {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.25rem 0.5rem 0.75rem;
+}
+
+.maker-lines .line-editor button {
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.75rem;
+  color: var(--ink);
+}
+
+.nudges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
+.nudge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 40rem) {
+  .start-now {
+    width: 100%;
+  }
+
+  .maker .keys,
+  .watch .button .wide {
+    display: none;
   }
 }
 

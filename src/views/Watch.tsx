@@ -13,6 +13,7 @@ import {
 import { Popup } from '../components/Popup'
 import { toast, toastError } from '../components/Toast'
 import { TranslationPanel } from '../components/TranslationPanel'
+import { Missing, useOpened } from '../components/VideoSource'
 import { WithLesson } from '../components/WithLesson'
 import { WordPanel } from '../components/WordPanel'
 import { db, type Lesson, type Video } from '../db'
@@ -33,7 +34,7 @@ import {
   useSettings,
   type Vocabulary,
 } from '../store'
-import { attachVideo, chooseVideo, fillScreen, type OpenedVideo, openVideo } from '../videos'
+import { fillScreen } from '../videos'
 
 export function Watch({ id }: { id: string }) {
   const video = useLiveQuery(async () => (await db.videos.get(id)) ?? null, [id])
@@ -45,33 +46,6 @@ export function Watch({ id }: { id: string }) {
       )}
     </WithLesson>
   )
-}
-
-/** Opens the video that belongs to a lesson. */
-function useOpened(lessonId: string) {
-  const [opened, setOpened] = useState<OpenedVideo | null>(null)
-  const release = useRef(() => {})
-
-  const open = useCallback(async () => {
-    const video = await db.videos.get(lessonId)
-    const next = video ? await openVideo(video) : 'gone'
-    release.current()
-    release.current = typeof next === 'object' ? next.release : () => {}
-    setOpened(next)
-  }, [lessonId])
-
-  useEffect(() => {
-    let left = false
-    open()
-      .then(() => left && release.current())
-      .catch(toastError)
-    return () => {
-      left = true
-      release.current()
-    }
-  }, [open])
-
-  return { opened, open }
 }
 
 const HIDE_AFTER = 3000
@@ -209,7 +183,7 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
     const at = cues ? cueAt(cues, video.time, true) : -1
     const place = paragraphs.findIndex((p) => p.sentences.some((s) => s.index === lesson.position))
     const moved = cues && lesson.position > 0 && place !== at
-    el.currentTime = (moved && cues[place]?.start) || video.time
+    el.currentTime = moved ? Math.max(0, cues[place]?.start ?? 0) : video.time
   }
 
   const play = () => {
@@ -357,10 +331,21 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
         </a>
         <h1 lang={lang}>{lesson.title}</h1>
         {!full && text && (
-          <a className="button" href={`#/read/${lesson.id}`}>
-            <Icon name="words" />
-            Read
-          </a>
+          <>
+            <a
+              className="button"
+              href={`#/subtitles/${lesson.id}`}
+              aria-label={cues ? 'Edit subtitles' : 'Time subtitles'}
+            >
+              <Icon name="captions" />
+              {cues ? 'Edit' : 'Time'}
+              <span className="wide">subtitles</span>
+            </a>
+            <a className="button" href={`#/read/${lesson.id}`}>
+              <Icon name="words" />
+              Read
+            </a>
+          </>
         )}
       </header>
 
@@ -399,19 +384,13 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
         )}
         {!canPlay && opened && (
           <Missing
+            lessonId={lesson.id}
             video={video}
             reason={problem ? 'problem' : opened === 'ask' ? 'ask' : 'gone'}
-            onAllow={() => open().catch(toastError)}
-            onChoose={() =>
-              chooseVideo()
-                .then(async (chosen) => {
-                  if (!chosen) return
-                  await attachVideo(lesson.id, chosen)
-                  setProblem(false)
-                  await open()
-                })
-                .catch(toastError)
-            }
+            onOpen={() => {
+              setProblem(false)
+              open().catch(toastError)
+            }}
           />
         )}
         {caption && (
@@ -587,40 +566,6 @@ function warnWhenSilent(el: HTMLVideoElement) {
   toast('No sound is playing. This video has none, or its sound is of a kind Dogear can’t play.')
 }
 
-function Missing(props: {
-  video: Video | null
-  reason: 'ask' | 'gone' | 'problem'
-  onAllow: () => void
-  onChoose: () => void
-}) {
-  const { video, reason } = props
-  return (
-    <div className="missing">
-      {reason === 'ask' ? (
-        <>
-          <p>Your browser asks before Dogear can open {video?.name} again.</p>
-          <button type="button" className="primary" onClick={props.onAllow}>
-            Open the video
-          </button>
-        </>
-      ) : (
-        <>
-          <p>
-            {reason === 'problem'
-              ? "Dogear can't play this video here. MP4 files with H.264 video and AAC sound work almost everywhere."
-              : video
-                ? `Choose ${video.name} again. It may have been moved, or this browser can't remember it.`
-                : "This lesson's video isn't on this device."}
-          </p>
-          <button type="button" className="primary" onClick={props.onChoose}>
-            Choose the video
-          </button>
-        </>
-      )}
-    </div>
-  )
-}
-
 const Line = memo(function Line(props: {
   paragraph: Paragraph
   vocabulary: Vocabulary
@@ -715,7 +660,7 @@ function Lines(props: Parameters<typeof Transcript>[0] & { textSize: number }) {
             data-line={index}
             aria-current={index === line ? 'true' : undefined}
           >
-            {cue && (
+            {cue && cue.start >= 0 && (
               <button
                 type="button"
                 className="quiet"
@@ -757,9 +702,12 @@ function Untimed({ lesson }: { lesson: Lesson }) {
     <div className="untimed">
       <p>
         {lesson.text
-          ? "This text isn't timed yet, so it can't follow the video."
-          : `This video has no subtitles yet. Open a file with ${language(lesson.lang).name} subtitles to tap their words.`}
+          ? "This text isn't timed yet, so it can't follow the video. Time it by tapping along, or open a subtitle file instead."
+          : `This video has no subtitles yet. Open a file with ${language(lesson.lang).name} subtitles, or make your own.`}
       </p>
+      <a className="button primary" href={`#/subtitles/${lesson.id}`}>
+        {lesson.text ? 'Time it' : 'Make subtitles'}
+      </a>
       <button type="button" onClick={() => file.current?.click()}>
         Open subtitles
       </button>
@@ -776,7 +724,9 @@ function Untimed({ lesson }: { lesson: Lesson }) {
           input.value = ''
         }}
       />
-      {lesson.text && <small>Its text replaces the one below. Your words are kept.</small>}
+      {lesson.text && (
+        <small>The text of a subtitle file replaces this one. Your words are kept.</small>
+      )}
     </div>
   )
 }
