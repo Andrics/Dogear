@@ -55,6 +55,7 @@ Nothing else is sent anywhere.
 npm run dev        # start with live reload
 npm test           # unit tests
 npm run e2e        # browser tests, on a computer and a phone screen
+npm run test:android  # the installed Android app, on a connected device
 npm run lint       # style and common mistakes
 npm run typecheck
 ```

@@ -18,6 +18,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "test:android": "node tests/android/smoke.ts",
     "start": "npm run build && vite preview --port 4173 --strictPort --open",
     "android:sync": "npm run build && cap sync android"
   },
