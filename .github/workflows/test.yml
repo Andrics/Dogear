@@ -19,6 +19,18 @@ on:
       - ".github/workflows/**"
       - "!**/*.md"
   workflow_dispatch:
+  # The release uses the apps that were built and tested here.
+  workflow_call:
+    inputs:
+      release:
+        description: Sign the Android app with the lasting key, when there is one
+        type: boolean
+        default: false
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
 
 permissions:
   contents: read
@@ -86,8 +98,39 @@ jobs:
           cache: gradle
       - run: npm ci
       - run: npm run android:sync
-      - run: ./gradlew assembleDebug --no-daemon
+      # Only a release may use the lasting key. Everything else, and a release before that key
+      # exists, gets a key that is made here and thrown away.
+      - name: Build and sign the app
         working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ inputs.release && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          KEYSTORE_PASSWORD: ${{ inputs.release && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+        run: |
+          export DOGEAR_KEYSTORE="$RUNNER_TEMP/dogear.p12"
+          trap 'rm -f "$DOGEAR_KEYSTORE"' EXIT
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "Signing with the lasting key"
+            tr -d '[:space:]' <<< "$KEYSTORE_BASE64" | base64 -d > "$DOGEAR_KEYSTORE"
+          elif [ -n "$KEYSTORE_BASE64$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Only one of the two signing secrets is set"
+            exit 1
+          else
+            echo "Signing with a throwaway key"
+            export KEYSTORE_PASSWORD="$(openssl rand -hex 16)"
+            keytool -genkeypair -alias dogear -keyalg RSA -keysize 2048 -validity 30 \
+              -dname CN=Throwaway -storetype PKCS12 -keystore "$DOGEAR_KEYSTORE" \
+              -storepass:env KEYSTORE_PASSWORD
+          fi
+          export DOGEAR_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
+          unset KEYSTORE_BASE64
+          ./gradlew assembleDebug --no-daemon --no-configuration-cache
+
+          # An app signed with any other key could never be updated, so make sure of it.
+          expected="$(keytool -exportcert -alias dogear -keystore "$DOGEAR_KEYSTORE" \
+            -storepass:env DOGEAR_KEYSTORE_PASSWORD | sha256sum | cut -d ' ' -f 1)"
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          "$apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | tee "$RUNNER_TEMP/signer.txt"
+          grep -q "$expected" "$RUNNER_TEMP/signer.txt"
       - uses: actions/upload-artifact@v7
         with:
           name: dogear-android

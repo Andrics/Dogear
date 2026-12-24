@@ -26,6 +26,12 @@ To update, download and open the newer installer. Your lessons and words stay, e
 
 If you've been using Dogear in a browser, its words don't move over on their own: choose **Save a backup** in Settings there, then **Open a backup** in Settings in the Windows app.
 
+## Android
+
+[**Download Dogear for Android**](https://github.com/Andrics/LanguageLearning/releases/latest/download/Dogear.apk) on your phone and open the file. Your phone may ask you to allow installing apps from your browser. Everything stays on the phone, and it doesn't need your computer.
+
+For now, a new version can't be installed over an older one. **Save a backup** in Settings first and keep it outside Dogear, because uninstalling the old version erases your lessons and words.
+
 ## Run it in your browser
 
 This works on Windows, macOS and Linux. You need [Node.js](https://nodejs.org) 24 or newer.
@@ -39,9 +45,9 @@ npm start
 
 Dogear opens at <http://localhost:4173>. Your words belong to that address in that browser, so keep using the same one, and save a backup from Settings now and then.
 
-## Android
+## Building the Android app
 
-The Android app is the same app with everything on the phone. It doesn't need your computer. To build it yourself you need Android Studio, or a JDK 21 and the Android SDK:
+The Android app is the same app, wrapped with [Capacitor](https://capacitorjs.com). You need Android Studio, or a JDK 21 and the Android SDK:
 
 ```sh
 npm install
@@ -55,7 +61,9 @@ The app ends up in `android/app/build/outputs/apk/debug/`. Every pull request th
 
 The Windows app is the same app in a window of its own, made with [Electron](https://www.electronjs.org). `npm run desktop` opens it on any computer. On Windows, `npm run desktop:installer` makes the installer in `release/`.
 
-To publish a new version, change it with `npm version minor --no-git-tag-version` in a pull request. Merging that builds, tests and publishes the installer.
+## Publishing a new version
+
+Run `npm version minor --no-git-tag-version` in a pull request. Merging it builds and tests both apps, then publishes them together as one release.
 
 ## What leaves your device
 

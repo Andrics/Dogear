@@ -24,5 +24,5 @@ nsis:
   oneClick: true
   perMachine: false
   deleteAppDataOnUninstall: false
-  # The download link in the readme depends on this name.
+  # The download link in the readme and the release both depend on this name.
   artifactName: Dogear-Setup.${ext}
