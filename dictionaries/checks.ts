@@ -22,7 +22,7 @@ export const CHECKS: Record<string, [text: string, meaning: string][]> = {
     ['hond', 'dog'],
     ['honden', 'dog'],
   ],
-  en: [['dogs', 'mammal']],
+  en: [['dogs', 'canis familiaris']],
   fi: [
     ['koira', 'dog'],
     ['koiran', 'dog'],
