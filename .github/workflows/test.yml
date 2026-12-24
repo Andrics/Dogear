@@ -10,6 +10,7 @@ on:
       - "public/**"
       - "android/**"
       - "desktop/**"
+      - "dictionaries/**"
       - "index.html"
       - "package.json"
       - "package-lock.json"

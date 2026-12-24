@@ -212,12 +212,14 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
     const sentence = selection && sentences.get(selection.sentence)
     if (!sentence) return null
     const range = sentence.tokens.slice(selection.from, selection.to + 1)
+    const after = sentence.tokens.slice(selection.to + 1)
     const translation = lesson.translations?.[sentence.index]
     return {
       lang,
       text: range.map((t) => t.text).join(''),
       parts: range.flatMap((t) => (t.norm ? [t.norm] : [])),
       sentence,
+      after: after.map((t) => t.text).join(''),
       ...(translation && { translation }),
     }
   }, [lang, lesson.translations, selection, sentences])

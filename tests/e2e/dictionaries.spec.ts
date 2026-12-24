@@ -1,0 +1,163 @@
+import { createHash } from 'node:crypto'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { expect, type Page, test } from '@playwright/test'
+import { packDictionary, type StoredWord } from '../../src/lib/dictfile'
+import { begin, openStory, word } from './helpers'
+
+const packed = (lang: string, ...words: StoredWord[]) =>
+  Buffer.from(
+    packDictionary(
+      lang,
+      words.length,
+      words.map((w) => [w.w, w]),
+    ),
+  )
+
+const files: Record<string, Buffer> = {
+  es: packed('es', { w: 'mercado', s: [['noun', 'market on this device']] }),
+  ja: packed('ja', { w: '食べる', r: 'たべる', s: [['ichidan verb', 'to eat']], c: ['v1'] }),
+}
+
+/** Publishes the dictionaries above. Half of each file waits until `release` is called. */
+class Publisher {
+  held = false
+  damaged = false
+  private waiting: (() => void)[] = []
+  private server: Server = createServer((request, response) => {
+    response.setHeader('Access-Control-Allow-Origin', '*')
+    const name = request.url?.split('/').pop() ?? ''
+    if (name === 'catalog.json') {
+      const dictionaries = Object.entries(files).map(([lang, data]) => ({
+        lang,
+        file: `${lang}.dogear`,
+        size: data.length,
+        sha256: createHash('sha256').update(data).digest('hex'),
+        words: 1,
+      }))
+      response.end(JSON.stringify({ format: 1, dictionaries }))
+      return
+    }
+    const data = Buffer.from(files[name.split('.')[0] as string] as Buffer)
+    if (this.damaged) data[data.length - 1] = (data.at(-1) as number) ^ 255
+    const half = data.length >> 1
+    response.write(data.subarray(0, half))
+    const rest = () => response.end(data.subarray(half))
+    if (this.held) this.waiting.push(rest)
+    else rest()
+  })
+
+  /** Sends what the app asks from the published address here instead. */
+  async start(page: Page) {
+    await new Promise<void>((done) => this.server.listen(0, '127.0.0.1', done))
+    const { port } = this.server.address() as AddressInfo
+    await page.addInitScript((here) => {
+      const real = window.fetch
+      window.fetch = (input, init) =>
+        real(
+          typeof input === 'string'
+            ? input.replace(/^https:\/\/andrics\.github\.io\/\w+\//, here)
+            : input,
+          init,
+        )
+    }, `http://127.0.0.1:${port}/`)
+  }
+
+  release() {
+    this.held = false
+    for (const rest of this.waiting.splice(0)) rest()
+  }
+
+  stop() {
+    this.release()
+    this.server.closeAllConnections()
+    this.server.close()
+  }
+}
+
+let publisher: Publisher
+test.beforeEach(async ({ page }) => {
+  publisher = new Publisher()
+  await publisher.start(page)
+})
+test.afterEach(() => publisher.stop())
+
+const settings = async (page: Page) => {
+  await page.goto('/#/settings')
+  return page.getByRole('region', { name: 'Dictionaries' })
+}
+
+test('downloads a dictionary, shows how far it is, and uses it offline', async ({
+  page,
+  context,
+}) => {
+  await begin(page)
+  publisher.held = true
+  const section = await settings(page)
+  await section.getByRole('button', { name: 'Download the Spanish dictionary' }).click()
+
+  const bar = section.getByRole('progressbar', { name: 'Downloading the Spanish dictionary' })
+  await expect
+    .poll(() => bar.evaluate((el: HTMLProgressElement) => el.position))
+    .toBeCloseTo(0.5, 1)
+  await expect(section.getByText(/^[\d.,]+ of [\d.,]+ MB|^[\d.,]+ MB of [\d.,]+ MB/)).toBeVisible()
+
+  // The download goes on while the person does something else.
+  await page.goto('/#/library')
+  publisher.release()
+  await expect(page.getByText('The Spanish dictionary is ready')).toBeVisible()
+
+  await context.setOffline(true)
+  await openStory(page)
+  await word(page, 'mercado').click()
+  await page.getByRole('button', { name: 'market on this device' }).click()
+  await expect(page.getByLabel('Meaning')).toHaveValue('market on this device')
+  await context.setOffline(false)
+
+  // What it doesn't have still comes from Wiktionary, and removing it frees the space.
+  await settings(page)
+  await section.getByRole('button', { name: 'Remove the Spanish dictionary' }).click()
+  await expect(
+    section.getByRole('button', { name: 'Download the Spanish dictionary' }),
+  ).toBeVisible()
+  await page.goto('/#/library')
+  await openStory(page)
+  await word(page, 'mercado').click()
+  await expect(page.getByRole('button', { name: 'market', exact: true })).toBeVisible()
+})
+
+test('a download can be cancelled and started again', async ({ page }) => {
+  await begin(page)
+  publisher.held = true
+  const section = await settings(page)
+  const start = section.getByRole('button', { name: 'Download the Spanish dictionary' })
+  await start.click()
+  await section.getByRole('button', { name: 'Cancel' }).click()
+  await expect(section.getByRole('progressbar')).toHaveCount(0)
+  publisher.release()
+  await start.click()
+  await expect(section.getByText(/On this device/)).toBeVisible()
+})
+
+test('a damaged download is refused', async ({ page }) => {
+  await begin(page)
+  publisher.damaged = true
+  const section = await settings(page)
+  await section.getByRole('button', { name: 'Download the Spanish dictionary' }).click()
+  await expect(page.getByText("The download didn't arrive in one piece. Try again.")).toBeVisible()
+  await expect(section.getByText(/On this device/)).toHaveCount(0)
+})
+
+test('gets a Japanese dictionary from the reader and shows readings', async ({ page }) => {
+  await begin(page, '日本語')
+  await page.goto('/#/import')
+  await page.getByRole('textbox', { name: 'Title' }).fill('ご飯')
+  await page.getByRole('textbox', { name: /^Text/ }).fill('私は寿司を食べました。')
+  await page.getByRole('button', { name: 'Add and read' }).click()
+  await word(page, '食').click()
+  const panel = page.getByRole('region', { name: 'Dictionary' })
+  await panel.getByRole('button', { name: /Download a Japanese dictionary/ }).click()
+  await expect(panel.getByRole('heading', { name: '食べる たべる' })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'to eat' })).toBeVisible()
+  await expect(panel.getByRole('button', { name: /Download/ })).toHaveCount(0)
+})

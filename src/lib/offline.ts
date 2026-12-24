@@ -40,7 +40,7 @@ async function matches(text: string, lang: string, read: ReadKey): Promise<Store
   const found: StoredWord[] = []
   for (const { word, kind } of baseForms(text)) {
     for (const entry of await wordsAt(dictionaryKey(word, lang), read)) {
-      if ((kind === '' || entry.c?.includes(kind)) && !found.includes(entry)) found.push(entry)
+      if (kind === '' || entry.c?.includes(kind)) found.push(entry)
     }
   }
   return found
@@ -87,5 +87,7 @@ export async function lookUpOffline(
   } else {
     found = await matches(text, lang, read)
   }
-  return [...new Set(found)].slice(0, MOST).map(show)
+  // The same word can turn up under several forms, unpacked anew each time.
+  const different = new Map(found.map((word) => [JSON.stringify(word), word]))
+  return [...different.values()].slice(0, MOST).map(show)
 }

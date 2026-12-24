@@ -1,5 +1,9 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { dictionaryLinks, type Lookup, translate } from '../lib/dictionary'
+import { db } from '../db'
+import { lookUpOnDevice } from '../dictionaries'
+import { dictionaryLinks, type Entry, translate } from '../lib/dictionary'
+import { language } from '../lib/languages'
 import { newTerm, STATUS_NAMES, type Status, type Term, termId, withStatus } from '../lib/terms'
 import type { Sentence } from '../lib/text'
 import { speak } from '../speech'
@@ -11,6 +15,7 @@ import {
   useSettings,
   useVocabulary,
 } from '../store'
+import { DictionaryDownload } from './DictionaryDownload'
 import { Icon } from './Icon'
 import { StatusPicker } from './StatusPicker'
 import { toastError } from './Toast'
@@ -21,6 +26,8 @@ export interface Selected {
   text: string
   parts: string[]
   sentence: Sentence
+  /** The rest of the sentence. */
+  after: string
   /** A translation that came with the lesson. */
   translation?: string
 }
@@ -191,63 +198,92 @@ function Definitions(props: {
   translateTo: string
   onUse: (meaning: string) => void
 }) {
-  const { text, parts, lang } = props.selected
+  const { text, parts, lang, after } = props.selected
   const norm = parts.join(' ')
-  const [asked, setAsked] = useState(props.auto)
-  const [lookup, setLookup] = useState<Lookup | null>(null)
+  const [asked, setAsked] = useState(false)
+  /** Null until the downloaded dictionary has been tried. Without one, or a match, it's empty. */
+  const [onDevice, setOnDevice] = useState<Entry[] | null>(null)
+  const [online, setOnline] = useState<Entry[] | null>(null)
   const [error, setError] = useState('')
+  const downloaded = useLiveQuery(async () => (await db.dictionaries.get(lang))?.file ?? '', [lang])
 
+  // Runs again when a download finishes, so the open word gets its answer from it.
   useEffect(() => {
-    if (!asked) return
+    if (downloaded === undefined) return
     let wanted = true
+    lookUpOnDevice(text, after, lang)
+      .catch(() => null)
+      .then((found) => wanted && setOnDevice(found ?? []))
+    return () => {
+      wanted = false
+    }
+  }, [downloaded, text, after, lang])
+
+  const missing = onDevice?.length === 0
+  const goOnline = missing && (props.auto || asked)
+  useEffect(() => {
+    if (!goOnline) return
+    let wanted = true
+    setError('')
     cachedLookup(text, norm, lang).then(
-      (found) => wanted && setLookup(found),
+      ({ base, ...own }) => {
+        if (!wanted) return
+        // The base form carries the real meaning, so it goes first.
+        setOnline([...(base ? [base] : []), ...(own.senses.length > 0 ? [own] : [])])
+      },
       () => {
         if (!wanted) return
         setError(
           navigator.onLine
-            ? "The dictionary can't be reached right now."
-            : "You're offline, so the dictionary can't be reached.",
+            ? "The online dictionary can't be reached right now."
+            : "You're offline, so the online dictionary can't be reached.",
         )
       },
     )
     return () => {
       wanted = false
     }
-  }, [asked, text, norm, lang])
+  }, [goOnline, text, norm, lang])
 
-  if (!asked) {
-    return (
-      <button type="button" onClick={() => setAsked(true)}>
-        Look it up
-      </button>
-    )
-  }
-
-  const found = lookup && lookup.senses.length > 0
+  const entries = onDevice?.length ? onDevice : goOnline ? online : null
+  const nothing = goOnline && entries?.length === 0
   return (
     <section className="definitions" aria-label="Dictionary" aria-live="polite">
-      {!lookup && !error && <p className="hint">Looking it up</p>}
-      {error && <p className="hint">{error}</p>}
-      {lookup && !found && <p className="hint">No dictionary entry for this.</p>}
-      {/* The base form carries the real meaning, so it goes first. */}
-      {lookup?.base && <Senses {...lookup.base} onUse={props.onUse} />}
-      {found && <Senses {...lookup} onUse={props.onUse} />}
-      {(error || (lookup && !found) || props.translateTo !== 'en') && (
+      {missing && !goOnline && (
+        <button type="button" onClick={() => setAsked(true)}>
+          Look it up online
+        </button>
+      )}
+      {goOnline && !entries && !error && <p className="hint">Looking it up</p>}
+      {goOnline && error && <p className="hint">{error}</p>}
+      {nothing && <p className="hint">No dictionary entry for this.</p>}
+      {entries?.map((entry, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: two entries can share a word and reading
+        <Senses key={i} {...entry} lang={lang} onUse={props.onUse} />
+      ))}
+      {(error || nothing || props.translateTo !== 'en') && (
         <Translation text={text} lang={lang} to={props.translateTo} onUse={props.onUse} />
+      )}
+      {downloaded === '' && (
+        <DictionaryDownload
+          lang={lang}
+          label={`Download a ${language(lang).name} dictionary for offline use`}
+        />
       )}
     </section>
   )
 }
 
-function Senses(props: Lookup & { onUse: (meaning: string) => void }) {
+function Senses(props: Entry & { lang: string; onUse: (meaning: string) => void }) {
   return (
     <div className="senses">
-      <h3>{props.word}</h3>
+      <h3 lang={props.lang}>
+        {props.word} {props.reading && <span className="spoken">{props.reading}</span>}
+      </h3>
       {props.senses.map((sense, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the list never changes once shown
         <div key={i}>
-          <span className="hint">{sense.partOfSpeech}</span>
+          {sense.partOfSpeech && <span className="hint">{sense.partOfSpeech}</span>}
           {sense.definitions.slice(0, 5).map((definition) => (
             <button
               key={definition}
