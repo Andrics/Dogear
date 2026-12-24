@@ -188,6 +188,11 @@ function LessonRow(props: {
           >
             {props.filmed ? 'Replace video' : 'Add video'}
           </button>
+          {(props.filmed || props.recorded) && (
+            <button type="button" onClick={() => go(`subtitles/${lesson.id}`)}>
+              {lesson.cues ? 'Edit subtitles' : 'Make subtitles'}
+            </button>
+          )}
           <button type="button" onClick={() => remove([lesson]).catch(toastError)}>
             Delete
           </button>

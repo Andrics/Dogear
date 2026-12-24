@@ -7,7 +7,8 @@ import type { Cue } from './importers'
 export function cueAt(cues: Cue[], time: number, linger = false): number {
   let found = -1
   for (const [i, cue] of cues.entries()) {
-    if (time < cue.start || !(linger || time < cue.end)) continue
+    // Lines that aren't timed yet have a start below zero.
+    if (cue.start < 0 || time < cue.start || !(linger || time < cue.end)) continue
     if (found === -1 || cue.start >= (cues[found] as Cue).start) found = i
   }
   return found
@@ -18,7 +19,7 @@ export function cueAt(cues: Cue[], time: number, linger = false): number {
  * started goes to the one before it, and otherwise to the start of that line.
  */
 export function cueBeside(cues: Cue[], time: number, by: 1 | -1): number {
-  const starts = cues.map((c) => c.start).toSorted((a, b) => a - b)
+  const starts = cues.flatMap((c) => (c.start < 0 ? [] : [c.start])).toSorted((a, b) => a - b)
   if (by === 1) return starts.find((start) => start > time + 0.05) ?? time
   return starts.findLast((start) => start < time - 1) ?? 0
 }
