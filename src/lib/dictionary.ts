@@ -1,16 +1,24 @@
-import { language } from './languages'
+import { language } from './languages.ts'
 
 export interface Sense {
   partOfSpeech: string
   definitions: string[]
 }
 
+export interface Entry {
+  word: string
+  /** How it is read, such as kana or pinyin. */
+  reading?: string
+  senses: Sense[]
+}
+
+/** An answer from Wiktionary. */
 export interface Lookup {
   /** The headword the senses belong to. */
   word: string
   senses: Sense[]
   /** Set when the word is an inflected form, with the senses of its base form. */
-  base?: { word: string; senses: Sense[] }
+  base?: Entry
 }
 
 type Fetch = (url: string) => Promise<Response>

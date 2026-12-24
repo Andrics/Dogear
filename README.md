@@ -8,7 +8,8 @@ Dogear is free and open source. There is no Dogear account, no subscription and 
 
 - **Read anything.** Paste text, or open an e-book (EPUB), subtitles (SRT, VTT), a text file or a saved web page.
 - **See what you know.** New words, words you're learning and words you know look different on every page.
-- **Look words up in place.** Definitions come from Wiktionary, sentence translations from MyMemory. You can also save whole phrases.
+- **Look words up in place.** Definitions come from Wiktionary or a dictionary you download, sentence translations from MyMemory. You can also save whole phrases.
+- **Download dictionaries.** Get one for each language you want, inside the app, and look words up without internet. Japanese comes with kana and Chinese with pinyin. No dictionary is included, so the app stays small, and removing one frees its space.
 - **Listen.** Your device reads lessons aloud sentence by sentence. If you have a recording, add it. With subtitles, the text follows the audio.
 - **Review.** Saved words come back just before you'd forget them, by recalling the meaning or typing the word.
 - **Keep track.** Known words, a daily goal and days in a row.
@@ -80,7 +81,8 @@ Run `npm version minor --no-git-tag-version` in a pull request. Merging it build
 
 ## What leaves your device
 
-- The word you tap is sent to Wiktionary. You can turn this off in Settings, and then it's only sent when you ask.
+- The word you tap is sent to Wiktionary, unless a dictionary you downloaded has it. You can turn this off in Settings, and then it's only sent when you ask.
+- Opening Settings checks GitHub for dictionaries, and that is where they are downloaded from.
 - A sentence is sent to MyMemory only when you press Translate.
 - Some voices, depending on your device, read text aloud through the maker's servers.
 - If you connect Dropbox to sync, your words, lessons and progress go to a folder in your own Dropbox.
@@ -107,16 +109,22 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `src/db.ts`, `src/store.ts`        | What is stored on the device, and the only code that changes it                                      |
 | `src/views`, `src/components`      | The screens                                                                                          |
 | `src/sync`                         | Keeping devices in step through a shared file store, and the Dropbox connection                      |
+| `src/dictionaries.ts`                | Downloading dictionaries, and looking words up in them                                               |
+| `dictionaries`                       | Makes the dictionary files from their original sources                                               |
 | `src/platform.ts`, `src/speech.ts` | What differs between a browser and the apps                                                          |
 | `desktop`                          | The window and installer for Windows                                                                 |
 | `src/data/starters.ts`             | The starter stories                                                                                  |
 
 The Dropbox app key in `src/sync/index.ts` isn't a secret. If you publish your own version, use your own key by setting `VITE_DROPBOX_APP_KEY` when you build: [create an app](https://www.dropbox.com/developers/apps/create) with access to its app folder only, and allow it to read and write files (`files.content.read`, `files.content.write`, `files.metadata.read`).
 
+The dictionaries are made by a [workflow](.github/workflows/dictionaries.yml), every month and whenever their code changes, and published on GitHub Pages. In your own copy, set Pages to use GitHub Actions in the repository settings, and build with `VITE_DICTIONARIES_URL` set to the address of your Pages, ending in a slash.
+
 Bug reports and pull requests are welcome. A starter story in another language is a good first one.
 
 ## License
 
 [AGPL-3.0](LICENSE). You can use, change and share Dogear, and if you offer a changed version to others, you share its code too. The starter stories were written for this project and fall under the same license.
+
+The dictionaries aren't part of the app and have their own license, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They are made from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), the property of the [Electronic Dictionary Research and Development Group](https://www.edrdg.org/) and used in conformance with the Group's [licence](https://www.edrdg.org/edrdg/licence.html), from [CC-CEDICT](https://cc-cedict.org), and from [Wiktionary](https://en.wiktionary.org).
 
 Dogear is an independent project and isn't connected to any other language learning service.

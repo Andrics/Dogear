@@ -1,4 +1,4 @@
-import { language } from './languages'
+import { language } from './languages.ts'
 
 export interface Token {
   text: string
@@ -47,6 +47,23 @@ export function normalizeWord(word: string, lang: string): string {
     .replace(/[\u00AD\u200B-\u200F\u2060\uFEFF]/g, '')
     .replace(/[’ʼ＇]/g, "'")
     .toLocaleLowerCase(lang)
+}
+
+// Marks that texts for learners add and dictionaries leave out: vowel points, stress, length.
+const MARKS: Record<string, RegExp> = {
+  ar: /[\u0640\u064B-\u0652\u0670]/g,
+  fa: /[\u0640\u064B-\u0652\u0670]/g,
+  he: /[\u0591-\u05C7]/g,
+  ru: /[\u0300\u0301]/g,
+  uk: /[\u0300\u0301]/g,
+  la: /[\u0304\u0306\u0308]/g,
+}
+
+/** The form under which downloaded dictionaries list a word. */
+export function dictionaryKey(word: string, lang: string): string {
+  const marks = MARKS[lang]
+  const plain = marks ? word.normalize('NFD').replace(marks, '') : word
+  return normalizeWord(plain, lang).replace(/\s+/g, ' ').trim()
 }
 
 // "l'homme" is an article and a noun, and a learner meets them as two words.

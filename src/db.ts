@@ -50,6 +50,23 @@ export interface CachedLookup {
   at: number
 }
 
+export interface StoredDictionary {
+  lang: string
+  /** Names the edition, so a newer one can be told apart. */
+  file: string
+  /** In bytes, both to download and to keep. */
+  size: number
+  words: number
+  /** The first key of each block, in order. */
+  firstKeys: string[]
+}
+
+export interface DictionaryBlock {
+  lang: string
+  n: number
+  data: Uint8Array
+}
+
 export class AppDatabase extends Dexie {
   lessons!: Table<Lesson, string>
   recordings!: Table<Recording, string>
@@ -58,6 +75,9 @@ export class AppDatabase extends Dexie {
   /** What was deleted, so a merge doesn't bring it back. */
   tombstones!: Table<Tombstone, string>
   lookups!: Table<CachedLookup, string>
+  /** Downloaded dictionaries. They stay out of backups and sync, since each device can get its own. */
+  dictionaries!: Table<StoredDictionary, string>
+  dictionaryBlocks!: Table<DictionaryBlock, [string, number]>
   meta!: Table<{ key: string; value: unknown }, string>
 
   constructor(name = 'dogear') {
@@ -71,6 +91,7 @@ export class AppDatabase extends Dexie {
       lookups: 'id',
       meta: 'key',
     })
+    this.version(2).stores({ dictionaries: 'lang', dictionaryBlocks: '[lang+n], lang' })
   }
 }
 

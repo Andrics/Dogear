@@ -6,6 +6,7 @@ import { LANGUAGES } from '../lib/languages'
 import { localDate } from '../lib/progress'
 import { accept, saveFile } from '../platform'
 import { loadVocabulary, updateSettings, useSettings } from '../store'
+import { DictionarySettings } from './DictionarySettings'
 import { SyncSettings } from './SyncSettings'
 
 export function Settings() {
@@ -88,8 +89,9 @@ export function Settings() {
           <span>
             Look words up as soon as I tap them
             <small>
-              The word is sent to Wiktionary. Its definitions are in English. Sentences are only
-              sent, to MyMemory, when you press Translate.
+              A word that isn't in a dictionary on this device is sent to Wiktionary. Its
+              definitions are in English. Sentences are only sent, to MyMemory, when you press
+              Translate.
             </small>
           </span>
           <input
@@ -99,6 +101,8 @@ export function Settings() {
           />
         </label>
       </section>
+
+      <DictionarySettings />
 
       <SyncSettings />
 
@@ -159,8 +163,13 @@ export function Settings() {
           .
         </p>
         <p className="hint">
-          Definitions come from <a href="https://en.wiktionary.org">Wiktionary</a>, under CC BY-SA
-          4.0. Translations come from <a href="https://mymemory.translated.net">MyMemory</a>.
+          Definitions come from <a href="https://en.wiktionary.org">Wiktionary</a>. Downloaded
+          dictionaries are made from Wiktionary, from{' '}
+          <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">JMdict</a>{' '}
+          by the <a href="https://www.edrdg.org/edrdg/licence.html">EDRDG</a> for Japanese, and from{' '}
+          <a href="https://cc-cedict.org">CC-CEDICT</a> for Chinese. All are shared under{' '}
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Translations
+          come from <a href="https://mymemory.translated.net">MyMemory</a>.
         </p>
       </section>
     </main>

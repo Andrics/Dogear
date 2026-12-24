@@ -1,0 +1,74 @@
+name: Dictionaries
+
+# Makes the dictionaries people can download inside the app, and puts them on GitHub Pages.
+# A pull request only shows that they can still be made.
+on:
+  schedule:
+    - cron: "17 3 2 * *"
+  push:
+    branches: [main]
+    paths: &paths
+      - "dictionaries/**"
+      - "src/lib/dictfile.ts"
+      - "src/lib/languages.ts"
+      - "src/lib/text.ts"
+      - ".github/workflows/dictionaries.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A run takes long, so one that has started may finish. Only the newest waits after it.
+concurrency:
+  group: dictionaries-${{ github.ref }}
+
+jobs:
+  build:
+    name: Make the dictionaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Get the originals
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir originals && cd originals
+          get() { curl --fail --location --silent --show-error --retry 5 --retry-all-errors -C - -o "$1" "$2"; }
+          get wiktionary.part https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz &
+          get cedict.txt.gz https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz
+          gunzip cedict.txt.gz
+          gh release download --repo scriptin/jmdict-simplified --pattern 'jmdict-eng-[0-9]*.json.zip'
+          unzip -p jmdict-eng-*.json.zip > jmdict.json
+          wait $!
+          mv wiktionary.part raw-wiktextract-data.jsonl.gz
+          ls -l
+      - run: node --max-old-space-size=14000 dictionaries/build.ts originals site
+      - run: cp dictionaries/index.html site/
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          path: site
+
+  publish:
+    name: Publish
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

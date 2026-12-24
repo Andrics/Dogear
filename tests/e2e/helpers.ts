@@ -11,6 +11,7 @@ export async function mockServices(page: Page) {
       },
     })
   })
+  await page.route('https://andrics.github.io/**', (route) => route.fulfill({ status: 404 }))
   await page.route('https://api.mymemory.translated.net/**', (route) =>
     route.fulfill({
       json: { responseStatus: 200, responseData: { translatedText: 'A translation' } },

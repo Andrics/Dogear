@@ -15,3 +15,5 @@ playwright-report/
 *.keystore
 *.p12
 keystore.properties
+originals/
+site/
