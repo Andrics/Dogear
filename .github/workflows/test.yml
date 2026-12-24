@@ -9,6 +9,7 @@ on:
       - "tests/**"
       - "public/**"
       - "android/**"
+      - "desktop/**"
       - "index.html"
       - "package.json"
       - "package-lock.json"
@@ -113,4 +114,30 @@ jobs:
         with:
           name: android-screenshots
           path: test-results/android
+          retention-days: 7
+
+  windows:
+    name: Windows app
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run desktop:installer
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dogear-windows
+          path: release/Dogear-Setup.exe
+          retention-days: 30
+      - name: Install, use, update and remove it
+        run: npm run test:desktop -- release/Dogear-Setup.exe
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-screenshots
+          path: test-results/desktop
           retention-days: 7

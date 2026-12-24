@@ -6,7 +6,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { closeOnBack } from './back'
-import { isNative, listenForBack } from './platform'
+import { isDesktop, isNative, listenForBack } from './platform'
 import { start } from './store'
 
 const root = createRoot(document.getElementById('root') as HTMLElement)
@@ -31,7 +31,7 @@ start().then(
 )
 
 listenForBack(closeOnBack)
-// The Android app already has its files on the device.
-if (!isNative) registerSW({ immediate: true })
+// The Android and desktop apps already have their files on the device.
+if (!isNative && !isDesktop) registerSW({ immediate: true })
 // Asks the browser not to clear the words when the disk gets full.
 void navigator.storage?.persist?.()
