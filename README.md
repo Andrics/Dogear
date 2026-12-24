@@ -18,7 +18,7 @@ There are 30 languages, including ones written without spaces such as Chinese an
 
 ## Run it on your computer
 
-You need [Node.js](https://nodejs.org) 22 or newer.
+You need [Node.js](https://nodejs.org) 24 or newer.
 
 ```sh
 git clone https://github.com/Andrics/LanguageLearning.git

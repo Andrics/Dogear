@@ -274,8 +274,8 @@ input[type="checkbox"] {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.625rem max(1rem, var(--safe-left));
-  padding-top: max(0.625rem, var(--safe-top));
+  padding: 0.625rem max(1rem, env(safe-area-inset-left));
+  padding-top: max(0.625rem, env(safe-area-inset-top));
 }
 
 .logo {
@@ -372,7 +372,7 @@ input[type="checkbox"] {
 
 .toaster {
   position: fixed;
-  inset: auto 1rem calc(1rem + var(--safe-bottom));
+  inset: auto 1rem calc(1rem + env(safe-area-inset-bottom));
   display: flex;
   justify-content: center;
   pointer-events: none;
@@ -857,7 +857,7 @@ kbd {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.5rem 1rem calc(0.5rem + var(--safe-bottom));
+  padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom));
   background: var(--sheet);
   border-top: 1px solid var(--line);
 }
@@ -1180,7 +1180,7 @@ td {
     z-index: 10;
     justify-content: space-around;
     margin: 0;
-    padding: 0.25rem 0.5rem calc(0.25rem + var(--safe-bottom));
+    padding: 0.25rem 0.5rem calc(0.25rem + env(safe-area-inset-bottom));
     background: var(--sheet);
     border-top: 1px solid var(--line);
   }
@@ -1208,7 +1208,7 @@ td {
   }
 
   .toaster {
-    bottom: calc(4.5rem + var(--safe-bottom));
+    bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
 
   /* Reading gets the whole screen. */
@@ -1217,7 +1217,7 @@ td {
   }
 
   .reader {
-    padding: var(--safe-top) 0 5rem;
+    padding: env(safe-area-inset-top) 0 5rem;
   }
 
   .reader-head {
@@ -1247,7 +1247,7 @@ td {
     top: auto;
     z-index: 20;
     max-height: 52dvh;
-    padding-bottom: calc(1rem + var(--safe-bottom));
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
     border-radius: 1rem 1rem 0 0;
     box-shadow: 0 -4px 24px rgb(0 0 0 / 0.18);
   }
