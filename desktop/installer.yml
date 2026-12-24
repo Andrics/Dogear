@@ -1,0 +1,28 @@
+# How `npm run desktop:installer` packs the desktop program.
+appId: io.github.andrics.dogear
+productName: Dogear
+copyright: Dogear contributors, AGPL-3.0
+directories:
+  output: release
+# The build already contains every library it uses, so none are packed separately.
+files:
+  - dist/**
+  - desktop/main.js
+  - package.json
+  - LICENSE
+  - "!node_modules"
+electronLanguages: en-US
+publish: null
+win:
+  icon: public/icon-512.png
+  target:
+    - target: nsis
+      arch: x64
+# Installs for the current user without asking for an administrator, then opens Dogear.
+# Uninstalling leaves the lessons and words, so installing again brings them back.
+nsis:
+  oneClick: true
+  perMachine: false
+  deleteAppDataOnUninstall: false
+  # The download link in the readme and the release both depend on this name.
+  artifactName: Dogear-Setup.${ext}

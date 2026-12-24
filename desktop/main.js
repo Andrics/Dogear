@@ -1,0 +1,95 @@
+// The desktop program: a window that shows the built app from the files that came with it.
+import { isAbsolute, join, relative } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { app, BrowserWindow, Menu, nativeTheme, net, protocol, session, shell } from 'electron'
+
+const files = fileURLToPath(new URL('../dist/', import.meta.url))
+
+// Lessons and words are stored under this address. Changing it would leave them behind.
+const home = 'app://dogear/'
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+])
+
+/** @type {BrowserWindow | undefined} */
+let window
+
+/** @param {string} url */
+function openInBrowser(url) {
+  if (/^https?:/.test(url)) void shell.openExternal(url)
+}
+
+/** @param {Request} request */
+function serve(request) {
+  const { host, pathname } = new URL(request.url)
+  const file = join(files, pathname === '/' ? 'index.html' : decodeURIComponent(pathname))
+  const inside = relative(files, file)
+  if (host !== 'dogear' || inside.startsWith('..') || isAbsolute(inside)) {
+    return new Response('Not found', { status: 404 })
+  }
+  return net.fetch(pathToFileURL(file).href).catch(() => new Response('Not found', { status: 404 }))
+}
+
+function createWindow() {
+  window = new BrowserWindow({
+    width: 1200,
+    height: 820,
+    minWidth: 360,
+    minHeight: 480,
+    autoHideMenuBar: true,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1714' : '#e8eeea',
+  })
+  const { webContents } = window
+
+  // The window only ever shows Dogear. Links to anywhere else open in the browser.
+  webContents.setWindowOpenHandler(({ url }) => {
+    openInBrowser(url)
+    return { action: 'deny' }
+  })
+  webContents.on('will-navigate', (event) => {
+    if (event.url.startsWith(home)) return
+    event.preventDefault()
+    openInBrowser(event.url)
+  })
+
+  webContents.on('context-menu', (_event, { isEditable, selectionText, editFlags }) => {
+    if (isEditable) {
+      Menu.buildFromTemplate([
+        { role: 'cut', enabled: editFlags.canCut },
+        { role: 'copy', enabled: editFlags.canCopy },
+        { role: 'paste', enabled: editFlags.canPaste },
+        { type: 'separator' },
+        { role: 'selectAll' },
+      ]).popup()
+    } else if (selectionText.trim()) {
+      Menu.buildFromTemplate([{ role: 'copy' }]).popup()
+    }
+  })
+
+  void window.loadURL(home)
+}
+
+// Two copies can't share the same storage, so a second start shows the open window.
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.setAppUserModelId('io.github.andrics.dogear')
+  app.on('second-instance', () => {
+    if (window?.isMinimized()) window.restore()
+    window?.focus()
+  })
+  app.on('window-all-closed', () => app.quit())
+  void app.whenReady().then(() => {
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate([{ role: 'fileMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }]),
+    )
+    session.defaultSession.setPermissionRequestHandler((_contents, permission, answer) =>
+      answer(permission === 'persistent-storage'),
+    )
+    // It would mark every word of the language being learned, and may download word lists.
+    session.defaultSession.setSpellCheckerEnabled(false)
+    protocol.handle('app', serve)
+    createWindow()
+  })
+}

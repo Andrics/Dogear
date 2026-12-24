@@ -1,5 +1,6 @@
 node_modules/
 dist/
+release/
 coverage/
 test-results/
 playwright-report/
@@ -12,4 +13,5 @@ playwright-report/
 # Signing keys must never be committed.
 *.jks
 *.keystore
+*.p12
 keystore.properties

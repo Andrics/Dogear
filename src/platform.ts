@@ -6,6 +6,9 @@ import { Share } from '@capacitor/share'
 /** True in the Android app, false in a browser. */
 export const isNative = Capacitor.isNativePlatform()
 
+/** True in the desktop program, which shows the app from its own address. */
+export const isDesktop = window.location.protocol === 'app:'
+
 /**
  * File types to offer when choosing a file. Android hides files whose type it doesn't
  * know, subtitles among them, so the app there shows everything.

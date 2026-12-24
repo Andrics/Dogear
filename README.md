@@ -16,9 +16,25 @@ Dogear is free and open source. There is no account, no subscription and no serv
 
 There are 30 languages, including ones written without spaces such as Chinese and Japanese. Nine come with a short starter story: Spanish, French, German, Italian, Portuguese, Dutch, Russian, Japanese and Chinese.
 
-## Run it on your computer
+## Windows
 
-You need [Node.js](https://nodejs.org) 24 or newer.
+[**Download Dogear for Windows**](https://github.com/Andrics/LanguageLearning/releases/latest/download/Dogear-Setup.exe) and open the file. It installs without any questions, starts, and adds Dogear to the Start menu.
+
+Windows may say it doesn't recognize the app, because the installer isn't signed with a paid certificate. If you downloaded it from the link above, choose **More info**, then **Run anyway**.
+
+To update, download and open the newer installer. Your lessons and words stay, even if you uninstall Dogear in between.
+
+If you've been using Dogear in a browser, its words don't move over on their own: choose **Save a backup** in Settings there, then **Open a backup** in Settings in the Windows app.
+
+## Android
+
+[**Download Dogear for Android**](https://github.com/Andrics/LanguageLearning/releases/latest/download/Dogear.apk) on your phone and open the file. Your phone may ask you to allow installing apps from your browser. Everything stays on the phone, and it doesn't need your computer.
+
+To update, download and open the newer file. Your lessons and words stay. Uninstalling Dogear from your phone erases them, so save a backup in Settings first if you ever need to.
+
+## Run it in your browser
+
+This works on Windows, macOS and Linux. You need [Node.js](https://nodejs.org) 24 or newer.
 
 ```sh
 git clone https://github.com/Andrics/LanguageLearning.git
@@ -29,9 +45,9 @@ npm start
 
 Dogear opens at <http://localhost:4173>. Your words belong to that address in that browser, so keep using the same one, and save a backup from Settings now and then.
 
-## Android
+## Building the Android app
 
-The Android app is the same app with everything on the phone. It doesn't need your computer. To build it yourself you need Android Studio, or a JDK 21 and the Android SDK:
+The Android app is the same app, wrapped with [Capacitor](https://capacitorjs.com). You need Android Studio, or a JDK 21 and the Android SDK:
 
 ```sh
 npm install
@@ -40,6 +56,14 @@ cd android && ./gradlew assembleDebug
 ```
 
 The app ends up in `android/app/build/outputs/apk/debug/`. Every pull request that changes the app also builds one, which you can download from that pull request's checks.
+
+## Building the Windows app
+
+The Windows app is the same app in a window of its own, made with [Electron](https://www.electronjs.org). `npm run desktop` opens it on any computer. On Windows, `npm run desktop:installer` makes the installer in `release/`.
+
+## Publishing a new version
+
+Run `npm version minor --no-git-tag-version` in a pull request. Merging it builds and tests both apps, then publishes them together as one release.
 
 ## What leaves your device
 
@@ -58,6 +82,7 @@ npm run dev        # start with live reload
 npm test           # unit tests
 npm run e2e        # browser tests, on a computer and a phone screen
 npm run test:android  # the installed Android app, on a connected device
+npm run test:desktop  # the desktop app, after npm run build
 npm run lint       # style and common mistakes
 npm run typecheck
 ```
@@ -69,8 +94,9 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `src/lib`                          | The rules, with no screen or storage: splitting text, stages and reviews, importing, merging backups |
 | `src/db.ts`, `src/store.ts`        | What is stored on the device, and the only code that changes it                                      |
 | `src/views`, `src/components`      | The screens                                                                                          |
-| `src/sync` | Keeping devices in step through a shared file store, and the Dropbox connection |
-| `src/platform.ts`, `src/speech.ts` | What differs between a browser and Android                                                           |
+| `src/sync`                         | Keeping devices in step through a shared file store, and the Dropbox connection                      |
+| `src/platform.ts`, `src/speech.ts` | What differs between a browser and the apps                                                          |
+| `desktop`                          | The window and installer for Windows                                                                 |
 | `src/data/starters.ts`             | The starter stories                                                                                  |
 
 Sync between devices goes through the person's own Dropbox. The Dropbox app key in `src/sync/index.ts` isn't a secret. If you publish your own version, use your own key by setting `VITE_DROPBOX_APP_KEY` when you build: [create an app](https://www.dropbox.com/developers/apps/create) with access to its app folder only, and allow it to read and write files (`files.content.read`, `files.content.write`, `files.metadata.read`).

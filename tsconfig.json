@@ -10,8 +10,10 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "skipLibCheck": true,
+    "allowJs": true,
+    "checkJs": true,
     "isolatedModules": true,
     "types": ["vite/client", "vite-plugin-pwa/client", "node"]
   },
-  "include": ["src", "tests", "*.config.ts"]
+  "include": ["src", "tests", "desktop", "*.config.ts"]
 }
