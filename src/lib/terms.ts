@@ -46,6 +46,16 @@ export function isLearning(status: Status): status is 1 | 2 | 3 | 4 {
   return status >= 1 && status <= 4
 }
 
+/**
+ * How many words are known. Each written form counts, so "go" and "went" are two, and this
+ * is not the size of someone's vocabulary.
+ */
+export function countKnown(terms: Iterable<Term>): number {
+  let known = 0
+  for (const t of terms) if (t.status === KNOWN && t.parts.length === 1) known++
+  return known
+}
+
 export function isStatus(value: unknown): value is Status {
   return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 5
 }

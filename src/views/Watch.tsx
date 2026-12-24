@@ -34,6 +34,7 @@ import {
   useSettings,
   type Vocabulary,
 } from '../store'
+import { useStudyTime } from '../studytime'
 import { fillScreen } from '../videos'
 
 export function Watch({ id }: { id: string }) {
@@ -76,6 +77,9 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
   const [popup, setPopup] = useState<'word' | 'translation' | null>(null)
   /** Set when opening a popup paused the video, so that closing it plays on. */
   const resume = useRef(false)
+
+  // Looking a word up is part of watching. A video that is just paused isn't.
+  useStudyTime(lang, playing || popup ? 'watching' : null, playing)
 
   // What was watched is kept here and stored now and then, not with every line.
   const watched = useRef({ furthest: lesson.furthest, words: 0, line: -1 })

@@ -15,9 +15,10 @@ export function Recorder(props: {
   lessonId: string
   cues: Cue[] | undefined
   onCue: (cue: number) => void
+  onPlaying: (playing: boolean) => void
   ref?: Ref<RecorderHandle>
 }) {
-  const { lessonId, cues, onCue } = props
+  const { lessonId, cues, onCue, onPlaying } = props
   const audio = useRef<HTMLAudioElement>(null)
   const lastCue = useRef(-1)
   const [src, setSrc] = useState<string>()
@@ -63,8 +64,14 @@ export function Recorder(props: {
       <audio
         ref={audio}
         src={src}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
+        onPlay={() => {
+          setPlaying(true)
+          onPlaying(true)
+        }}
+        onPause={() => {
+          setPlaying(false)
+          onPlaying(false)
+        }}
         onLoadedMetadata={(e) => setLength(e.currentTarget.duration)}
         onTimeUpdate={(e) => {
           const now = e.currentTarget.currentTime

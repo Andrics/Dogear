@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { starterLessons } from './data/starters'
 import { db, type Lesson, type Recording, type Video } from './db'
 import { type Lookup, lookUp } from './lib/dictionary'
-import { type Activity, type Count, localDate } from './lib/progress'
+import { type Activity, type Count, localDate, type Study } from './lib/progress'
 import { KNOWN, newTerm, type Term } from './lib/terms'
 
 export interface Settings {
@@ -115,9 +115,7 @@ function showTerms(changed: Term[], removed: string[] = []) {
 
 let device = ''
 
-/** Adds to today's counts. */
-export async function count(lang: string, what: Count, amount = 1) {
-  if (amount <= 0) return
+async function changeToday(lang: string, change: (today: Activity) => Partial<Activity>) {
   const date = localDate()
   const id = `${lang}|${date}|${device}`
   await db.transaction('rw', db.activity, async () => {
@@ -132,8 +130,21 @@ export async function count(lang: string, what: Count, amount = 1) {
       reviewed: 0,
       updatedAt: 0,
     }
-    await db.activity.put({ ...today, [what]: today[what] + amount, updatedAt: Date.now() })
+    await db.activity.put({ ...today, ...change(today), updatedAt: Date.now() })
   })
+}
+
+/** Adds to today's counts. */
+export async function count(lang: string, what: Count, amount = 1) {
+  if (amount > 0) await changeToday(lang, (today) => ({ [what]: today[what] + amount }))
+}
+
+/** Adds to the time studied today. */
+export async function addTime(lang: string, study: Study, seconds: number) {
+  if (seconds <= 0) return
+  await changeToday(lang, ({ time }) => ({
+    time: { ...time, [study]: (time?.[study] ?? 0) + seconds },
+  }))
 }
 
 export async function saveTerm(term: Term) {

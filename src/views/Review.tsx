@@ -13,6 +13,7 @@ import {
 import { findPhrases, tokenize, wordsOf } from '../lib/text'
 import { speak } from '../speech'
 import { count, saveTerm, updateSettings, useSettings, useVocabulary } from '../store'
+import { useStudyTime } from '../studytime'
 
 const SESSION = 20
 
@@ -25,6 +26,7 @@ export function Review() {
   const [answer, setAnswer] = useState('')
 
   const term = queue.map((id) => vocabulary.all.get(id)).find((t) => t && isLearning(t.status))
+  useStudyTime(lang, term ? 'reviewing' : null)
 
   const grade = async (value: Grade) => {
     if (!term) return

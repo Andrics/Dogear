@@ -95,6 +95,8 @@ test('plays a video with its subtitles below, and a tapped word opens beside it'
   await page.getByRole('link', { name: 'serie', exact: true }).click()
   await ready(page)
   expect(await at(page)).toBeCloseTo(stopped, 0)
+  await page.goto('/#/stats')
+  await expect(page.getByRole('listitem').filter({ hasText: 'Watching' })).toContainText('<1 min')
 })
 
 test('remembers the file after a restart, without a copy of it', async ({ playwright }, info) => {

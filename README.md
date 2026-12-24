@@ -14,7 +14,7 @@ Dogear is free and open source. There is no Dogear account, no subscription and 
 - **Watch.** Open a video from your device with its subtitles. They scroll along below it, or show as captions on the full screen. Tap a word to look it up, or drag over several to translate them. The video plays from where it is, so it takes no extra space.
 - **Make subtitles.** If a video or a recording has none, paste its text and tap as each line starts, or type the lines as you listen. You can fix, split and move lines, and save them as an SRT file for any player.
 - **Review.** Saved words come back just before you'd forget them, by recalling the meaning or typing the word.
-- **Keep track.** Known words, a daily goal and days in a row.
+- **Keep track.** The stats page shows the time you spent reading, listening, watching and reviewing, the words you read and learned, your daily goal and your days in a row.
 - **Switch devices.** Connect your own Dropbox, and your words, lessons and progress follow you between computer and phone. Neither has to be on for the other to catch up.
 - **Bring your words along.** Import a word list as CSV, export one for Anki or a spreadsheet, and save everything to a backup file.
 

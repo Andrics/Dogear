@@ -139,7 +139,8 @@ try {
   await playsVideo(page)
   await page.getByRole('button', { name: 'Full screen' }).click()
   await page.locator('.caption').filter({ hasText: 'Un gato' }).waitFor()
-  assert(await page.evaluate(() => !!document.fullscreenElement), 'Full screen was refused')
+  // The captions show at once, while the window takes a moment. If it is refused, this times out.
+  await page.waitForFunction(() => !!document.fullscreenElement)
   await page.screenshot({ path: `${shots}/video.png` })
   await page.getByRole('button', { name: 'Leave full screen' }).click()
   console.log('Played a video with captions, on the full screen')

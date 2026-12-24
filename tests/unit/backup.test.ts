@@ -97,4 +97,32 @@ describe('parseBackup', () => {
     expect(() => parseBackup(JSON.stringify({ ...base, terms: [wrongId] }))).toThrow(/damaged/)
     expect(parseBackup(JSON.stringify({ ...base, terms: [term('casa')] })).terms).toHaveLength(1)
   })
+
+  it('takes activity with and without time, but not with damaged time', () => {
+    const day = {
+      id: 'es|2026-01-01|pc',
+      lang: 'es',
+      date: '2026-01-01',
+      device: 'pc',
+      read: 1,
+      saved: 0,
+      known: 0,
+      reviewed: 0,
+      updatedAt: 1,
+    }
+    const file = (activity: object) =>
+      JSON.stringify({
+        app: 'dogear',
+        version: 1,
+        lessons: [],
+        terms: [],
+        activity: [activity],
+        tombstones: [],
+      })
+    expect(parseBackup(file(day)).activity).toEqual([day])
+    const timed = { ...day, time: { listening: 60 } }
+    expect(parseBackup(file(timed)).activity).toEqual([timed])
+    expect(() => parseBackup(file({ ...day, time: { listening: 'x' } }))).toThrow(/damaged/)
+    expect(() => parseBackup(file({ ...day, time: null }))).toThrow(/damaged/)
+  })
 })
