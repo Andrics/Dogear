@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.log
+.env*
+.DS_Store
+.idea/
+.vscode/
+
+# Signing keys must never be committed.
+*.jks
+*.keystore
+keystore.properties

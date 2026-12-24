@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Dogear</title>
+  <rect width="512" height="512" fill="#14523f"/>
+  <path d="M146 112h150l84 84v204H146z" fill="#fdfefc"/>
+  <path d="M296 112l84 84h-84z" fill="#f0734f"/>
+  <path d="M182 252h162M182 296h162M182 340h96" stroke="#14523f" stroke-width="16" stroke-linecap="round" opacity=".32"/>
+  <path d="M182 252h74" stroke="#f0734f" stroke-width="16" stroke-linecap="round"/>
+</svg>

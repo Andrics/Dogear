@@ -1,0 +1,77 @@
+import Dexie, { type Table } from 'dexie'
+import type { Lookup } from './lib/dictionary'
+import type { Cue } from './lib/importers'
+import type { Activity } from './lib/progress'
+import type { Term } from './lib/terms'
+
+export interface Lesson {
+  id: string
+  lang: string
+  title: string
+  text: string
+  /** Lessons with the same course are shown together, in `order`. */
+  course: string
+  order: number
+  createdAt: number
+  updatedAt: number
+  /** 0 until it is opened. */
+  openedAt: number
+  /** Sentence at the top of the current page. */
+  position: number
+  /** One past the last sentence read. Words before it have been counted. */
+  furthest: number
+  finishedAt: number
+  /** Different words in the text, kept so the library can show how many are new. */
+  vocab: string[]
+  words: number
+  sentences: number
+  /** Subtitle timing, one for each paragraph. */
+  cues?: Cue[]
+  /** Ready-made translations, one for each sentence. */
+  translations?: string[]
+}
+
+export interface Recording {
+  lessonId: string
+  name: string
+  blob: Blob
+}
+
+export interface Tombstone {
+  /** `lesson:<id>` or `term:<id>` */
+  id: string
+  at: number
+}
+
+export interface CachedLookup {
+  /** `${lang}|${word}` */
+  id: string
+  lookup: Lookup
+  at: number
+}
+
+export class AppDatabase extends Dexie {
+  lessons!: Table<Lesson, string>
+  recordings!: Table<Recording, string>
+  terms!: Table<Term, string>
+  activity!: Table<Activity, string>
+  /** What was deleted, so a merge doesn't bring it back. */
+  tombstones!: Table<Tombstone, string>
+  lookups!: Table<CachedLookup, string>
+  meta!: Table<{ key: string; value: unknown }, string>
+
+  constructor(name = 'dogear') {
+    super(name)
+    this.version(1).stores({
+      lessons: 'id, lang',
+      recordings: 'lessonId',
+      terms: 'id, lang',
+      activity: 'id, lang',
+      tombstones: 'id',
+      lookups: 'id',
+      meta: 'key',
+    })
+  }
+}
+
+export const db = new AppDatabase()
