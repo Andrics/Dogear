@@ -7,14 +7,8 @@ import { language } from './lib/languages'
 import { lookUpOffline } from './lib/offline'
 import { createStore } from './store'
 
-/**
- * Where the dictionaries are published. The address follows the name of the repository, so
- * both the new and the old name are tried.
- */
-const PLACES = (
-  import.meta.env.VITE_DICTIONARIES_URL ??
-  'https://andrics.github.io/Dogear/ https://andrics.github.io/LanguageLearning/'
-).split(' ')
+/** Where the dictionaries are published. The address follows the name of the repository. */
+const PLACE = import.meta.env.VITE_DICTIONARIES_URL ?? 'https://andrics.github.io/Dogear/'
 
 export interface Download {
   received: number
@@ -39,26 +33,21 @@ function show(lang: string, download: Download | null) {
 
 const UNREACHABLE = "The dictionaries can't be reached right now."
 
-/** What can be downloaded, and the address it is under. */
-export async function getCatalog(signal?: AbortSignal): Promise<Catalog & { place: string }> {
-  for (const place of PLACES) {
-    const response = await fetch(`${place}catalog.json`, {
-      cache: 'no-cache',
-      ...(signal && { signal }),
-    }).catch((error) => {
-      if (signal?.aborted) throw error
-      return null
-    })
-    if (!response?.ok) continue
-    const catalog: Catalog = await response.json()
-    if (catalog.format !== FORMAT) {
-      throw new Error('The dictionaries need a newer version of Dogear.')
-    }
-    return { ...catalog, place }
+/** What can be downloaded. */
+export async function getCatalog(signal?: AbortSignal): Promise<Catalog> {
+  const response = await fetch(`${PLACE}catalog.json`, {
+    cache: 'no-cache',
+    ...(signal && { signal }),
+  }).catch((error) => {
+    if (signal?.aborted || navigator.onLine) throw error
+    throw new Error("You're offline. Connect to the internet to download.")
+  })
+  if (!response.ok) throw new Error(UNREACHABLE)
+  const catalog: Catalog = await response.json()
+  if (catalog.format !== FORMAT) {
+    throw new Error('The dictionaries need a newer version of Dogear.')
   }
-  throw new Error(
-    navigator.onLine ? UNREACHABLE : "You're offline. Connect to the internet to download.",
-  )
+  return catalog
 }
 
 async function receive(
@@ -96,12 +85,12 @@ export async function downloadDictionary(lang: string): Promise<boolean> {
   running.set(lang, controller)
   show(lang, { received: 0, total: 0, storing: false })
   try {
-    const { place, dictionaries } = await getCatalog(signal)
+    const { dictionaries } = await getCatalog(signal)
     const offer = dictionaries.find((d) => d.lang === lang)
     if (!offer) throw new Error(`There is no ${language(lang).name} dictionary yet.`)
     show(lang, { received: 0, total: offer.size, storing: false })
 
-    const response = await fetch(place + offer.file, { signal })
+    const response = await fetch(PLACE + offer.file, { signal })
     if (!response.ok || !response.body) throw new Error(UNREACHABLE)
     let shown = 0
     const file = await receive(response, offer.size, (received) => {

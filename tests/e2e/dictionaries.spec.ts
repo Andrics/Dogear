@@ -56,7 +56,7 @@ class Publisher {
       window.fetch = (input, init) =>
         real(
           typeof input === 'string'
-            ? input.replace(/^https:\/\/andrics\.github\.io\/\w+\//, here)
+            ? input.replace(/^https:\/\/andrics\.github\.io\/Dogear\//, here)
             : input,
           init,
         )
