@@ -10,6 +10,7 @@ import { startDeepL } from './deepl'
 import { isDesktop, isNative, listenForBack } from './platform'
 import { start } from './store'
 import { startSync } from './sync'
+import { forgetVideos } from './videos'
 
 const root = createRoot(document.getElementById('root') as HTMLElement)
 
@@ -22,6 +23,7 @@ start().then(
     )
     void startSync()
     void startDeepL()
+    void forgetVideos()
   },
   () =>
     root.render(

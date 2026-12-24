@@ -41,12 +41,20 @@ export interface Recording {
 export interface Video {
   lessonId: string
   name: string
-  /** In browsers that can remember a file, and the desktop app. */
-  handle?: FileSystemFileHandle
   /** In the Android app. */
   uri?: string
   /** Where watching stopped, in seconds. */
   time: number
+}
+
+/**
+ * The browser's own reference to a video, also used by the desktop app. It has its own table
+ * so that it's only read when a video is opened after a restart: Chromium can crash when one
+ * is read back in a private window.
+ */
+export interface VideoHandle {
+  lessonId: string
+  handle: FileSystemFileHandle
 }
 
 export interface Tombstone {
@@ -84,6 +92,7 @@ export class AppDatabase extends Dexie {
   recordings!: Table<Recording, string>
   /** They stay out of backups and sync, since a video's place is different on each device. */
   videos!: Table<Video, string>
+  videoHandles!: Table<VideoHandle, string>
   terms!: Table<Term, string>
   activity!: Table<Activity, string>
   /** What was deleted, so a merge doesn't bring it back. */
@@ -106,7 +115,7 @@ export class AppDatabase extends Dexie {
       meta: 'key',
     })
     this.version(2).stores({ dictionaries: 'lang', dictionaryBlocks: '[lang+n], lang' })
-    this.version(3).stores({ videos: 'lessonId' })
+    this.version(3).stores({ videos: 'lessonId', videoHandles: 'lessonId' })
   }
 }
 

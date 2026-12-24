@@ -90,12 +90,37 @@ test('plays a video with its subtitles below, and a tapped word opens beside it'
   await page.getByRole('button', { name: 'Pause' }).click()
   const stopped = await at(page)
 
-  // The file and the place are remembered without a copy of the video.
-  await page.reload()
-  await ready(page)
-  expect(await at(page)).toBeCloseTo(stopped, 0)
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await expect(page.getByText('with video')).toBeVisible()
+  await page.getByRole('link', { name: 'serie', exact: true }).click()
+  await ready(page)
+  expect(await at(page)).toBeCloseTo(stopped, 0)
+})
+
+test('remembers the file after a restart, without a copy of it', async ({ playwright }, info) => {
+  // Private windows, which tests normally run in, can't remember files.
+  const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL } = info.project.use
+  const context = await playwright.chromium.launchPersistentContext(info.outputPath('profile'), {
+    serviceWorkers: 'block',
+    ...(viewport && { viewport }),
+    ...(userAgent && { userAgent }),
+    ...(deviceScaleFactor && { deviceScaleFactor }),
+    ...(isMobile && { isMobile }),
+    ...(hasTouch && { hasTouch }),
+    ...(baseURL && { baseURL }),
+  })
+  try {
+    const page = await context.newPage()
+    await putVideo(page, 'serie.webm', clip)
+    await begin(page)
+    await addVideo(page)
+    await ready(page)
+    await page.reload()
+    await ready(page)
+    await expect(word(page, 'gato')).toBeVisible()
+  } finally {
+    await context.close()
+  }
 })
 
 test('fills the screen with captions, and dragging over words translates them', async ({
@@ -161,13 +186,13 @@ test('a finger can drag over words too', async ({ page, isMobile }) => {
 })
 
 test('subtitles can be added to a video later', async ({ page }) => {
-  await putVideo(page, 'Mi película.webm', clip)
+  await putVideo(page, 'Mi serie.webm', clip)
   await begin(page)
   await addVideo(page, false)
-  await expect(page.getByRole('heading', { name: 'Mi película' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Mi serie' })).toBeVisible()
   await page.getByLabel('Subtitle file').setInputFiles(srt)
   await expect(word(page, 'gato')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Mi película' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Mi serie' })).toBeVisible()
 })
 
 test('asks for the video again in a browser that cannot remember files', async ({ page }) => {

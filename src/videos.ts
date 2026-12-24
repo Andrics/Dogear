@@ -32,8 +32,8 @@ export interface ChosenVideo {
   file?: File
 }
 
-/** Files that can only be used until the app is closed. */
-const files = new Map<string, File>()
+/** What was chosen since the app was opened. */
+const chosen = new Map<string, ChosenVideo>()
 
 const TYPES = ['.mp4', '.m4v', '.webm', '.mkv', '.mov', '.ogv']
 /** Android serves a video to the app in one piece, which can't be longer than this. */
@@ -93,11 +93,23 @@ export async function droppedVideo(data: DataTransfer): Promise<ChosenVideo | nu
     : { file, name: file.name }
 }
 
-export async function attachVideo(lessonId: string, { file, ...place }: ChosenVideo) {
-  if (file) files.set(lessonId, file)
-  else files.delete(lessonId)
-  const before = await db.videos.get(lessonId)
-  await db.videos.put({ lessonId, time: before?.name === place.name ? before.time : 0, ...place })
+export async function attachVideo(lessonId: string, video: ChosenVideo) {
+  const { name, uri, handle } = video
+  chosen.set(lessonId, video)
+  await db.transaction('rw', db.videos, db.videoHandles, async () => {
+    const before = await db.videos.get(lessonId)
+    const time = before?.name === name ? before.time : 0
+    await db.videos.put({ lessonId, name, time, ...(uri && { uri }) })
+    if (handle) await db.videoHandles.put({ lessonId, handle })
+    else await db.videoHandles.delete(lessonId)
+  })
+}
+
+/** Forgets the videos of deleted lessons. Not done right away, so that deleting can be undone. */
+export async function forgetVideos() {
+  const used = new Set(await db.videos.toCollection().primaryKeys())
+  const kept = await db.videoHandles.toCollection().primaryKeys()
+  await db.videoHandles.bulkDelete(kept.filter((id) => !used.has(id)))
 }
 
 /**
@@ -111,10 +123,12 @@ export async function openVideo(video: Video): Promise<OpenedVideo> {
     const { there } = await Videos.check({ uri: video.uri })
     return there ? { src: Capacitor.convertFileSrc(video.uri), release: () => {} } : 'gone'
   }
-  let file = files.get(video.lessonId)
-  if (!file && video.handle) {
-    const handle = video.handle as Handle
+  let file = chosen.get(video.lessonId)?.file
+  if (!file) {
     try {
+      const handle = (chosen.get(video.lessonId)?.handle ??
+        (await db.videoHandles.get(video.lessonId))?.handle) as Handle | undefined
+      if (!handle) return 'gone'
       let allowed = await handle.queryPermission({ mode: 'read' })
       if (allowed === 'prompt') {
         // Refused without asking anyone when there was no click or key press just before.
@@ -126,7 +140,6 @@ export async function openVideo(video: Video): Promise<OpenedVideo> {
       return 'gone'
     }
   }
-  if (!file) return 'gone'
   const src = URL.createObjectURL(file)
   return { src, release: () => URL.revokeObjectURL(src) }
 }

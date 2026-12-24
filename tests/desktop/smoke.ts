@@ -163,6 +163,8 @@ try {
     await page.getByRole('button', { name: 'Remove the key' }).waitFor()
     const asked = await app.evaluate(() => (globalThis as unknown as { asked: string[] }).asked)
     assert.deepEqual(asked, [`https://api-free.deepl.com/v2/translate DeepL-Auth-Key ${deepLKey}`])
+    // Into another language than English, translating is always offered.
+    await page.getByLabel('Translate into').selectOption('fr')
     await page.evaluate(() => {
       location.hash = '#/library'
     })
