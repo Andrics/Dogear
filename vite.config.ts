@@ -3,7 +3,7 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
-  // Relative paths let the same build run from a web folder and inside the Android app.
+  // Relative paths let the same build run from a web folder and inside the Windows and Android apps.
   base: './',
   plugins: [
     react(),

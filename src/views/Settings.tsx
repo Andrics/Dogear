@@ -157,7 +157,7 @@ export function Settings() {
         <h2>About</h2>
         <p>
           Dogear is free and open source, under the AGPL-3.0 license.{' '}
-          <a href="https://github.com/Andrics/LanguageLearning" target="_blank" rel="noreferrer">
+          <a href="https://github.com/Andrics/Dogear" target="_blank" rel="noreferrer">
             See the code, or report a problem
           </a>
           .

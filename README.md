@@ -2,7 +2,7 @@
 
 Learn a language by reading and listening to things you actually like. Tap a word to see what it means, and Dogear remembers which words you know, so every page gets easier.
 
-Dogear is free and open source. There is no account, no subscription and no server: your lessons and words stay on your own device.
+Dogear is free and open source. There is no Dogear account, no subscription and no server. Your lessons and words stay on your own device, and in your own Dropbox if you choose to sync.
 
 ## What it does
 
@@ -13,38 +13,51 @@ Dogear is free and open source. There is no account, no subscription and no serv
 - **Listen.** Your device reads lessons aloud sentence by sentence. If you have a recording, add it. With subtitles, the text follows the audio.
 - **Review.** Saved words come back just before you'd forget them, by recalling the meaning or typing the word.
 - **Keep track.** Known words, a daily goal and days in a row.
-- **Bring your words along.** Import a word list as CSV, export one for Anki or a spreadsheet, and move everything between devices with a backup file.
+- **Switch devices.** Connect your own Dropbox, and your words, lessons and progress follow you between computer and phone. Neither has to be on for the other to catch up.
+- **Bring your words along.** Import a word list as CSV, export one for Anki or a spreadsheet, and save everything to a backup file.
 
 There are 30 languages, including ones written without spaces such as Chinese and Japanese. Nine come with a short starter story: Spanish, French, German, Italian, Portuguese, Dutch, Russian, Japanese and Chinese.
 
 ## Windows
 
-[**Download Dogear for Windows**](https://github.com/Andrics/LanguageLearning/releases/latest/download/Dogear-Setup.exe) and open the file. It installs without any questions, starts, and adds Dogear to the Start menu.
+[**Download Dogear for Windows**](https://github.com/Andrics/Dogear/releases/latest/download/Dogear-Setup.exe) and open the file. It installs without any questions, starts, and adds Dogear to the Start menu.
 
 Windows may say it doesn't recognize the app, because the installer isn't signed with a paid certificate. If you downloaded it from the link above, choose **More info**, then **Run anyway**.
 
 To update, download and open the newer installer. Your lessons and words stay, even if you uninstall Dogear in between.
 
-If you've been using Dogear in a browser, its words don't move over on their own: choose **Save a backup** in Settings there, then **Open a backup** in Settings in the Windows app.
+If you've been using Dogear in a browser, its words don't move over on their own. Connect both to [the same Dropbox](#sync-between-devices), or choose **Save a backup** in Settings in the browser, then **Open a backup** in Settings in the Windows app.
 
 ## Android
 
-[**Download Dogear for Android**](https://github.com/Andrics/LanguageLearning/releases/latest/download/Dogear.apk) on your phone and open the file. Your phone may ask you to allow installing apps from your browser. Everything stays on the phone, and it doesn't need your computer.
+[**Download Dogear for Android**](https://github.com/Andrics/Dogear/releases/latest/download/Dogear.apk) on your phone and open the file. Your phone may ask you to allow installing apps from your browser. The app works on its own and doesn't need your computer.
 
-To update, download and open the newer file. Your lessons and words stay. Uninstalling Dogear from your phone erases them, so save a backup in Settings first if you ever need to.
+To update, download and open the newer file. Your lessons and words stay. Uninstalling Dogear from your phone erases them there, so sync or save a backup first.
 
 ## Run it in your browser
 
 This works on Windows, macOS and Linux. You need [Node.js](https://nodejs.org) 24 or newer.
 
 ```sh
-git clone https://github.com/Andrics/LanguageLearning.git
-cd LanguageLearning
+git clone https://github.com/Andrics/Dogear.git
+cd Dogear
 npm install
 npm start
 ```
 
-Dogear opens at <http://localhost:4173>. Your words belong to that address in that browser, so keep using the same one, and save a backup from Settings now and then.
+Dogear opens at <http://localhost:4173>. Your words belong to that address in that browser, so keep using the same one, and sync or save a backup from Settings now and then.
+
+To update, run `git pull`, `npm install` and `npm start` in the same folder.
+
+## Sync between devices
+
+You need a Dropbox account. A free one is enough. On each device:
+
+1. Open **Settings** and, under **Sync between devices**, press **Get a code from Dropbox**.
+2. Sign in to the same Dropbox account and allow access. Dogear can only see its own folder there.
+3. Paste the code into Dogear and press **Connect**.
+
+Dogear then syncs by itself while it's open and online. If you use two devices at once, the changes from both are kept, and the latest change to a word wins. Audio you added stays on the device you added it to.
 
 ## Building the Android app
 
@@ -102,7 +115,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `desktop`                          | The window and installer for Windows                                                                 |
 | `src/data/starters.ts`             | The starter stories                                                                                  |
 
-Sync between devices goes through the person's own Dropbox. The Dropbox app key in `src/sync/index.ts` isn't a secret. If you publish your own version, use your own key by setting `VITE_DROPBOX_APP_KEY` when you build: [create an app](https://www.dropbox.com/developers/apps/create) with access to its app folder only, and allow it to read and write files (`files.content.read`, `files.content.write`, `files.metadata.read`).
+The Dropbox app key in `src/sync/index.ts` isn't a secret. If you publish your own version, use your own key by setting `VITE_DROPBOX_APP_KEY` when you build: [create an app](https://www.dropbox.com/developers/apps/create) with access to its app folder only, and allow it to read and write files (`files.content.read`, `files.content.write`, `files.metadata.read`).
 
 The dictionaries are made by a [workflow](.github/workflows/dictionaries.yml), every month and whenever their code changes, and published on GitHub Pages. In your own copy, set Pages to use GitHub Actions in the repository settings, and build with `VITE_DICTIONARIES_URL` set to the address of your Pages, ending in a slash.
 
