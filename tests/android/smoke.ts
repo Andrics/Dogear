@@ -99,6 +99,9 @@ try {
   await device.screenshot({ path: `${shots}/library.png` })
   console.log('The back button closed the word, then the lesson')
 
+  // The first time an app fills the screen, Android explains how to leave, on top of the app.
+  // That note takes the first press of the back button.
+  await device.shell('settings put secure immersive_mode_confirmations confirmed')
   // Picks a video with Android's own file chooser, which hands over an address, not a copy.
   await device.push(readFileSync('tests/fixtures/clip.webm'), '/sdcard/Download/clip.webm')
   await device.shell('touch /sdcard/Download/clip.webm')
@@ -135,6 +138,7 @@ try {
   await device.screenshot({ path: `${shots}/video.png` })
   await device.shell('input keyevent KEYCODE_BACK')
   await page.getByLabel('Scroll with the video').waitFor()
+  assert.match(page.url(), /#\/watch\//, 'The back button left the video')
   await page.waitForFunction(() => innerWidth < innerHeight)
   console.log('Played a video on the full screen, sideways')
 
