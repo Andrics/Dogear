@@ -52,7 +52,7 @@ jobs:
           ls -l
       - run: node --max-old-space-size=14000 dictionaries/build.ts originals site
       - run: cp dictionaries/index.html site/
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@v4
         if: github.event_name != 'pull_request'
         with:
           path: site
@@ -71,4 +71,4 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - id: deploy
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@v4
