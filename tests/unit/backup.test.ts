@@ -42,8 +42,8 @@ describe('mergeBackup', () => {
   it('does nothing the second time', async () => {
     const [pc, phone] = [device(), device()]
     await pc.terms.add(term('casa'))
-    expect(await copy(pc, phone)).toEqual({ lessons: 0, terms: 1 })
-    expect(await copy(pc, phone)).toEqual({ lessons: 0, terms: 0 })
+    expect(await copy(pc, phone)).toMatchObject({ lessons: 0, terms: 1, changed: true })
+    expect(await copy(pc, phone)).toMatchObject({ lessons: 0, terms: 0, changed: false })
   })
 
   it('does not bring back what was deleted, unless it changed since', async () => {

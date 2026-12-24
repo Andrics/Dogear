@@ -15,6 +15,7 @@ import {
   count,
   getVocabulary,
   markKnown,
+  markOpened,
   saveTerm,
   undoMarkKnown,
   updateLesson,
@@ -80,7 +81,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
   )
 
   useEffect(() => {
-    updateLesson(lesson.id, { openedAt: Date.now() }).catch(toastError)
+    markOpened(lesson.id).catch(toastError)
     return stopSpeaking
   }, [lesson.id])
 

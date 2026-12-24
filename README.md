@@ -47,6 +47,8 @@ The app ends up in `android/app/build/outputs/apk/debug/`. Every pull request th
 - A sentence is sent to MyMemory only when you press Translate.
 - Some voices, depending on your device, read text aloud through the maker's servers.
 
+- If you connect Dropbox to sync, your words, lessons and progress go to a folder in your own Dropbox.
+
 Nothing else is sent anywhere.
 
 ## Working on it
@@ -67,8 +69,11 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `src/lib`                          | The rules, with no screen or storage: splitting text, stages and reviews, importing, merging backups |
 | `src/db.ts`, `src/store.ts`        | What is stored on the device, and the only code that changes it                                      |
 | `src/views`, `src/components`      | The screens                                                                                          |
+| `src/sync` | Keeping devices in step through a shared file store, and the Dropbox connection |
 | `src/platform.ts`, `src/speech.ts` | What differs between a browser and Android                                                           |
 | `src/data/starters.ts`             | The starter stories                                                                                  |
+
+Sync between devices goes through the person's own Dropbox. It only shows up in a build that has a Dropbox app key, set with `VITE_DROPBOX_APP_KEY`. The key isn't a secret. To make your own, [create an app](https://www.dropbox.com/developers/apps/create) with access to its app folder only, and allow it to read and write files (`files.content.read`, `files.content.write`, `files.metadata.read`).
 
 Bug reports and pull requests are welcome. A starter story in another language is a good first one.
 

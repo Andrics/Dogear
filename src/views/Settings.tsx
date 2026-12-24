@@ -6,6 +6,7 @@ import { LANGUAGES } from '../lib/languages'
 import { localDate } from '../lib/progress'
 import { accept, saveFile } from '../platform'
 import { loadVocabulary, updateSettings, useSettings } from '../store'
+import { SyncSettings } from './SyncSettings'
 
 export function Settings() {
   const settings = useSettings()
@@ -99,12 +100,13 @@ export function Settings() {
         </label>
       </section>
 
+      <SyncSettings />
+
       <section className="settings">
-        <h2>Backup, and moving between devices</h2>
+        <h2>Backup</h2>
         <p>
-          Everything is stored on this device only. Save a backup now and then, and open it on your
-          phone or another computer to bring your lessons and words along. Opening one adds to what
-          is there, and the latest change to each word wins. Audio isn't included.
+          A backup holds all your words, lessons and progress. Opening one adds to what is there,
+          and the latest change to each word wins. Audio isn't included.
         </p>
         <div className="panel-row">
           <button
