@@ -84,8 +84,17 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(
       Menu.buildFromTemplate([{ role: 'fileMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }]),
     )
-    session.defaultSession.setPermissionRequestHandler((_contents, permission, answer) =>
-      answer(permission === 'persistent-storage'),
+    session.defaultSession.setPermissionRequestHandler((_contents, permission, answer, details) =>
+      answer(
+        permission === 'persistent-storage' ||
+          permission === 'fullscreen' ||
+          // Videos are played from where they are. This covers reading a file again after a
+          // restart, once the person has chosen it.
+          (permission === 'fileSystem' &&
+            'fileAccessType' in details &&
+            details.fileAccessType === 'readable' &&
+            !details.isDirectory),
+      ),
     )
     // It would mark every word of the language being learned, and may download word lists.
     session.defaultSession.setSpellCheckerEnabled(false)

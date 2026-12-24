@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { starterLessons } from './data/starters'
-import { db, type Lesson, type Recording } from './db'
+import { db, type Lesson, type Recording, type Video } from './db'
 import { type Lookup, lookUp } from './lib/dictionary'
 import { type Activity, type Count, localDate } from './lib/progress'
 import { KNOWN, newTerm, type Term } from './lib/terms'
@@ -18,6 +18,11 @@ export interface Settings {
   /** Look words up online as soon as they are tapped. */
   autoLookup: boolean
   reviewMode: 'flip' | 'type'
+  videoRate: number
+  videoVolume: number
+  captions: boolean
+  /** Keep the line being spoken in view under a video. */
+  followCaptions: boolean
 }
 
 const DEFAULTS: Settings = {
@@ -29,6 +34,10 @@ const DEFAULTS: Settings = {
   dailyGoal: 500,
   autoLookup: true,
   reviewMode: 'flip',
+  videoRate: 1,
+  videoVolume: 1,
+  captions: true,
+  followCaptions: true,
 }
 
 export function createStore<T>(initial: T) {
@@ -214,18 +223,22 @@ export async function markOpened(id: string) {
 
 export async function removeLessons(ids: string[]) {
   const at = Date.now()
-  await db.transaction('rw', db.lessons, db.recordings, db.tombstones, async () => {
+  const tables = [db.lessons, db.recordings, db.videos, db.tombstones]
+  await db.transaction('rw', tables, async () => {
     await db.lessons.bulkDelete(ids)
     await db.recordings.bulkDelete(ids)
+    await db.videos.bulkDelete(ids)
     await db.tombstones.bulkPut(ids.map((id) => ({ id: `lesson:${id}`, at })))
   })
 }
 
-export async function restoreLessons(lessons: Lesson[], recordings: Recording[]) {
+export async function restoreLessons(lessons: Lesson[], recordings: Recording[], videos: Video[]) {
   const updatedAt = Date.now()
-  await db.transaction('rw', db.lessons, db.recordings, db.tombstones, async () => {
+  const tables = [db.lessons, db.recordings, db.videos, db.tombstones]
+  await db.transaction('rw', tables, async () => {
     await db.lessons.bulkPut(lessons.map((l) => ({ ...l, updatedAt })))
     await db.recordings.bulkPut(recordings)
+    await db.videos.bulkPut(videos)
     await db.tombstones.bulkDelete(lessons.map((l) => `lesson:${l.id}`))
   })
 }

@@ -66,7 +66,7 @@ test('shows the translation that comes with a starter story', async ({ page }) =
 
 test('reads text the person pastes, over several pages', async ({ page }) => {
   await begin(page)
-  await page.getByRole('link', { name: 'Add something to read' }).click()
+  await page.getByRole('link', { name: 'Add something' }).click()
   await page.getByRole('textbox', { name: 'Title' }).fill('Mi texto')
   await page
     .getByRole('textbox', { name: /^Text/ })

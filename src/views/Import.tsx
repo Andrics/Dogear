@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
+import { Icon } from '../components/Icon'
 import { toast, toastError } from '../components/Toast'
 import { db, type Lesson } from '../db'
 import { type ImportedFile, importFile } from '../lib/importers'
@@ -9,6 +10,7 @@ import { cleanText } from '../lib/text'
 import { accept } from '../platform'
 import { go, useRoute } from '../router'
 import { addLessons, useSettings } from '../store'
+import { attachVideo, type ChosenVideo, chooseVideo, droppedVideo, isVideo } from '../videos'
 
 /** Adds lessons, or edits one when the address names it. */
 export function Import() {
@@ -25,6 +27,7 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
   const [text, setText] = useState(lesson?.text ?? '')
   const [file, setFile] = useState<ImportedFile | null>(null)
   const [recording, setRecording] = useState<File>()
+  const [video, setVideo] = useState<ChosenVideo | null>(null)
   const [busy, setBusy] = useState(false)
   const [over, setOver] = useState(false)
   const book = file && file.lessons.length > 1 ? file : null
@@ -33,6 +36,10 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
     if (!chosen) return
     if (chosen.type.startsWith('audio/')) {
       setRecording(chosen)
+      return
+    }
+    if (isVideo(chosen)) {
+      setVideo({ file: chosen, name: chosen.name })
       return
     }
     try {
@@ -76,9 +83,11 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
         return
       }
       const cues = file?.lessons[0]?.cues
-      const created = buildLesson({ title, text, ...(cues && { cues }) }, lang)
+      const name = title.trim() || (video ? video.name.replace(/\.[^.]+$/, '') : '')
+      const created = buildLesson({ title: name, text, ...(cues && { cues }) }, lang)
       await addLessons([created], recording)
-      go(`read/${created.id}`)
+      if (video) await attachVideo(created.id, video)
+      go(`${video ? 'watch' : 'read'}/${created.id}`)
     } catch (error) {
       toastError(error)
     } finally {
@@ -107,7 +116,9 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
             onDrop={(e) => {
               e.preventDefault()
               setOver(false)
-              void open(e.dataTransfer.files[0])
+              const file = e.dataTransfer.files[0]
+              if (file && isVideo(file)) droppedVideo(e.dataTransfer).then(setVideo, toastError)
+              else void open(file)
             }}
           >
             <strong>Open a file</strong>
@@ -167,6 +178,34 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
                 onChange={(e) => setRecording(e.target.files?.[0])}
               />
             </label>
+            {!lesson && (
+              <div className="field">
+                <span>Video, if you have it</span>
+                <div className="panel-row">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      chooseVideo().then((chosen) => chosen && setVideo(chosen), toastError)
+                    }
+                  >
+                    <Icon name="video" />
+                    {video ? 'Choose another' : 'Choose a video'}
+                  </button>
+                  {video && (
+                    <>
+                      <span className="file-name">{video.name}</span>
+                      <button type="button" className="quiet" onClick={() => setVideo(null)}>
+                        Remove
+                      </button>
+                    </>
+                  )}
+                </div>
+                <span className="hint">
+                  It plays from where it is, so it takes no extra space. Open its subtitles above,
+                  or add them later.
+                </span>
+              </div>
+            )}
           </>
         )}
 
@@ -176,8 +215,20 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
           </p>
         )}
         <div className="panel-row">
-          <button type="submit" className="primary" disabled={busy || (!book && !text.trim())}>
-            {busy ? 'Saving' : lesson ? 'Save' : book ? 'Add book' : 'Add and read'}
+          <button
+            type="submit"
+            className="primary"
+            disabled={busy || (!book && !text.trim() && !video)}
+          >
+            {busy
+              ? 'Saving'
+              : lesson
+                ? 'Save'
+                : book
+                  ? 'Add book'
+                  : video
+                    ? 'Add and watch'
+                    : 'Add and read'}
           </button>
           <a className="button quiet" href="#/library">
             Cancel

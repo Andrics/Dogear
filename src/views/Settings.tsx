@@ -91,7 +91,7 @@ export function Settings() {
             <small>
               A word that isn't in a dictionary on this device is sent to Wiktionary. Its
               definitions are in English. Sentences are only sent, to MyMemory, when you press
-              Translate.
+              Translate or drag over words in a video.
             </small>
           </span>
           <input

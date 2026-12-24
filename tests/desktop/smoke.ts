@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { _electron as electron, type Page } from '@playwright/test'
 
@@ -45,15 +45,26 @@ async function open() {
   return { app, page }
 }
 
+const clip = resolve('tests/fixtures/clip.webm')
+
 const openStory = (page: Page) => page.getByRole('link', { name: 'La página doblada' }).click()
+
+async function playsVideo(page: Page) {
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 1)
+  await page.getByRole('button', { name: 'Pause' }).click()
+}
 
 async function wordIsThere(when: string) {
   const { app, page } = await open()
+  await page.getByRole('link', { name: 'clip', exact: true }).click()
+  await playsVideo(page)
+  await page.getByRole('link', { name: 'Back to the library' }).click()
   await openStory(page)
   await page.locator('.word.s1').first().waitFor()
   await page.screenshot({ path: `${shots}/${when.replaceAll(' ', '-')}.png` })
   await app.close()
-  console.log(`The word was still there after ${when}`)
+  console.log(`The word and the video were still there after ${when}`)
 }
 
 if (installer) {
@@ -101,6 +112,36 @@ try {
   assert.equal(app.windows().length, 1)
   assert.match(page.url(), /^app:\/\/dogear\//)
   console.log('Links opened outside the program')
+
+  // A dropped video plays from where it is. Playwright can't fill in the system's file chooser.
+  await page.evaluate(() => {
+    location.hash = '#/import'
+  })
+  await page.getByLabel(/Open a file/).setInputFiles({
+    name: 'clip.srt',
+    mimeType: 'application/x-subrip',
+    buffer: Buffer.from('1\n00:00:00,500 --> 00:00:11,000\nUn gato en la ventana.\n'),
+  })
+  const target = await page.locator('.drop').boundingBox()
+  assert(target)
+  const devtools = await page.context().newCDPSession(page)
+  for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
+    await devtools.send('Input.dispatchDragEvent', {
+      type,
+      x: target.x + target.width / 2,
+      y: target.y + target.height / 2,
+      data: { items: [], files: [clip], dragOperationsMask: 1 },
+    })
+  }
+  await page.getByText('clip.webm').waitFor()
+  await page.getByRole('button', { name: 'Add and watch' }).click()
+  await playsVideo(page)
+  await page.getByRole('button', { name: 'Full screen' }).click()
+  await page.locator('.caption').filter({ hasText: 'Un gato' }).waitFor()
+  assert(await page.evaluate(() => !!document.fullscreenElement), 'Full screen was refused')
+  await page.screenshot({ path: `${shots}/video.png` })
+  await page.getByRole('button', { name: 'Leave full screen' }).click()
+  console.log('Played a video with captions, on the full screen')
 
   // Shows whether the real services answer this address. They can be down, so it's only a note.
   const answers = await page.evaluate(() =>

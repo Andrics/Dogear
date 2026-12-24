@@ -37,6 +37,18 @@ export interface Recording {
   blob: Blob
 }
 
+/** Where a lesson's video is on this device. The video itself is never copied. */
+export interface Video {
+  lessonId: string
+  name: string
+  /** In browsers that can remember a file, and the desktop app. */
+  handle?: FileSystemFileHandle
+  /** In the Android app. */
+  uri?: string
+  /** Where watching stopped, in seconds. */
+  time: number
+}
+
 export interface Tombstone {
   /** `lesson:<id>` or `term:<id>` */
   id: string
@@ -70,6 +82,8 @@ export interface DictionaryBlock {
 export class AppDatabase extends Dexie {
   lessons!: Table<Lesson, string>
   recordings!: Table<Recording, string>
+  /** They stay out of backups and sync, since a video's place is different on each device. */
+  videos!: Table<Video, string>
   terms!: Table<Term, string>
   activity!: Table<Activity, string>
   /** What was deleted, so a merge doesn't bring it back. */
@@ -92,6 +106,7 @@ export class AppDatabase extends Dexie {
       meta: 'key',
     })
     this.version(2).stores({ dictionaries: 'lang', dictionaryBlocks: '[lang+n], lang' })
+    this.version(3).stores({ videos: 'lessonId' })
   }
 }
 

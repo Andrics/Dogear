@@ -1,5 +1,6 @@
 import { type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { db } from '../db'
+import { clock, cueAt } from '../lib/cues'
 import type { Cue } from '../lib/importers'
 import { updateSettings, useSettings } from '../store'
 import { Icon } from './Icon'
@@ -7,11 +8,6 @@ import { toast } from './Toast'
 
 export interface RecorderHandle {
   toggle: () => void
-}
-
-function clock(seconds: number): string {
-  const s = Math.floor(seconds || 0)
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
 /** Plays the recording that belongs to a lesson and reports which subtitle is being spoken. */
@@ -73,7 +69,7 @@ export function Recorder(props: {
         onTimeUpdate={(e) => {
           const now = e.currentTarget.currentTime
           setTime(now)
-          const cue = cues?.findIndex((c) => now >= c.start && now < c.end) ?? -1
+          const cue = cueAt(cues ?? [], now)
           if (cue !== -1 && cue !== lastCue.current) onCue(cue)
           lastCue.current = cue
         }}

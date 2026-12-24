@@ -12,6 +12,7 @@ import { Progress } from './views/Progress'
 import { Reader } from './views/Reader'
 import { Review } from './views/Review'
 import { Settings } from './views/Settings'
+import { Watch } from './views/Watch'
 import { Words } from './views/Words'
 
 const TABS = [
@@ -44,6 +45,8 @@ export function App() {
       <TopBar view={view} />
       {view === 'read' ? (
         <Reader id={id} />
+      ) : view === 'watch' ? (
+        <Watch id={id} />
       ) : view === 'import' ? (
         <Import key={lang} />
       ) : view === 'review' ? (
@@ -96,7 +99,7 @@ function TopBar({ view }: { view: string }) {
         onChange={(e) => {
           const next = e.target.value
           // A lesson belongs to its language, so leave it first.
-          if (view === 'read') window.location.hash = '#/library'
+          if (view === 'read' || view === 'watch') window.location.hash = '#/library'
           updateSettings({ lang: next }).catch(toastError)
         }}
       >
