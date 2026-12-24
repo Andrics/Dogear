@@ -73,7 +73,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `src/platform.ts`, `src/speech.ts` | What differs between a browser and Android                                                           |
 | `src/data/starters.ts`             | The starter stories                                                                                  |
 
-Sync between devices goes through the person's own Dropbox. It only shows up in a build that has a Dropbox app key, set with `VITE_DROPBOX_APP_KEY`. The key isn't a secret. To make your own, [create an app](https://www.dropbox.com/developers/apps/create) with access to its app folder only, and allow it to read and write files (`files.content.read`, `files.content.write`, `files.metadata.read`).
+Sync between devices goes through the person's own Dropbox. The Dropbox app key in `src/sync/index.ts` isn't a secret. If you publish your own version, use your own key by setting `VITE_DROPBOX_APP_KEY` when you build: [create an app](https://www.dropbox.com/developers/apps/create) with access to its app folder only, and allow it to read and write files (`files.content.read`, `files.content.write`, `files.metadata.read`).
 
 Bug reports and pull requests are welcome. A starter story in another language is a good first one.
 
