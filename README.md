@@ -18,7 +18,7 @@ There are 30 languages, including ones written without spaces such as Chinese an
 
 ## Windows
 
-[**Download Dogear for Windows**](https://github.com/Andrics/LanguageLearning/releases/latest/download/Dogear-Setup.exe) and open the file. It installs without any questions, starts, and adds Dogear to the Start menu.
+[**Download Dogear for Windows**](https://github.com/Andrics/Dogear/releases/latest/download/Dogear-Setup.exe) and open the file. It installs without any questions, starts, and adds Dogear to the Start menu.
 
 Windows may say it doesn't recognize the app, because the installer isn't signed with a paid certificate. If you downloaded it from the link above, choose **More info**, then **Run anyway**.
 
@@ -28,7 +28,7 @@ If you've been using Dogear in a browser, its words don't move over on their own
 
 ## Android
 
-[**Download Dogear for Android**](https://github.com/Andrics/LanguageLearning/releases/latest/download/Dogear.apk) on your phone and open the file. Your phone may ask you to allow installing apps from your browser. Everything stays on the phone, and it doesn't need your computer.
+[**Download Dogear for Android**](https://github.com/Andrics/Dogear/releases/latest/download/Dogear.apk) on your phone and open the file. Your phone may ask you to allow installing apps from your browser. Everything stays on the phone, and it doesn't need your computer.
 
 To update, download and open the newer file. Your lessons and words stay. Uninstalling Dogear from your phone erases them, so save a backup in Settings first if you ever need to.
 
@@ -37,8 +37,8 @@ To update, download and open the newer file. Your lessons and words stay. Uninst
 This works on Windows, macOS and Linux. You need [Node.js](https://nodejs.org) 24 or newer.
 
 ```sh
-git clone https://github.com/Andrics/LanguageLearning.git
-cd LanguageLearning
+git clone https://github.com/Andrics/Dogear.git
+cd Dogear
 npm install
 npm start
 ```
