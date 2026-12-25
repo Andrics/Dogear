@@ -18,6 +18,8 @@ export interface Settings {
   dailyGoal: number
   /** Look words up online as soon as they are tapped. */
   autoLookup: boolean
+  /** Save a new word at stage 1 as soon as it is tapped. */
+  autoLevel: boolean
   reviewMode: 'flip' | 'type'
   videoRate: number
   videoVolume: number
@@ -34,6 +36,7 @@ const DEFAULTS: Settings = {
   speechRate: 0.9,
   dailyGoal: 500,
   autoLookup: true,
+  autoLevel: true,
   reviewMode: 'flip',
   videoRate: 1,
   videoVolume: 1,
