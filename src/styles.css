@@ -474,6 +474,7 @@ input[type="checkbox"] {
 }
 
 .whats-new ul {
+  list-style: disc;
   display: grid;
   gap: 0.25rem;
   margin: 0.5rem 0 0.75rem;
