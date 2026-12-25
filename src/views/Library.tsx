@@ -1,11 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Icon } from '../components/Icon'
 import { chooseAudio } from '../components/MediaField'
+import { Thumbnail } from '../components/Thumbnail'
 import { toast, toastError } from '../components/Toast'
 import { UpdateNotice } from '../components/Update'
 import { useVideoFact, VideoSyncSwitch } from '../components/VideoSync'
 import { db, type Lesson } from '../db'
 import { language } from '../lib/languages'
+import type { Picture } from '../lib/pictures'
 import { go } from '../router'
 import { useRecount } from '../splitter'
 import {
@@ -27,6 +29,9 @@ export function Library() {
     async () => new Set(await db.recordings.toCollection().primaryKeys()),
   )
   const filmed = useLiveQuery(async () => new Set(await db.videos.toCollection().primaryKeys()))
+  const pictures = useLiveQuery(
+    async () => new Map((await db.pictures.toArray()).map((p) => [p.lessonId, p])),
+  )
   if (!lessons) return null
 
   // Without text there is nothing to read, so its video may still have to come from elsewhere.
@@ -94,6 +99,7 @@ export function Library() {
             href={open(lesson)}
             recorded={recorded?.has(lesson.id) ?? false}
             filmed={filmed?.has(lesson.id) ?? false}
+            picture={pictures?.get(lesson.id)}
           />
         ))
         if (!course) return <ul key={group[0]?.id}>{rows}</ul>
@@ -129,10 +135,11 @@ async function remove(lessons: Lesson[]) {
   const ids = lessons.map((l) => l.id)
   const recordings = await db.recordings.where('lessonId').anyOf(ids).toArray()
   const videos = await db.videos.where('lessonId').anyOf(ids).toArray()
+  const pictures = await db.pictures.where('lessonId').anyOf(ids).toArray()
   await removeLessons(ids)
   toast(lessons.length === 1 ? 'Lesson deleted' : `${lessons.length} lessons deleted`, {
     label: 'Undo',
-    run: () => restoreLessons(lessons, recordings, videos).catch(toastError),
+    run: () => restoreLessons(lessons, recordings, videos, pictures).catch(toastError),
   })
 }
 
@@ -142,6 +149,7 @@ function LessonRow(props: {
   href: string
   recorded: boolean
   filmed: boolean
+  picture: Picture | undefined
 }) {
   const { lesson, vocabulary } = props
   const video = useVideoFact(lesson.id, props.filmed)
@@ -160,6 +168,7 @@ function LessonRow(props: {
 
   return (
     <li className="lesson">
+      <Thumbnail title={lesson.title} lang={lesson.lang} picture={props.picture} />
       <a href={props.href} lang={lesson.lang}>
         {lesson.title}
       </a>
@@ -184,6 +193,9 @@ function LessonRow(props: {
         <div className="menu-items">
           <button type="button" onClick={() => go(`import/${lesson.id}`)}>
             Edit
+          </button>
+          <button type="button" onClick={() => go(`picture/${lesson.id}`)}>
+            {props.picture?.image ? 'Change picture' : 'Add a picture'}
           </button>
           <button
             type="button"

@@ -21,6 +21,7 @@ Dogear is free and open source. There is no Dogear account, no subscription and 
 - **Listen.** Your device reads lessons aloud sentence by sentence. If you have a recording, add it. With subtitles, the text follows the audio.
 - **Watch.** Open a video from your device with its subtitles. They scroll along below it, or show as captions on the full screen. Tap a word to look it up, or drag over several to translate them. The video plays from where it is, so it takes no extra space, unless you choose to sync it.
 - **Make subtitles.** If a video or a recording has none, paste its text and tap as each line starts, or type the lines as you listen. You can fix, split and move lines, and save them as an SRT file for any player.
+- **Give lessons a picture.** Choose one for any lesson from its menu in the library, pick a shape, and drag or zoom to the part that should show, or take the whole picture. Dogear keeps a small copy, usually 50 to 200 KB.
 - **Review.** Saved words and sentences come back just before you'd forget them, by recalling the meaning or typing the word. The timing comes from [FSRS](https://github.com/open-spaced-repetition/awesome-fsrs/wiki), which learns from your answers how hard each word is for you. Known words you gave a meaning come back for a check every few months, at most ten a day.
 - **Keep track.** The stats page shows the time you spent reading, listening, watching and reviewing, the words you read and learned, your daily goal and your days in a row.
 - **Switch devices.** Connect your own Dropbox, and your words, lessons and progress follow you between computer and phone. Neither has to be on for the other to catch up.
@@ -74,7 +75,7 @@ You need a Dropbox account. A free one is enough. On each device:
 2. Sign in to the same Dropbox account and allow access. Dogear can only see its own folder there.
 3. Paste the code into Dogear and press **Connect**.
 
-Dogear then syncs by itself while it's open and online. If you use two devices at once, the changes from both are kept, and the latest change to a word wins. Audio you added stays on the device you added it to.
+Dogear then syncs by itself while it's open and online. If you use two devices at once, the changes from both are kept, and the latest change to a word wins. Lesson pictures come along too. Audio you added stays on the device you added it to.
 
 Videos only sync if you want them to, because they are large and a free Dropbox holds 2 GB. Turn on **Sync videos on this device** in Settings, on each device that should send and fetch them. For a single video, use **Sync this video** in the menu of its lesson in the library. That choice counts on all your devices and wins over the setting. Keep Dogear open while a video is on its way. If it's interrupted, it goes on from there next time.
 
@@ -113,7 +114,7 @@ Run `npm version minor --no-git-tag-version` in a pull request, and write what i
 - The Windows and Android apps ask GitHub whether there is a newer version when they start. You can turn this off in Settings. Updates are downloaded from GitHub too, only when you press Download.
 - A sentence is sent to MyMemory only when you press Translate, or drag over words while watching a video. With a DeepL key of your own, it goes to DeepL instead, and to MyMemory only for languages DeepL doesn't have.
 - Some voices, depending on your device, read text aloud through the maker's servers.
-- If you connect Dropbox to sync, your words, lessons and progress go to a folder in your own Dropbox. So do your videos, if you turn that on.
+- If you connect Dropbox to sync, your words, lessons, their pictures and progress go to a folder in your own Dropbox. So do your videos, if you turn that on.
 
 Nothing else is sent anywhere.
 

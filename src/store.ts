@@ -3,6 +3,7 @@ import { starterLessons } from './data/starters'
 import { db, type Lesson, type Recording, type Video } from './db'
 import { mergeBookmarks, moveBookmarks } from './lib/bookmarks'
 import { type Lookup, lookUp } from './lib/dictionary'
+import type { Image, Picture, Shape } from './lib/pictures'
 import { type Activity, type Count, localDate, type Study } from './lib/progress'
 import { JapaneseRuns, SavedJapanese } from './lib/saved'
 import { isSentence, newSentence, type SentenceCard, sentenceId } from './lib/sentences'
@@ -37,6 +38,8 @@ export interface Settings {
   skippedVersion: string
   /** Send this device's videos to Dropbox and fetch the others, unless a lesson says otherwise. */
   syncVideos: boolean
+  /** The shape picked last, so that the pictures in a library match without effort. */
+  pictureShape: Shape
 }
 
 const DEFAULTS: Settings = {
@@ -57,6 +60,7 @@ const DEFAULTS: Settings = {
   findUpdates: true,
   skippedVersion: '',
   syncVideos: false,
+  pictureShape: 'classic',
 }
 
 export function createStore<T>(initial: T) {
@@ -341,22 +345,39 @@ export async function markOpened(id: string) {
 
 export async function removeLessons(ids: string[]) {
   const at = Date.now()
-  const tables = [db.lessons, db.recordings, db.videos, db.tombstones]
+  const tables = [db.lessons, db.recordings, db.videos, db.pictures, db.tombstones]
   await db.transaction('rw', tables, async () => {
     await db.lessons.bulkDelete(ids)
     await db.recordings.bulkDelete(ids)
     await db.videos.bulkDelete(ids)
+    await db.pictures.bulkDelete(ids)
     await db.tombstones.bulkPut(ids.map((id) => ({ id: `lesson:${id}`, at })))
   })
 }
 
-export async function restoreLessons(lessons: Lesson[], recordings: Recording[], videos: Video[]) {
+/** Gives a lesson a picture, or takes it away. */
+export async function setPicture(lessonId: string, picture: { image: Image; data: Blob } | null) {
+  await db.transaction('rw', db.lessons, db.pictures, async () => {
+    if (!(await db.lessons.get(lessonId))) throw new Error('This lesson is gone.')
+    // Always later than what it replaces, even when another device's clock is ahead.
+    const at = Math.max(Date.now(), ((await db.pictures.get(lessonId))?.at ?? 0) + 1)
+    await db.pictures.put({ lessonId, at, ...(picture ?? { image: null }) })
+  })
+}
+
+export async function restoreLessons(
+  lessons: Lesson[],
+  recordings: Recording[],
+  videos: Video[],
+  pictures: Picture[],
+) {
   const updatedAt = Date.now()
-  const tables = [db.lessons, db.recordings, db.videos, db.tombstones]
+  const tables = [db.lessons, db.recordings, db.videos, db.pictures, db.tombstones]
   await db.transaction('rw', tables, async () => {
     await db.lessons.bulkPut(lessons.map((l) => ({ ...l, updatedAt })))
     await db.recordings.bulkPut(recordings)
     await db.videos.bulkPut(videos)
+    await db.pictures.bulkPut(pictures)
     await db.tombstones.bulkDelete(lessons.map((l) => `lesson:${l.id}`))
   })
 }

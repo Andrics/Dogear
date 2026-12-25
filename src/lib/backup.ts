@@ -178,7 +178,7 @@ function sameLesson(a: Lesson, b: Lesson): boolean {
  * importing twice, or in either order on two devices, ends in the same place.
  */
 export async function mergeBackup(db: AppDatabase, backup: Backup): Promise<MergeResult> {
-  const tables = [db.lessons, db.recordings, db.videos, db.terms, db.sentences]
+  const tables = [db.lessons, db.recordings, db.videos, db.pictures, db.terms, db.sentences]
   return db.transaction('rw', [...tables, db.activity, db.tombstones], async () => {
     const before = new Map((await db.tombstones.toArray()).map((t) => [t.id, t.at]))
     const graves = new Map(before)
@@ -235,6 +235,7 @@ export async function mergeBackup(db: AppDatabase, backup: Backup): Promise<Merg
         await db.lessons.delete(key)
         await db.recordings.delete(key)
         await db.videos.delete(key)
+        await db.pictures.delete(key)
       } else if (item) {
         changed = true
         await (kind === 'sentence' ? db.sentences : db.terms).delete(key)
