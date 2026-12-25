@@ -443,7 +443,8 @@ input[type="checkbox"] {
   margin-top: 1rem;
 }
 
-.unfinished {
+.unfinished,
+.update-notice {
   max-width: 34rem;
   display: grid;
   gap: 0.25rem;
@@ -454,6 +455,34 @@ input[type="checkbox"] {
 
 .unfinished a {
   overflow-wrap: anywhere;
+}
+
+.update-notice {
+  max-width: none;
+  gap: 0.625rem;
+}
+
+.whats-new {
+  max-width: 40rem;
+}
+
+.whats-new summary {
+  width: fit-content;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.whats-new h3 {
+  margin-top: 0.75rem;
+  font-size: 1rem;
+}
+
+.whats-new ul {
+  list-style: disc;
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.5rem 0 0.75rem;
+  padding-left: 1.25rem;
 }
 
 .lang-grid {
