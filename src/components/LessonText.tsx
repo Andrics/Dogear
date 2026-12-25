@@ -2,7 +2,7 @@ import { memo, useRef } from 'react'
 import { language } from '../lib/languages'
 import { newTerm, type Status, type Term, termId, withStatus } from '../lib/terms'
 import { findPhrases, type Sentence } from '../lib/text'
-import { getVocabulary, saveTerm, type Vocabulary } from '../store'
+import { getSettings, getVocabulary, saveTerm, type Vocabulary } from '../store'
 import { toastError } from './Toast'
 import type { Selected } from './WordPanel'
 
@@ -53,6 +53,13 @@ export function setStage(selected: Selected, status: Status) {
   ).catch(toastError)
 }
 
+/** Saves a tapped word at stage 1 when it is new, unless the person turned that off. */
+function meet(sentence: Sentence | undefined, token: number, lang: string) {
+  const norm = sentence?.tokens[token]?.norm
+  if (!sentence || !norm || !getSettings().autoLevel || getVocabulary().words.has(norm)) return
+  setStage(selectedIn(sentence, { sentence: sentence.index, from: token, to: token }, lang), 1)
+}
+
 /** Text whose words can be tapped, or dragged over to select several. */
 export function WordArea(props: {
   sentences: Map<number, Sentence>
@@ -77,7 +84,7 @@ export function WordArea(props: {
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the words inside are the controls
     <div
-      className={`text ${props.className ?? ''}`}
+      className={`text ${language(lang).unspaced ? 'unspaced' : ''} ${props.className ?? ''}`}
       lang={lang}
       dir={language(lang).rtl ? 'rtl' : 'ltr'}
       style={{ ...props.style, ...(props.touch && { touchAction: 'pan-y' }) }}
@@ -132,18 +139,19 @@ export function WordArea(props: {
           selection?.sentence === word.s &&
           selection.from === phrase.start &&
           selection.to === phrase.end - 1
-        onSelect(
-          phrase && !open
-            ? { sentence: word.s, from: phrase.start, to: phrase.end - 1 }
-            : { sentence: word.s, from: word.t, to: word.t },
-          'tap',
-        )
+        if (phrase && !open) {
+          onSelect({ sentence: word.s, from: phrase.start, to: phrase.end - 1 }, 'tap')
+          return
+        }
+        onSelect({ sentence: word.s, from: word.t, to: word.t }, 'tap')
+        meet(props.sentences.get(word.s), word.t, lang)
       }}
       onKeyDown={(e) => {
         const word = wordAt(e.target)
         if (!word || (e.key !== 'Enter' && e.key !== ' ')) return
         e.preventDefault()
         onSelect({ sentence: word.s, from: word.t, to: word.t }, 'tap')
+        meet(props.sentences.get(word.s), word.t, lang)
       }}
     >
       {props.children}

@@ -1,5 +1,6 @@
 import type { Lesson } from '../db'
 import type { Imported } from './importers'
+import { IGNORED, KNOWN, type Term } from './terms'
 import { cleanText, parseText } from './text'
 
 export function buildLesson(
@@ -41,4 +42,24 @@ export function buildLesson(
     ...(source.translations && { translations: source.translations }),
     ...extra,
   }
+}
+
+export interface WordCounts {
+  known: number
+  /** Saved, but not known yet. */
+  seen: number
+  /** Never saved. */
+  unknown: number
+}
+
+/** How well someone knows the different words of a text. Ignored words are left out. */
+export function countWords(norms: Iterable<string>, saved: Map<string, Term>): WordCounts {
+  const counts = { known: 0, seen: 0, unknown: 0 }
+  for (const norm of norms) {
+    const status = saved.get(norm)?.status
+    if (status === undefined) counts.unknown++
+    else if (status === KNOWN) counts.known++
+    else if (status !== IGNORED) counts.seen++
+  }
+  return counts
 }
