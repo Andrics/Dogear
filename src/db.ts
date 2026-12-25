@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import type { Bookmark } from './lib/bookmarks'
 import type { Lookup } from './lib/dictionary'
 import type { Cue } from './lib/importers'
 import type { Activity } from './lib/progress'
@@ -29,6 +30,7 @@ export interface Lesson {
   cues?: Cue[]
   /** Ready-made translations, one for each sentence. */
   translations?: string[]
+  bookmarks?: Bookmark[]
 }
 
 export interface Recording {

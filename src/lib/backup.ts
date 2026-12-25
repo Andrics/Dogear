@@ -1,4 +1,5 @@
 import type { AppDatabase, Lesson, Tombstone } from '../db'
+import { mergeBookmarks } from './bookmarks'
 import { isMemory } from './memory'
 import type { Activity } from './progress'
 import { isStatus, type Term, termId } from './terms'
@@ -46,6 +47,9 @@ function isLesson(v: Partial<Lesson> | null): v is Lesson {
     [v.finishedAt, v.words, v.sentences].every(number) &&
     strings(v.vocab) &&
     (v.translations === undefined || strings(v.translations)) &&
+    (v.bookmarks === undefined ||
+      (Array.isArray(v.bookmarks) &&
+        v.bookmarks.every((b) => number(b?.sentence) && number(b.at)))) &&
     (v.cues === undefined ||
       (Array.isArray(v.cues) && v.cues.every((c) => number(c?.start) && number(c?.end))))
   )
@@ -107,8 +111,8 @@ export function parseBackup(source: string): Backup {
 }
 
 /**
- * Two copies of one lesson. The latest change wins, except that opening a lesson or
- * reading further on either device always counts.
+ * Two copies of one lesson. The latest change wins, except that opening a lesson,
+ * reading further or changing a bookmark on either device always counts.
  */
 function mergeLesson(mine: Lesson, theirs: Lesson): Lesson {
   const winner = theirs.updatedAt > mine.updatedAt ? theirs : mine
@@ -120,6 +124,9 @@ function mergeLesson(mine: Lesson, theirs: Lesson): Lesson {
   if (mine.text === theirs.text) {
     merged.furthest = Math.max(mine.furthest, theirs.furthest)
     merged.finishedAt = Math.max(mine.finishedAt, theirs.finishedAt)
+    if (mine.bookmarks || theirs.bookmarks) {
+      merged.bookmarks = mergeBookmarks(mine.bookmarks, theirs.bookmarks)
+    }
   }
   return merged
 }
@@ -130,7 +137,8 @@ function sameLesson(a: Lesson, b: Lesson): boolean {
     a.createdAt === b.createdAt &&
     a.openedAt === b.openedAt &&
     a.furthest === b.furthest &&
-    a.finishedAt === b.finishedAt
+    a.finishedAt === b.finishedAt &&
+    JSON.stringify(mergeBookmarks(a.bookmarks)) === JSON.stringify(mergeBookmarks(b.bookmarks))
   )
 }
 

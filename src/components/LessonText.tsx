@@ -184,6 +184,9 @@ export function WordArea(props: {
   )
 }
 
+/** Marks that belong to the word before them. */
+const CLOSING = /^[\p{Pe}\p{Pf}\p{Po}ー〜～…‥]/u
+
 function wordClass(term: Term | undefined): string {
   if (!term) return 'word new'
   return term.status >= 1 && term.status <= 4 ? `word s${term.status}` : 'word'
@@ -196,9 +199,11 @@ export const SentenceText = memo(function SentenceText(props: {
   from: number
   to: number
   reading: boolean
+  bookmarked?: boolean
 }) {
   const { sentence, vocabulary, from, to } = props
   const { tokens } = sentence
+  const { unspaced } = language(vocabulary.lang)
   const phrases = findPhrases(tokens, vocabulary.phrases)
 
   const render = (start: number, end: number) =>
@@ -230,9 +235,26 @@ export const SentenceText = memo(function SentenceText(props: {
     })
 
   const out: React.ReactNode[] = []
+  const add = (start: number, end: number) => {
+    for (const [offset, node] of render(start, end).entries()) {
+      const i = start + offset
+      // The box around a word would let the line break after it, even before a full stop.
+      const keep = unspaced && out.length > 0 && CLOSING.test(tokens[i]?.text ?? '')
+      out.push(
+        keep ? (
+          <span key={`kept-${i}`} className="kept">
+            {out.pop()}
+            {node}
+          </span>
+        ) : (
+          node
+        ),
+      )
+    }
+  }
   let at = 0
   for (const { start, end, phrase } of phrases) {
-    out.push(...render(at, start))
+    add(at, start)
     const learning = phrase.status >= 1 && phrase.status <= 4
     out.push(
       <span
@@ -245,6 +267,7 @@ export const SentenceText = memo(function SentenceText(props: {
     )
     at = end
   }
-  out.push(...render(at, tokens.length))
-  return <span className={props.reading ? 'sentence reading' : 'sentence'}>{out}</span>
+  add(at, tokens.length)
+  const classes = ['sentence', props.reading && 'reading', props.bookmarked && 'bookmarked']
+  return <span className={classes.filter(Boolean).join(' ')}>{out}</span>
 })

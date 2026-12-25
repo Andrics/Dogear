@@ -72,6 +72,22 @@ test('nothing covers the text, and Japanese words keep apart', async ({ page }) 
     return w.word && next && Math.abs(next.top - w.top) < 2 && next.left - w.right < 2
   })
   expect(touching).toEqual([])
+
+  // No word is split over two lines, and no line starts with a comma or full stop.
+  const badLines = await page.evaluate(() => {
+    const bad: string[] = []
+    const parts = [...document.querySelectorAll('.text .word, .text .kept > :last-child')]
+    for (const [i, el] of parts.entries()) {
+      const box = el.getBoundingClientRect()
+      const before = parts[i - 1]?.getBoundingClientRect()
+      const split = el.getClientRects().length > 1
+      const starts = !el.matches('.word') && !!before && box.top > before.bottom
+      if (split || starts) bad.push(el.textContent ?? '')
+    }
+    return bad
+  })
+  expect(badLines).toEqual([])
+  expect(await page.locator('.text .kept').count()).toBeGreaterThan(10)
 })
 
 const paste = async (page: Page, text: string) => {
@@ -152,4 +168,40 @@ test('keeps a Japanese quote in its sentence', async ({ page }) => {
   await paste(page, '「猫です。」と言った。本です。')
   await word(page, '猫').click()
   await expect(page.locator('.sentence-tools [lang]').first()).toHaveText('「猫です。」と言った。')
+})
+
+test('bookmarks a place, and goes back to it later and from another page', async ({ page }) => {
+  await begin(page)
+  const names = 'abcdefghijklmnopqrstuvwxyz'
+  await paste(
+    page,
+    [...names].map((c) => `La casa${c} tiene ${'muchas '.repeat(16)}puertas.`).join('\n'),
+  )
+  await expect(page.getByText('Page 1 of 4')).toBeVisible()
+  await page.getByRole('button', { name: 'Next page', exact: true }).click()
+  await expect(page.getByText('Page 2 of 4')).toBeVisible()
+  await word(page, 'casam').click()
+  await page.getByRole('button', { name: 'Bookmarks' }).click()
+  await page.getByRole('button', { name: 'Add a bookmark here' }).click()
+  await expect(page.locator('.bookmarked')).toContainText('casam')
+  await expect(page.getByRole('button', { name: 'Remove the bookmark here' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: 'Next page', exact: true }).click()
+  await expect(page.getByText('Page 3 of 4')).toBeVisible()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('link', { name: 'Texto', exact: true }).click()
+  await page.getByRole('button', { name: /Go to your bookmark on page 2/ }).click()
+  await expect(page.getByText('Page 2 of 4')).toBeVisible()
+  await expect(word(page, 'casam')).toBeInViewport()
+  await expect(page.getByRole('button', { name: /Go to your bookmark/ })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Next page', exact: true }).click()
+  await page.getByRole('button', { name: 'Bookmarks' }).click()
+  await page.getByRole('button', { name: /^La casam .* Page 2$/ }).click()
+  await expect(word(page, 'casam')).toBeInViewport()
+  await page.getByRole('button', { name: 'Bookmarks' }).click()
+  await page.getByRole('button', { name: /^Remove the bookmark at La casam/ }).click()
+  await expect(page.locator('.bookmarked')).toHaveCount(0)
 })

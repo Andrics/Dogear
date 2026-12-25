@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { setBackHandler } from '../back'
+import { Bookmarks } from '../components/Bookmarks'
 import { HeadMenu } from '../components/HeadMenu'
 import { Icon } from '../components/Icon'
 import {
@@ -18,6 +19,7 @@ import { toast, toastError } from '../components/Toast'
 import { WithLesson } from '../components/WithLesson'
 import { type Selected, WordPanel } from '../components/WordPanel'
 import { db, type Lesson } from '../db'
+import { bookmarksOf } from '../lib/bookmarks'
 import { language } from '../lib/languages'
 import { countWords, type WordCounts } from '../lib/lesson'
 import type { Status } from '../lib/terms'
@@ -29,6 +31,7 @@ import {
   getVocabulary,
   markKnown,
   markOpened,
+  setBookmark,
   undoMarkKnown,
   updateLesson,
   useSettings,
@@ -62,8 +65,14 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
   const [highlighting, setHighlighting] = useState(false)
   /** Where a highlight started that goes on from the page before. The next one adds to it. */
   const [carried, setCarried] = useState<{ sentence: number; from: number } | null>(null)
-  const [menu, setMenu] = useState<'options' | null>(null)
+  const [menu, setMenu] = useState<'options' | 'bookmarks' | null>(null)
   const showOptions = useCallback((open: boolean) => setMenu(open ? 'options' : null), [])
+  /** Sentence that a new bookmark would be at. */
+  const [place, setPlace] = useState(0)
+  /** Sentence to bring into view once its page is shown. */
+  const [target, setTarget] = useState<number | null>(null)
+  /** Offers the way back to the latest bookmark, until reading goes on without it. */
+  const [offer, setOffer] = useState(true)
   const [reading, setReading] = useState<number | null>(null)
   const [recordingPlays, setRecordingPlays] = useState(false)
   const recorder = useRef<RecorderHandle>(null)
@@ -97,6 +106,9 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
         sentences: all.length,
         position: move(lesson.position),
         furthest: move(lesson.furthest),
+        ...(lesson.bookmarks && {
+          bookmarks: lesson.bookmarks.map((b) => ({ ...b, sentence: move(b.sentence) })),
+        }),
       })
       .catch(toastError)
   }, [all, lesson])
@@ -122,11 +134,12 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
 
   const showPage = useCallback(
     async (index: number, selected: Selection | null = null) => {
-      const target = pages[index]
-      if (!target) return
+      const next = pages[index]
+      if (!next) return
+      setOffer(false)
       setSelection(selected)
       setCarried(null)
-      await updateLesson(lesson.id, { position: target.start })
+      await updateLesson(lesson.id, { position: next.start })
       top.current?.scrollIntoView({ block: 'start' })
     },
     [lesson.id, pages],
@@ -168,6 +181,48 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
       go('library')
     }
   }
+
+  const bookmarks = useMemo(() => bookmarksOf(lesson), [lesson])
+  const bookmarked = useMemo(() => new Set(bookmarks.map((b) => b.sentence)), [bookmarks])
+  const latest = bookmarks.toSorted((a, b) => b.at - a.at)[0]?.sentence
+
+  /** The selected sentence, or else the first one that can be seen. */
+  const currentPlace = () => {
+    if (selection) return selection.sentence
+    const top = document.querySelector('.reader-head')?.getBoundingClientRect().bottom ?? 0
+    const seen = [...document.querySelectorAll<HTMLElement>('.reader .text .word')].find(
+      (el) => el.getBoundingClientRect().top >= top,
+    )
+    return Number(seen?.dataset.s ?? page?.start ?? 0)
+  }
+
+  const showBookmarks = (open: boolean) => {
+    if (open) setPlace(currentPlace())
+    setMenu(open ? 'bookmarks' : null)
+  }
+
+  const changeBookmark = (sentence: number, on: boolean) => {
+    setOffer(false)
+    setBookmark(lesson.id, sentence, on).catch(toastError)
+  }
+
+  const openBookmark = (sentence: number) => {
+    stopSpeaking()
+    setReading(null)
+    setMenu(null)
+    setOffer(false)
+    showPage(pageOf(pages, sentence))
+      .then(() => setTarget(sentence))
+      .catch(toastError)
+  }
+
+  useEffect(() => {
+    if (target === null || !page || target < page.start || target >= page.end) return
+    document
+      .querySelector(`.reader .text [data-s="${target}"]`)
+      ?.scrollIntoView({ block: 'center' })
+    setTarget(null)
+  }, [page, target])
 
   // Reads on from a sentence, turning pages as it goes.
   const readAloud = useCallback(
@@ -341,6 +396,9 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
       else if (key === 'x') setStatus(0)
       else if (key === 's' && selected) {
         speak(selected.text, lang, settings.speechRate).catch(toastError)
+      } else if (key === 'b') {
+        const sentence = currentPlace()
+        changeBookmark(sentence, !bookmarked.has(sentence))
       } else if (key === 'p') toggleReading()
       else if (key === '[') void showPage(pageIndex - 1)
       else if (key === ']') turnPage(false).catch(toastError)
@@ -403,6 +461,22 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
             </a>
           )}
           <HeadMenu
+            label="Bookmarks"
+            button={<Icon name="bookmark" />}
+            open={menu === 'bookmarks'}
+            onOpen={showBookmarks}
+          >
+            <Bookmarks
+              bookmarks={bookmarks}
+              sentences={all}
+              lang={lang}
+              place={place}
+              pageOf={(sentence) => pageOf(pages, sentence)}
+              onSet={changeBookmark}
+              onOpen={openBookmark}
+            />
+          </HeadMenu>
+          <HeadMenu
             label="Reader options"
             button={<span className="options-a">Aa</span>}
             open={menu === 'options'}
@@ -423,6 +497,16 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
         <article className="sheet">
           <span className="fold" aria-hidden="true" />
           <Counts counts={counts} />
+          {offer && latest !== undefined && (
+            <button type="button" className="to-bookmark" onClick={() => openBookmark(latest)}>
+              <Icon name="bookmark" />
+              <span>
+                Go to your {bookmarks.length > 1 && 'latest '}bookmark on page{' '}
+                {pageOf(pages, latest) + 1}
+                <small lang={lang}>{all[latest]?.text}</small>
+              </span>
+            </button>
+          )}
           <WordArea
             sentences={sentences}
             lang={lang}
@@ -447,6 +531,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
                     vocabulary={vocabulary}
                     {...selectedTokens(selection, sentence)}
                     reading={reading === sentence.index}
+                    bookmarked={bookmarked.has(sentence.index)}
                   />
                 ))}
               </p>
@@ -551,8 +636,8 @@ function Legend({ newWords }: { newWords: number }) {
       <p className="hint keys">
         <kbd>←</kbd> <kbd>→</kbd> move between words, <kbd>Shift</kbd> adds a word to make a phrase.{' '}
         <kbd>N</kbd> next new word. <kbd>1</kbd> to <kbd>4</kbd> how well you know it, <kbd>K</kbd>{' '}
-        known, <kbd>X</kbd> ignore. <kbd>S</kbd> say it, <kbd>P</kbd> play. <kbd>[</kbd>{' '}
-        <kbd>]</kbd> turn pages.
+        known, <kbd>X</kbd> ignore. <kbd>S</kbd> say it, <kbd>P</kbd> play. <kbd>B</kbd> bookmark.{' '}
+        <kbd>[</kbd> <kbd>]</kbd> turn pages.
       </p>
     </aside>
   )

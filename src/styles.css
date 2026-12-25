@@ -629,6 +629,13 @@ input[type="checkbox"] {
   gap: 0.25rem;
 }
 
+.reader > .reader-head {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  background: var(--ground);
+}
+
 .small-a,
 .large-a {
   font-family: var(--read);
@@ -658,6 +665,65 @@ input[type="checkbox"] {
 
 .head-menu-items > .setting:first-child {
   border-top: 0;
+}
+
+.bookmarks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+}
+
+.bookmarks > .hint,
+.bookmarks li span,
+.to-bookmark small {
+  display: block;
+  font-family: var(--read);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bookmarks li {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+
+.bookmarks li button:first-child {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  padding-inline: 0;
+  text-align: start;
+}
+
+.to-bookmark {
+  justify-content: flex-start;
+  gap: 0.75rem;
+  max-width: 100%;
+  margin-bottom: 1.5rem;
+  text-align: start;
+}
+
+.to-bookmark span {
+  min-width: 0;
+}
+
+.to-bookmark .icon,
+.bookmarked::before {
+  color: var(--coral);
+}
+
+/* A small ribbon in front of the sentence. */
+.bookmarked::before {
+  content: "";
+  display: inline-block;
+  width: 0.45em;
+  height: 0.75em;
+  margin-inline-end: 0.3em;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%);
 }
 
 .text-size {
@@ -756,6 +822,12 @@ input[type="checkbox"] {
   margin-inline: 0.1em;
   padding-block: 0;
   line-height: 1.5;
+  white-space: normal;
+}
+
+/* A word and the comma or full stop after it, which can't start a line. */
+.kept {
+  white-space: nowrap;
 }
 
 .word:hover {
@@ -827,10 +899,10 @@ input[type="checkbox"] {
 
 .panel {
   position: sticky;
-  top: 1rem;
+  top: 4.25rem;
   display: grid;
   gap: 0.875rem;
-  max-height: calc(100dvh - 2rem);
+  max-height: calc(100dvh - 5.25rem);
   padding: 1rem;
   overflow-y: auto;
   border-radius: 0.75rem;
@@ -1956,11 +2028,15 @@ td {
   }
 
   .reader {
-    padding: env(safe-area-inset-top) 0 5rem;
+    padding: 0 0 5rem;
   }
 
   .reader-head {
     padding-inline: 0.5rem;
+  }
+
+  .reader > .reader-head {
+    padding-top: max(0.5rem, env(safe-area-inset-top));
   }
 
   .reader-body {
