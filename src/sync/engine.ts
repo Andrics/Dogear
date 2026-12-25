@@ -145,10 +145,8 @@ export async function syncOnce(db: AppDatabase, remote: Remote): Promise<SyncRes
           lessons.push({ ...local.lesson, ...details })
           continue
         }
-        const outdated =
-          details.updatedAt <= (local?.lesson.updatedAt ?? -1) ||
-          details.updatedAt <= (graves.get(`lesson:${details.id}`) ?? -1)
-        if (outdated) continue
+        if (details.updatedAt <= (graves.get(`lesson:${details.id}`) ?? -1)) continue
+        // Fetched even when ours changed later, because that may only have been reading.
         const stored = await remote.read(textPath(hash))
         if (!stored) {
           unreadable.push({ hash, ...details })

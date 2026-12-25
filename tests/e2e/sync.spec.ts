@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { type Browser, expect, type Page, test } from '@playwright/test'
-import { addPicture, begin, openStory, putVideo, STORY, word } from './helpers'
+import { addPicture, begin, choose, openStory, putVideo, STORY, wav, word } from './helpers'
 
 /** A small Dropbox that two devices share. */
 class FakeDropbox {
@@ -131,6 +131,26 @@ async function save(page: Page, text: string, meaning: string) {
   await page.getByLabel('Meaning').fill(meaning)
   await page.getByLabel('Meaning').press('Enter')
   await expect(word(page, text)).toHaveClass(/s1/)
+  // The tap alone gives it that colour. Leaving at once would cut off storing the meaning.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (id) =>
+          new Promise((resolve) => {
+            const opening = indexedDB.open('dogear')
+            opening.onsuccess = () => {
+              const db = opening.result
+              const asked = db.transaction('terms').objectStore('terms').get(id)
+              asked.onsuccess = () => {
+                db.close()
+                resolve(asked.result?.meaning)
+              }
+            }
+          }),
+        `es|${text}`,
+      ),
+    )
+    .toBe(meaning)
 }
 
 test('keeps two devices in step in both directions', async ({ browser }) => {
@@ -308,6 +328,53 @@ test('says when Dropbox has no room for a video, and keeps syncing words', async
   await phone.context().close()
 })
 
+test('keeps both texts when two devices replaced the same one, and says which audio is old', async ({
+  browser,
+}, info) => {
+  const dropbox = new FakeDropbox()
+  const pc = await device(browser, dropbox)
+  await pc.goto('/#/import')
+  await pc.getByLabel(/^Text/).fill('El gato duerme.')
+  await pc.getByLabel(/^Title/).fill('Cuento')
+  await choose(pc, 'Choose audio', { name: 'a.wav', mimeType: 'audio/wav', buffer: wav(2) })
+  await pc.getByRole('button', { name: 'Add and read' }).click()
+  await expect(pc.locator('.text')).toContainText('El gato')
+  await connect(pc)
+  const phone = await device(browser, dropbox)
+  await connect(phone)
+
+  for (const [page, text] of [
+    [pc, 'La lluvia cae.'],
+    [phone, 'El sol sale.'],
+  ] as const) {
+    await page.goto('/#/library')
+    await page.getByLabel('Options for Cuento').click()
+    await page.getByRole('button', { name: 'Edit or replace text' }).click()
+    await page.getByRole('textbox', { name: /^Text/ }).fill(text)
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Lesson changed')).toBeVisible()
+  }
+  await syncNow(pc)
+  await syncNow(phone)
+  await syncNow(pc)
+
+  for (const page of [pc, phone]) {
+    await page.goto('/#/library')
+    await page.getByRole('link', { name: 'Cuento (other version)' }).click()
+    await expect(page.locator('.text')).toContainText('La lluvia cae.')
+    await page.goto('/#/library')
+    await page.getByRole('link', { name: 'Cuento', exact: true }).click()
+    await expect(page.locator('.text')).toContainText('El sol sale.')
+  }
+  const note = pc.getByText(/The audio here was added for the old one/)
+  await expect(note).toBeVisible()
+  await pc.screenshot({ path: info.outputPath('outdated.png') })
+  await pc.getByRole('button', { name: 'It still fits' }).click()
+  await expect(note).toHaveCount(0)
+  await pc.context().close()
+  await phone.context().close()
+})
+
 test('brings lesson pictures along, and a removed one stays away', async ({ browser }) => {
   const dropbox = new FakeDropbox()
   const pc = await device(browser, dropbox)
@@ -325,6 +392,21 @@ test('brings lesson pictures along, and a removed one stays away', async ({ brow
   await phone.goto('/#/library')
   await expect(own(phone)).toBeVisible()
   await expect.poll(() => own(phone).evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1280)
+
+  // Another text in the lesson leaves the picture where it is, on both devices.
+  await phone.getByLabel(`Options for ${STORY}`).click()
+  await phone.getByRole('button', { name: 'Edit or replace text' }).click()
+  await phone.getByRole('textbox', { name: /^Text/ }).fill('La lluvia cae.')
+  await phone.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(phone.getByText('Lesson changed')).toBeVisible()
+  await expect(own(phone)).toBeVisible()
+  await syncNow(phone)
+  await syncNow(pc)
+  await pc.goto('/#/library')
+  await expect(own(pc)).toBeVisible()
+  await pc.getByRole('link', { name: STORY }).click()
+  await expect(pc.locator('.text')).toContainText('La lluvia cae.')
+  await phone.goto('/#/library')
 
   await phone.getByLabel(`Options for ${STORY}`).click()
   await phone.getByRole('button', { name: 'Change picture' }).click()

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { starterLessons } from './data/starters'
 import { db, type Lesson, type Recording, type Video } from './db'
-import { mergeBookmarks, moveBookmarks } from './lib/bookmarks'
+import { mergeBookmarks } from './lib/bookmarks'
 import { type Lookup, lookUp } from './lib/dictionary'
 import type { Image, Picture, Shape } from './lib/pictures'
 import { type Activity, type Count, localDate, type Study } from './lib/progress'
@@ -156,6 +156,8 @@ function showTerms(changed: Term[], removed: string[] = []) {
 }
 
 let device = ''
+/** Tells this device apart from the others that sync with it. */
+export const thisDevice = () => device
 
 async function changeToday(lang: string, change: (today: Activity) => Partial<Activity>) {
   const date = localDate()
@@ -297,19 +299,7 @@ export async function importTerms(terms: Term[]): Promise<number> {
 
 export async function addLessons(lessons: Lesson[], recording?: File) {
   await db.transaction('rw', db.lessons, db.recordings, async () => {
-    // Editing the text of a lesson puts a new one in its place.
-    const before = await db.lessons.bulkGet(lessons.map((l) => l.id))
-    await db.lessons.bulkPut(
-      lessons.map((lesson, i) => {
-        const old = before[i]
-        const videoSync = lesson.videoSync ?? old?.videoSync
-        return {
-          ...lesson,
-          ...(old?.bookmarks && { bookmarks: moveBookmarks(old, lesson) }),
-          ...(videoSync && { videoSync }),
-        }
-      }),
-    )
+    await db.lessons.bulkAdd(lessons)
     const first = lessons[0]
     if (recording && first) {
       await db.recordings.put({ lessonId: first.id, name: recording.name, blob: recording })
@@ -317,7 +307,7 @@ export async function addLessons(lessons: Lesson[], recording?: File) {
   })
 }
 
-/** Adds a recording to a lesson, or replaces the one it has. */
+/** Adds a recording to a lesson that has none. `swapContent` replaces one. */
 export async function attachRecording(lessonId: string, file: File) {
   await db.recordings.put({ lessonId, name: file.name, blob: file })
   await updateLesson(lessonId, {})
@@ -327,14 +317,33 @@ export async function updateLesson(id: string, change: Partial<Lesson>) {
   await db.lessons.update(id, { ...change, updatedAt: Date.now() })
 }
 
+/**
+ * Stores a place in a lesson, unless its text was replaced since it was read. Places are counted
+ * in sentences, so in another text they would point anywhere. Returns whether it was stored.
+ */
+export async function updatePlace(
+  seen: Pick<Lesson, 'id' | 'text'>,
+  change: Partial<Lesson> | ((now: Lesson) => Partial<Lesson> | null),
+): Promise<boolean> {
+  return db.transaction('rw', db.lessons, async () => {
+    const now = await db.lessons.get(seen.id)
+    if (now?.text !== seen.text) return false
+    const changed = typeof change === 'function' ? change(now) : change
+    if (changed) await updateLesson(seen.id, changed)
+    return !!changed
+  })
+}
+
 /** Adds a bookmark at a sentence, or removes it. */
-export async function setBookmark(id: string, sentence: number, on: boolean) {
-  await db.transaction('rw', db.lessons, async () => {
-    const lesson = await db.lessons.get(id)
-    if (!lesson) return
+export async function setBookmark(
+  seen: Pick<Lesson, 'id' | 'text'>,
+  sentence: number,
+  on: boolean,
+) {
+  await updatePlace(seen, (lesson) => {
     const mark = { sentence, at: Date.now(), ...(!on && { removed: true as const }) }
     const others = lesson.bookmarks?.filter((b) => b.sentence !== sentence)
-    await updateLesson(id, { bookmarks: mergeBookmarks(others, [mark]) })
+    return { bookmarks: mergeBookmarks(others, [mark]) }
   })
 }
 

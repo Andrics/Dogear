@@ -10,6 +10,7 @@ import {
   setStage,
   WordArea,
 } from '../components/LessonText'
+import { Outdated } from '../components/Outdated'
 import { Popup } from '../components/Popup'
 import { toast, toastError } from '../components/Toast'
 import { TranslationPanel } from '../components/TranslationPanel'
@@ -20,21 +21,20 @@ import { db, type Lesson, type Video } from '../db'
 import { clock, cueAt, cueBeside } from '../lib/cues'
 import { importFile } from '../lib/importers'
 import { language } from '../lib/languages'
-import { buildLesson } from '../lib/lesson'
 import type { Status } from '../lib/terms'
 import { type Paragraph, parseText, type Sentence } from '../lib/text'
 import { accept } from '../platform'
 import { stopSpeaking } from '../speech'
 import {
-  addLessons,
   count,
   markOpened,
-  updateLesson,
+  updatePlace,
   updateSettings,
   useSettings,
   type Vocabulary,
 } from '../store'
 import { useStudyTime } from '../studytime'
+import { swap } from '../swap'
 import { fillScreen } from '../videos'
 
 export function Watch({ id }: { id: string }) {
@@ -44,7 +44,7 @@ export function Watch({ id }: { id: string }) {
     <WithLesson id={id} split>
       {(lesson, vocabulary) => (
         <Player
-          key={`${id} ${video?.copy}`}
+          key={`${id} ${video?.copy} ${video?.chosenAt} ${lesson.edition?.mark}`}
           lesson={lesson}
           vocabulary={vocabulary}
           video={video}
@@ -62,6 +62,8 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
   const { lang, text, cues } = lesson
   const settings = useSettings()
   const { opened, open } = useOpened(lesson.id)
+  /** Places are only stored while the lesson still has this text. */
+  const seen = useMemo(() => ({ id: lesson.id, text }), [lesson.id, text])
   const paragraphs = useMemo(() => (text ? parseText(text, lang) : []), [text, lang])
   const sentences = useMemo(
     () => new Map(paragraphs.flatMap((p) => p.sentences.map((s) => [s.index, s] as const))),
@@ -101,13 +103,14 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
     // reading went on elsewhere.
     await db.transaction('rw', db.videos, db.lessons, async () => {
       await db.videos.update(lesson.id, { time })
-      const now = await db.lessons.get(lesson.id)
-      if (now && (now.position !== position || now.furthest < furthest)) {
-        await updateLesson(lesson.id, { position, furthest: Math.max(now.furthest, furthest) })
-      }
+      await updatePlace(seen, (now) =>
+        now.position !== position || now.furthest < furthest
+          ? { position, furthest: Math.max(now.furthest, furthest) }
+          : null,
+      )
     })
     await count(lang, 'read', words)
-  }, [cues, lang, lesson.id, paragraphs])
+  }, [cues, lang, lesson.id, paragraphs, seen])
 
   // Runs while the player is still there, unlike the end of an ordinary effect.
   useLayoutEffect(
@@ -269,7 +272,7 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
   const selected = useMemo(
     () =>
       sentence && selection
-        ? selectedIn(sentence, selection, lang, lesson.translations?.[sentence.index])
+        ? selectedIn(sentence, selection, lang, lesson.translations?.[sentence.index] || undefined)
         : null,
     [sentence, selection, lang, lesson.translations],
   )
@@ -358,6 +361,7 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
         )}
       </header>
 
+      {!full && <Outdated lessonId={lesson.id} kind="video" />}
       <div className="stage-area">
         {src && (
           // biome-ignore lint/a11y/useMediaCaption: the captions are made of words that can be tapped
@@ -380,7 +384,7 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
             onEnded={() => {
               countLine(watched.current.line)
               save()
-                .then(() => updateLesson(lesson.id, { finishedAt: Date.now() }))
+                .then(() => updatePlace(seen, { finishedAt: Date.now() }))
                 .catch(toastError)
             }}
             onSeeked={(e) => follow(e.currentTarget.currentTime)}
@@ -702,10 +706,7 @@ function Untimed({ lesson }: { lesson: Lesson }) {
     const { lessons } = importFile(chosen.name, new Uint8Array(await chosen.arrayBuffer()))
     const [found] = lessons
     if (!found?.cues) throw new Error('This file has no subtitles in it. Open an SRT or VTT file.')
-    const { id, title, course, order, createdAt, openedAt } = lesson
-    await addLessons([
-      buildLesson({ ...found, title }, lesson.lang, { id, course, order, createdAt, openedAt }),
-    ])
+    await swap(lesson, { text: found.text, cues: found.cues })
   }
   return (
     <div className="untimed">

@@ -1,4 +1,6 @@
 import type { Lesson } from '../db'
+import { moveBookmarks } from './bookmarks'
+import { type Content, findPlaces, markOf, moveTranslations, nextEdition } from './edition'
 import type { Imported } from './importers'
 import { IGNORED, KNOWN, type Term } from './terms'
 import { cleanText, parseText } from './text'
@@ -54,6 +56,48 @@ export function buildLesson(
     ...(source.cues?.length === paragraphs.length && { cues: source.cues }),
     ...(source.translations && { translations: source.translations }),
     ...extra,
+  }
+}
+
+/**
+ * The lesson with other content. What is tied to the old text moves along where the same
+ * sentences are still there, and starts over where they aren't.
+ */
+export function replaceContent(
+  old: Lesson,
+  source: Content & { title?: string },
+  device: string,
+  time = Date.now(),
+): Lesson {
+  // Never earlier than what it replaces, even when the clock was set back.
+  const now = Math.max(time, old.updatedAt + 1)
+  const built = buildLesson({ ...source, title: source.title ?? old.title }, old.lang, {}, now)
+  const { title, text, vocab, words, sentences } = built
+  // Without `split`, Japanese is counted again with the words of the new text.
+  const { cues: _c, translations: _t, split: _s, bookmarks, ...kept } = old
+  const translations = source.translations ?? moveTranslations(old, built)
+  const content: Content = {
+    text,
+    ...(built.cues && { cues: built.cues }),
+    ...(translations && { translations }),
+  }
+  if (markOf(content) === markOf(old)) return { ...old, title, updatedAt: now }
+
+  const places = findPlaces(old, built)
+  const furthest = places.until(old.furthest)
+  return {
+    ...kept,
+    ...content,
+    title,
+    vocab,
+    words,
+    sentences,
+    position: places.at(old.position) ?? 0,
+    furthest,
+    finishedAt: old.text === text || (furthest > 0 && furthest >= sentences) ? old.finishedAt : 0,
+    ...(bookmarks && { bookmarks: moveBookmarks(old, built) }),
+    updatedAt: now,
+    edition: nextEdition(old, content, device, now),
   }
 }
 

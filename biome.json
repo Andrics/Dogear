@@ -5,7 +5,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!android", "!package-lock.json", "!**/*.md"]
+    "includes": ["**", "!android", "!package-lock.json", "!tests/fixtures", "!**/*.md"]
   },
   "formatter": {
     "indentStyle": "space",

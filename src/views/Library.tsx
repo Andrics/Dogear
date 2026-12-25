@@ -192,39 +192,51 @@ function LessonRow(props: {
         </summary>
         <div className="menu-items">
           <button type="button" onClick={() => go(`import/${lesson.id}`)}>
-            Edit
+            Edit or replace text
           </button>
           <button type="button" onClick={() => go(`picture/${lesson.id}`)}>
             {props.picture?.image ? 'Change picture' : 'Add a picture'}
           </button>
-          <button
-            type="button"
-            onClick={() =>
-              chooseAudio()
-                .then(async (recording) => {
-                  if (!recording) return
-                  await attachRecording(lesson.id, recording)
-                  toast('Audio added')
-                })
-                .catch(toastError)
-            }
-          >
-            {props.recorded ? 'Replace audio' : 'Add audio'}
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              chooseVideo()
-                .then(async (video) => {
-                  if (!video) return
-                  await attachVideo(lesson.id, video)
-                  go(`watch/${lesson.id}`)
-                })
-                .catch(toastError)
-            }
-          >
-            {props.filmed ? 'Replace video' : 'Add video'}
-          </button>
+          {props.recorded ? (
+            <button type="button" onClick={() => go(`import/${lesson.id}`)}>
+              Replace audio
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                chooseAudio()
+                  .then(async (recording) => {
+                    if (!recording) return
+                    await attachRecording(lesson.id, recording)
+                    toast('Audio added')
+                  })
+                  .catch(toastError)
+              }
+            >
+              Add audio
+            </button>
+          )}
+          {props.filmed ? (
+            <button type="button" onClick={() => go(`import/${lesson.id}`)}>
+              Replace video
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                chooseVideo()
+                  .then(async (video) => {
+                    if (!video) return
+                    await attachVideo(lesson.id, video)
+                    go(`watch/${lesson.id}`)
+                  })
+                  .catch(toastError)
+              }
+            >
+              Add video
+            </button>
+          )}
           <button type="button" onClick={() => go(`subtitles/${lesson.id}`)}>
             {lesson.cues ? 'Edit subtitles' : 'Make subtitles'}
           </button>

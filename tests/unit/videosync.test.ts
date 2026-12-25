@@ -5,7 +5,7 @@ import { AppDatabase, type Lesson, type Video } from '../../src/db'
 import { buildLesson } from '../../src/lib/lesson'
 import { DropboxRemote } from '../../src/sync/dropbox'
 import type { StoredVideo, VideoStore } from '../../src/sync/remote'
-import { syncVideos } from '../../src/sync/videos'
+import { chooseVideoFor, syncVideos } from '../../src/sync/videos'
 
 vi.hoisted(() => {
   Object.assign(globalThis, { window: { location: { protocol: 'http:' } } })
@@ -186,7 +186,8 @@ describe('syncVideos', () => {
     const { got } = store
     await phone.sync()
     expect(store.files.size).toBe(1)
-    expect(store.got).toBe(got)
+    // Looked at to see that it's the same one, which would be a small part of a real video.
+    expect(store.got - got).toBe(1000)
   })
 
   it('leaves videos in Dropbox when only this device stops', async () => {
@@ -300,6 +301,117 @@ describe('syncVideos', () => {
     await phone.sync()
     expect(await phone.bytes('a')).toHaveLength(500)
     expect((await store.videos()).map((v) => v.name)).toEqual(['one.mp4'])
+  })
+
+  /** What the app does when a lesson gets another video. */
+  const replace = async (on: Device, name: string, file: Blob, chosenAt = Date.now()) => {
+    const before = await on.db.videos.get('a')
+    await on.choose('a', name, file, chosenAt)
+    await on.db.videos.update('a', { replaces: before?.synced ?? before?.replaces })
+  }
+  /** Both devices with the same video, and then each with a different one in its place. */
+  const clash = async () => {
+    await pc.choose('a', 'one.mp4', film(1000))
+    pc.all = phone.all = true
+    await pc.sync()
+    await phone.sync()
+    await replace(pc, 'pc.mp4', film(2000, 2))
+    // Chosen later than anything in Dropbox, going by a clock that is wrong.
+    await replace(phone, 'phone.mp4', film(2000, 3), Date.now() + 1e6)
+    await pc.sync()
+    await phone.sync()
+    expect(phone.problems.get('a')).toMatch(/different video/)
+    expect(same(await phone.bytes('a'), await content(film(2000, 3)))).toBe(true)
+    expect((await store.videos()).map((v) => v.name)).toEqual(['pc.mp4'])
+  }
+
+  it('replaces a video even when the clock here is behind', async () => {
+    await pc.choose('a', 'one.mp4', film(1000))
+    pc.all = phone.all = true
+    await pc.sync()
+    await replace(pc, 'two.mp4', film(2000), 5)
+    await pc.sync()
+    await phone.sync()
+    expect(await phone.bytes('a')).toHaveLength(2000)
+  })
+
+  it('tells two videos of the same size apart', async () => {
+    await pc.choose('a', 'one.mp4', film(3 * MB))
+    pc.all = phone.all = true
+    await pc.sync()
+    await replace(pc, 'two.mp4', film(3 * MB, 2))
+    await pc.sync()
+    await phone.sync()
+    expect(same(await phone.bytes('a'), await content(film(3 * MB, 2)))).toBe(true)
+    // Choosing the very same file again sends nothing.
+    const { sent } = store
+    await replace(pc, 'moved.mp4', film(3 * MB, 2))
+    await pc.sync()
+    expect(store.sent).toBe(sent)
+  })
+
+  it('asks when both devices replaced the video, and sends the one from here', async () => {
+    await clash()
+    await chooseVideoFor(phone.db, 'a', 'mine')
+    await phone.sync()
+    await pc.sync()
+    expect(phone.problems.get('a')).toBe('')
+    expect(same(await pc.bytes('a'), await content(film(2000, 3)))).toBe(true)
+  })
+
+  it('asks when both devices replaced the video, and takes the other one', async () => {
+    await clash()
+    await chooseVideoFor(phone.db, 'a', 'theirs')
+    await phone.sync()
+    await pc.sync()
+    expect(phone.problems.get('a')).toBe('')
+    expect(same(await phone.bytes('a'), await content(film(2000, 2)))).toBe(true)
+    expect(await phone.db.videos.get('a')).not.toHaveProperty('clash')
+  })
+
+  it('does not overwrite a video that arrived while this one was being sent', async () => {
+    pc.all = phone.all = true
+    await pc.choose('a', 'pc.mp4', film(3 * MB, 2))
+    await phone.choose('a', 'phone.mp4', film(1000, 3))
+    store.hiccup = async () => {
+      store.hiccup = () => {}
+      await phone.sync()
+    }
+    await pc.sync()
+    expect((await store.videos()).map((v) => v.name)).toEqual(['phone.mp4'])
+    expect(pc.problems.get('a')).toMatch(/different video/)
+    expect(await pc.bytes('a')).toHaveLength(3 * MB)
+  })
+
+  it('keeps the old video in Dropbox until the new one is all there', async () => {
+    await pc.choose('a', 'one.mp4', film(1000))
+    pc.all = phone.all = true
+    await pc.sync()
+    await replace(pc, 'two.mp4', film(20 * MB))
+    store.hiccup = (moved) => {
+      if (moved > 8 * MB) throw new Error('offline')
+    }
+    await expect(pc.sync()).rejects.toThrow('offline')
+    store.hiccup = () => {}
+    await phone.sync()
+    expect(await phone.bytes('a')).toHaveLength(1000)
+    await pc.sync()
+    await phone.sync()
+    expect(await phone.bytes('a')).toHaveLength(20 * MB)
+  })
+
+  it('clears up after a replacement that was interrupted at the very end', async () => {
+    await pc.choose('a', 'one.mp4', film(1000))
+    pc.all = phone.all = true
+    await pc.sync()
+    for (const file of store.files.values()) file.modified -= 5000
+    await replace(pc, 'two.mp4', film(2000))
+    const broken = vi.spyOn(store, 'remove').mockRejectedValue(new Error('offline'))
+    await expect(pc.sync()).rejects.toThrow('offline')
+    broken.mockRestore()
+    expect(store.files.size).toBe(2)
+    await pc.sync()
+    expect((await store.videos()).map((v) => v.name)).toEqual(['two.mp4'])
   })
 
   it('removes the video of a deleted lesson, but not of one that has not arrived', async () => {

@@ -2391,3 +2391,21 @@ td {
     }
   }
 }
+
+.outdated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  width: calc(100% - 1.5rem);
+  max-width: 44rem;
+  margin: 0 auto 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.outdated p {
+  flex: 1 1 16rem;
+  margin: 0;
+}

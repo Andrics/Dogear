@@ -7,7 +7,7 @@ import { authorizeUrl, createVerifier, DropboxRemote, redeemCode } from './dropb
 import { cleanUp, remoteVersion, syncOnce } from './engine'
 import { cleanUpPictures, picturesVersion, syncPictures } from './pictures'
 import { DisconnectedError, type StoredVideo } from './remote'
-import { newest, syncVideos, type Transfer } from './videos'
+import { chooseVideoFor, newest, syncVideos, type Transfer } from './videos'
 
 /**
  * Identifies Dogear to Dropbox. It isn't a secret: every app without a server shows it.
@@ -173,6 +173,12 @@ async function runVideos() {
 /** Decides about one lesson's video, or leaves it to the setting for all videos again. */
 export async function setVideoSync(lessonId: string, on: boolean | null) {
   await db.lessons.update(lessonId, { videoSync: { on, at: Date.now() } })
+  void syncNow()
+}
+
+/** Ends a clash between this device's video and the one in Dropbox. */
+export async function settleVideo(lessonId: string, which: 'mine' | 'theirs') {
+  await chooseVideoFor(db, lessonId, which)
   void syncNow()
 }
 

@@ -1,7 +1,7 @@
 // Videos are played from where they are. Only their place is remembered, so they take no space.
 // The exception is a video that came from another device, which is kept here in pieces.
 import { Capacitor, registerPlugin, SystemBars } from '@capacitor/core'
-import { db, type Video } from './db'
+import { db, type Video, type VideoHandle } from './db'
 import { chooseFile, isNative } from './platform'
 
 interface VideosPlugin {
@@ -85,23 +85,64 @@ export async function droppedVideo(data: DataTransfer): Promise<ChosenVideo | nu
     : { file, name: file.name }
 }
 
+/** Gives a lesson a video, in place of the one it may have. */
 export async function attachVideo(lessonId: string, video: ChosenVideo) {
   const { name, uri, handle } = video
-  chosen.set(lessonId, video)
-  await db.transaction('rw', db.videos, db.videoHandles, db.videoParts, async () => {
+  await db.transaction('rw', db.videos, db.videoHandles, async () => {
     const before = await db.videos.get(lessonId)
     const time = before?.name === name ? before.time : 0
-    await db.videos.put({ lessonId, name, time, chosenAt: Date.now(), ...(uri && { uri }) })
+    const replaces = before?.synced ?? before?.replaces
+    await db.videos.put({
+      lessonId,
+      name,
+      time,
+      chosenAt: Date.now(),
+      ...(uri && { uri }),
+      ...(replaces && { replaces }),
+    })
     if (handle) await db.videoHandles.put({ lessonId, handle })
     else await db.videoHandles.delete(lessonId)
-    if (before?.copy) await db.videoParts.where('copy').equals(before.copy).delete()
   })
+  chosen.set(lessonId, video)
+}
+
+export interface HeldVideo {
+  video: Video | undefined
+  handle: VideoHandle | undefined
+  chosen: ChosenVideo | undefined
+}
+
+/** What a lesson has now, so that `putBack` can bring it back. */
+export const holdVideo = async (lessonId: string): Promise<HeldVideo> => ({
+  video: await db.videos.get(lessonId),
+  handle: await db.videoHandles.get(lessonId),
+  chosen: chosen.get(lessonId),
+})
+
+export async function putBack(lessonId: string, held: HeldVideo) {
+  await db.transaction('rw', db.videos, db.videoHandles, async () => {
+    const now = await db.videos.get(lessonId)
+    if (!held.video) await db.videos.delete(lessonId)
+    else if (!now?.synced || now.synced === held.video.synced) await db.videos.put(held.video)
+    else {
+      // The other one was already sent, so this one has to replace it there too.
+      const { synced: _, ...video } = held.video
+      await db.videos.put({ ...video, chosenAt: Date.now(), replaces: now.synced })
+    }
+    if (held.handle) await db.videoHandles.put(held.handle)
+    else await db.videoHandles.delete(lessonId)
+  })
+  if (held.chosen) chosen.set(lessonId, held.chosen)
+  else chosen.delete(lessonId)
 }
 
 /** Names of copies that are still coming in. */
 export const COMING = 'videosComing'
 
-/** Forgets the videos of deleted lessons. Not done right away, so that deleting can be undone. */
+/**
+ * Forgets the videos of deleted lessons, and copies that were replaced. Not done right away, so
+ * that both can be undone.
+ */
 export async function forgetVideos() {
   const videos = await db.videos.toArray()
   const used = new Set(videos.map((v) => v.lessonId))

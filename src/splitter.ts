@@ -180,12 +180,14 @@ export function useRecount(lessons: Lesson[] | undefined) {
   useEffect(() => {
     if (splitter === undefined) return
     const version = works(splitter) ? VERSION : undefined
+    /** Another text in the same lesson is another try. */
+    const nameOf = (l: Lesson) => `${version} ${l.id} ${l.edition?.mark}`
     const next = lessons?.find(
-      (l) => l.lang === LANG && l.split !== version && !tried.current.has(`${version} ${l.id}`),
+      (l) => l.lang === LANG && l.split !== version && !tried.current.has(nameOf(l)),
     )
     if (!next) return
     // Only once each, so that one that fails isn't tried forever.
-    tried.current.add(`${version} ${next.id}`)
+    tried.current.add(nameOf(next))
     const done = version ? prepare(next) : recount(next.id, next.text, undefined)
     done.catch(() => {})
   }, [lessons, splitter])

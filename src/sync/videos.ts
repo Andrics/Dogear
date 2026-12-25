@@ -10,6 +10,8 @@ import { DisconnectedError, FullError, type StoredVideo, type VideoStore } from 
 /** How much is sent, or stored on this device, at a time. */
 const PART = 8 * 1024 * 1024
 const TRIES = 4
+/** How much of the start and the end is compared to tell whether two videos are the same. */
+const SAMPLE = 64 * 1024
 
 export interface Transfer {
   lessonId: string
@@ -74,6 +76,10 @@ export async function syncVideos(sync: VideoSync): Promise<void> {
   sync.onStored(stored)
   const current = newest(stored)
 
+  // Left behind when sending a replacement was interrupted at the very end.
+  const leftovers = stored.filter((v) => v.modified < (current.get(v.lessonId)?.modified ?? 0))
+  if (leftovers.length > 0) await store.remove(leftovers.map((v) => v.path))
+
   const lessons = await db.lessons.toArray()
   const graves = new Set(await db.tombstones.toCollection().primaryKeys())
   // Off means out of Dropbox too. A lesson that merely isn't here may still be on its way.
@@ -122,17 +128,68 @@ async function syncVideo(sync: VideoSync, lessonId: string, theirs: StoredVideo 
     throw new Problem(`${mine.name} can't be found on this device. Open the lesson to choose it.`)
   }
   if (theirs && mine.synced === theirs.version) return
-  if (theirs && source !== 'ask' && theirs.size === source.size) {
-    await db.videos.update(lessonId, { synced: theirs.version })
+  if (theirs && source !== 'ask' && (await isSame(sync, theirs, source))) {
+    await db.videos.update(lessonId, { synced: theirs.version, clash: undefined })
     return
   }
   if (theirs && mine.synced) return fetchVideo(sync, lessonId, theirs)
   if (source === 'ask') {
     throw new Problem(`Open ${mine.name} in its lesson once, so your browser lets Dogear send it.`)
   }
-  // Another file was here before the stored one came. It stays, and so does the stored one.
-  if (theirs && (mine.chosenAt ?? 0) < theirs.modified) return
-  await sendVideo(sync, lessonId, mine, source)
+  // Only a video that was chosen to replace the stored one may do so. When another device was
+  // faster, or this file was here before the stored one came, both stay until someone decides.
+  const replaces = mine.replaces
+    ? mine.replaces === theirs?.version
+    : (mine.chosenAt ?? 0) >= (theirs?.modified ?? 0)
+  if (theirs && !replaces) await clash(sync, lessonId, theirs)
+  if (mine.clash) await db.videos.update(lessonId, { clash: undefined })
+  await sendVideo(sync, lessonId, mine, source, theirs)
+}
+
+async function clash({ db }: VideoSync, lessonId: string, theirs: StoredVideo): Promise<never> {
+  // Storing the same again would count as a change, and start another round of syncing.
+  if ((await db.videos.get(lessonId))?.clash !== theirs.version) {
+    await db.videos.update(lessonId, { clash: theirs.version })
+  }
+  throw new Problem(
+    'Another device has a different video for this lesson. Choose one of them in the options of the lesson.',
+  )
+}
+
+/** Whether a stored video is this very file. The size alone can be a coincidence. */
+async function isSame({ store }: VideoSync, theirs: StoredVideo, source: VideoSource) {
+  const { size, version } = theirs
+  if (size !== source.size) return false
+  for (const from of new Set([0, Math.max(0, size - SAMPLE)])) {
+    const wanted = Math.min(SAMPLE, size - from)
+    const pieces: Uint8Array[] = []
+    let got = 0
+    for await (const piece of store.download(version, from)) {
+      pieces.push(piece)
+      got += piece.length
+      if (got >= wanted) break
+    }
+    const stored = new Uint8Array(await new Blob(pieces as BlobPart[]).arrayBuffer())
+    const mine = new Uint8Array(await (await source.read(from, from + wanted)).arrayBuffer())
+    if (got < wanted || !mine.every((byte, i) => byte === stored[i])) return false
+  }
+  return true
+}
+
+/**
+ * Settles which of two videos a lesson has, this device's or the one in Dropbox. It then goes
+ * to all devices.
+ */
+export async function chooseVideoFor(db: AppDatabase, lessonId: string, which: 'mine' | 'theirs') {
+  const video = await db.videos.get(lessonId)
+  if (!video?.clash) return
+  await db.videos.update(
+    lessonId,
+    which === 'mine'
+      ? { chosenAt: Date.now(), replaces: video.clash, clash: undefined }
+      : // Counts as one that was synced before, so the newer one is fetched.
+        { synced: video.replaces ?? 'none', clash: undefined },
+  )
 }
 
 /** Stops a transfer as soon as it isn't wanted anymore. */
@@ -169,7 +226,13 @@ interface Upload {
   chosenAt: number
 }
 
-async function sendVideo(sync: VideoSync, lessonId: string, mine: Video, source: VideoSource) {
+async function sendVideo(
+  sync: VideoSync,
+  lessonId: string,
+  mine: Video,
+  source: VideoSource,
+  theirs: StoredVideo | undefined,
+) {
   const { db, store } = sync
   const { size } = source
   const room = await store.room()
@@ -206,11 +269,20 @@ async function sendVideo(sync: VideoSync, lessonId: string, mine: Video, source:
     if (offset !== null) {
       await stillWanted(sync, lessonId, mine)
       sync.onTransfer({ lessonId, way: 'sending', done: size, size })
+      // Sending takes long enough for another device to have put its own there.
+      const now = newest(await persist(sync, () => store.videos())).get(lessonId.toLowerCase())
+      if (now && now.version !== theirs?.version) {
+        if (!(await isSame(sync, now, source))) await clash(sync, lessonId, now)
+        // It did arrive before, and only the answer got lost.
+        await db.meta.delete(key)
+        await db.videos.update(lessonId, { synced: now.version, replaces: undefined })
+        return
+      }
       const path = storedPath(lessonId, mine.name)
       const version = await persist(sync, () => store.finish(name, size, path))
       if (version) {
         await db.meta.delete(key)
-        await db.videos.update(lessonId, { synced: version })
+        await db.videos.update(lessonId, { synced: version, replaces: undefined })
         const all = await store.videos()
         const older = all.filter(
           (v) => v.lessonId === lessonId.toLowerCase() && v.path !== path.toLowerCase(),
