@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { AppDatabase } from '../../src/db'
 import { createBackup, mergeBackup, parseBackup } from '../../src/lib/backup'
 import { buildLesson } from '../../src/lib/lesson'
-import { newTerm, type Term } from '../../src/lib/terms'
+import { newTerm, review, type Term } from '../../src/lib/terms'
 
 const opened: AppDatabase[] = []
 let n = 0
@@ -96,6 +96,23 @@ describe('parseBackup', () => {
     const wrongId = { ...term('casa'), id: 'es|perro' }
     expect(() => parseBackup(JSON.stringify({ ...base, terms: [wrongId] }))).toThrow(/damaged/)
     expect(parseBackup(JSON.stringify({ ...base, terms: [term('casa')] })).terms).toHaveLength(1)
+  })
+
+  it('keeps what reviews know about a word, and refuses it when damaged', () => {
+    const file = (t: object) =>
+      JSON.stringify({
+        app: 'dogear',
+        version: 1,
+        lessons: [],
+        terms: [t],
+        activity: [],
+        tombstones: [],
+      })
+    const reviewed = review(term('casa'), 'good', 5000)
+    expect(parseBackup(file(reviewed)).terms).toEqual([reviewed])
+    for (const memory of [null, {}, { ...reviewed.memory, stability: 0 }]) {
+      expect(() => parseBackup(file({ ...reviewed, memory }))).toThrow(/damaged/)
+    }
   })
 
   it('takes activity with and without time, but not with damaged time', () => {
