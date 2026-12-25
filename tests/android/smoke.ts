@@ -316,6 +316,16 @@ try {
   console.log(`Updated to ${LATER} from inside the app, and the word is still there`)
 } catch (error) {
   await device.screenshot({ path: `${shots}/failure.png` }).catch(() => {})
+  // Android closes its own install screens without a word. Its log says why.
+  const about =
+    /installer|unknown ?sources|verif|finsky|protect|PackageManager|ActivityTaskManager|AndroidRuntime/i
+  const lines = String(await device.shell('logcat -d -v time').catch(() => '')).split('\n')
+  console.log(
+    lines
+      .filter((line) => about.test(line))
+      .slice(-120)
+      .join('\n'),
+  )
   throw error
 } finally {
   await device.close()
