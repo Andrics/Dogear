@@ -9,7 +9,9 @@ import { DamagedError, download, findUpdate, isIntact, tidy } from './update-fil
 /** @typedef {import('./update-file.js').Offer} Offer */
 /** @typedef {{ problem: 'unreachable' | 'damaged' | 'space' | 'refused' | 'cancelled' }} Problem */
 
-const folder = () => join(app.getPath('temp'), 'dogear-update')
+// Not the folder for temporary files: the updated program is started by the installer, and can
+// be given another one.
+const folder = () => join(app.getPath('userData'), 'update')
 /** @type {import('./update-file.js').Fetch} */
 const fetch = (url, init) => net.fetch(url, init)
 

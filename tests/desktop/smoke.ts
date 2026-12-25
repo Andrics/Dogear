@@ -40,7 +40,7 @@ const data = installer
   ? join(process.env.APPDATA ?? '', 'Dogear')
   : mkdtempSync(join(tmpdir(), 'dogear-'))
 
-const updateFolder = join(tmpdir(), 'dogear-update')
+const updateFolder = join(data, 'update')
 
 const powershell = (...args: string[]) =>
   execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', ...args], {
@@ -137,11 +137,10 @@ async function updateFromInside() {
   for (let i = 0; i < 60 && existsSync(updateFolder) && readdirSync(updateFolder).length; i++) {
     await wait(1000)
   }
-  assert.deepEqual(
-    readdirSync(updateFolder),
-    [],
-    `The downloaded installer was kept. Running: ${powershell('-Command', "(Get-Process Dogear*).Path -join ', '")}`,
-  )
+  const kept = readdirSync(updateFolder)
+  // If it can't be deleted from here either, this says why.
+  for (const name of kept) rmSync(join(updateFolder, name))
+  assert.deepEqual(kept, [], 'The downloaded installer was kept')
   powershell('-Command', `$p = ${running}; [void]$p.CloseMainWindow(); $p.WaitForExit(30000)`)
   console.log(`Updated to ${LATER} from inside the program, which opened again by itself`)
 }
