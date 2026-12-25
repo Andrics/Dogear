@@ -24,6 +24,7 @@ Dogear is free and open source. There is no Dogear account, no subscription and 
 - **Review.** Saved words and sentences come back just before you'd forget them, by recalling the meaning or typing the word. The timing comes from [FSRS](https://github.com/open-spaced-repetition/awesome-fsrs/wiki), which learns from your answers how hard each word is for you. Known words you gave a meaning come back for a check every few months, at most ten a day.
 - **Keep track.** The stats page shows the time you spent reading, listening, watching and reviewing, the words you read and learned, your daily goal and your days in a row.
 - **Switch devices.** Connect your own Dropbox, and your words, lessons and progress follow you between computer and phone. Neither has to be on for the other to catch up.
+- **Keep your place.** Add bookmarks to a lesson, and go straight back to the latest one when you open it.
 - **Bring your words along.** Import a word list as CSV, export one for Anki or a spreadsheet, and save everything to a backup file.
 
 There are 30 languages, including ones written without spaces such as Chinese and Japanese. Nine come with a short starter story: Spanish, French, German, Italian, Portuguese, Dutch, Russian, Japanese and Chinese.
