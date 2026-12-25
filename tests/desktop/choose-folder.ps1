@@ -79,7 +79,8 @@ function Wait-For([string] $what, [scriptblock] $find, [int] $seconds = 30) {
   $until = (Get-Date).AddSeconds($seconds)
   while ((Get-Date) -lt $until) {
     $found = & $find
-    if ($found -and $found -ne [IntPtr]::Zero) { return $found }
+    if ($found -is [IntPtr]) { if ($found -ne [IntPtr]::Zero) { return $found } }
+    elseif ($found) { return $found }
     Start-Sleep -Milliseconds 200
   }
   Save-Screen 'installer-failure'
