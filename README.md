@@ -1,5 +1,10 @@
 # Dogear
 
+[![Latest version](https://img.shields.io/github/v/release/Andrics/Dogear?style=for-the-badge&label=latest&color=2f6fbb)](https://github.com/Andrics/Dogear/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Andrics/Dogear/total?style=for-the-badge&color=7a4fb5)](https://github.com/Andrics/Dogear/releases)
+[![Tests](https://img.shields.io/github/actions/workflow/status/Andrics/Dogear/release.yml?branch=main&style=for-the-badge&logo=github&label=tests)](https://github.com/Andrics/Dogear/actions/workflows/release.yml)
+[![License](https://img.shields.io/github/license/Andrics/Dogear?style=for-the-badge&color=d4a72c)](LICENSE)
+
 Learn a language by reading and listening to things you actually like. Tap a word to see what it means, and Dogear remembers which words you know, so every page gets easier.
 
 Dogear is free and open source. There is no Dogear account, no subscription and no server. Your lessons and words stay on your own device, and in your own Dropbox if you choose to sync.
