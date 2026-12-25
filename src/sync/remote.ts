@@ -16,3 +16,32 @@ export interface Remote {
 
 /** The connection was ended from the other side, so only connecting again helps. */
 export class DisconnectedError extends Error {}
+
+/** The place for synced files has no room left. */
+export class FullError extends Error {}
+
+export interface StoredVideo {
+  lessonId: string
+  name: string
+  path: string
+  size: number
+  /** Names exactly this content, also after the file was replaced. */
+  version: string
+  modified: number
+}
+
+/** Where synced videos are kept. They go up and come down in parts, to survive interruptions. */
+export interface VideoStore {
+  videos(): Promise<StoredVideo[]>
+  remove(paths: string[]): Promise<void>
+  /** Bytes left, or null when that can't be told. */
+  room(): Promise<number | null>
+  /** Starts an upload and returns its name. */
+  begin(): Promise<string>
+  /** Returns how much has arrived in all, or null when the upload is no longer known. */
+  append(upload: string, offset: number, data: Blob): Promise<number | null>
+  /** Puts the finished video in place and returns its version, or null as above. */
+  finish(upload: string, offset: number, path: string): Promise<string | null>
+  /** The content from the given place on, in pieces of any size. */
+  download(version: string, from: number): AsyncIterable<Uint8Array>
+}

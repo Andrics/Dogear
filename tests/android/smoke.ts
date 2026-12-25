@@ -132,6 +132,24 @@ try {
   await page.getByText('clip.webm').waitFor()
   await page.getByRole('button', { name: 'Add and watch' }).click()
   await playsVideo(page)
+
+  // Syncing sends a video in parts, so the app has to be able to read just one.
+  const clip = readFileSync('tests/fixtures/clip.webm')
+  const read = await page.evaluate(async () => {
+    const src = document.querySelector('video')?.src ?? ''
+    const uri = src.replace(/^.*\/_capacitor_content_\//, 'content://')
+    const { Capacitor } = window as unknown as {
+      Capacitor: {
+        nativePromise(plugin: string, method: string, options: object): Promise<{ size?: number }>
+      }
+    }
+    const { size } = await Capacitor.nativePromise('Videos', 'check', { uri })
+    const response = await fetch(src, { headers: { Range: 'bytes=1000-2999' } })
+    return { size, part: [...new Uint8Array(await response.arrayBuffer())] }
+  })
+  assert.equal(read.size, clip.length)
+  assert.deepEqual(Buffer.from(read.part), clip.subarray(1000, 3000))
+  console.log('Read a part of the video')
   await page.getByRole('button', { name: 'Full screen' }).click()
   await page.locator('.caption').filter({ hasText: 'Un gato' }).waitFor()
   await page.waitForFunction(() => innerWidth > innerHeight)

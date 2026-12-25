@@ -11,7 +11,7 @@ Dogear is free and open source. There is no Dogear account, no subscription and 
 - **Look words up in place.** Definitions come from Wiktionary or a dictionary you download, sentence translations from MyMemory, or from DeepL with your own key. You can also save whole phrases.
 - **Download dictionaries.** Get one for each language you want, inside the app, and look words up without internet. Japanese comes with kana and Chinese with pinyin. No dictionary is included, so the app stays small, and removing one frees its space.
 - **Listen.** Your device reads lessons aloud sentence by sentence. If you have a recording, add it. With subtitles, the text follows the audio.
-- **Watch.** Open a video from your device with its subtitles. They scroll along below it, or show as captions on the full screen. Tap a word to look it up, or drag over several to translate them. The video plays from where it is, so it takes no extra space.
+- **Watch.** Open a video from your device with its subtitles. They scroll along below it, or show as captions on the full screen. Tap a word to look it up, or drag over several to translate them. The video plays from where it is, so it takes no extra space, unless you choose to sync it.
 - **Make subtitles.** If a video or a recording has none, paste its text and tap as each line starts, or type the lines as you listen. You can fix, split and move lines, and save them as an SRT file for any player.
 - **Review.** Saved words come back just before you'd forget them, by recalling the meaning or typing the word.
 - **Keep track.** The stats page shows the time you spent reading, listening, watching and reviewing, the words you read and learned, your daily goal and your days in a row.
@@ -61,6 +61,8 @@ You need a Dropbox account. A free one is enough. On each device:
 
 Dogear then syncs by itself while it's open and online. If you use two devices at once, the changes from both are kept, and the latest change to a word wins. Audio you added stays on the device you added it to.
 
+Videos only sync if you want them to, because they are large and a free Dropbox holds 2 GB. Turn on **Sync videos on this device** in Settings, on each device that should send and fetch them. For a single video, use **Sync this video** in the menu of its lesson in the library. That choice counts on all your devices and wins over the setting. Keep Dogear open while a video is on its way. If it's interrupted, it goes on from there next time.
+
 ## Translating with DeepL
 
 In the Windows and Android apps, you can add your own [DeepL API key](https://www.deepl.com/pro-api) in **Settings**. The key is encrypted with the protection Windows or Android offers, and only the app itself can use it, to ask DeepL for a translation. The page that shows your lessons can't read it back. It stays out of sync, backups and logs, so add it on each device.
@@ -95,7 +97,7 @@ Run `npm version minor --no-git-tag-version` in a pull request. Merging it build
 - Opening Settings checks GitHub for dictionaries, and that is where they are downloaded from.
 - A sentence is sent to MyMemory only when you press Translate, or drag over words while watching a video. With a DeepL key of your own, it goes to DeepL instead, and to MyMemory only for languages DeepL doesn't have.
 - Some voices, depending on your device, read text aloud through the maker's servers.
-- If you connect Dropbox to sync, your words, lessons and progress go to a folder in your own Dropbox.
+- If you connect Dropbox to sync, your words, lessons and progress go to a folder in your own Dropbox. So do your videos, if you turn that on.
 
 Nothing else is sent anywhere.
 
@@ -121,7 +123,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `src/sync`                         | Keeping devices in step through a shared file store, and the Dropbox connection                      |
 | `src/dictionaries.ts`                | Downloading dictionaries, and looking words up in them                                               |
 | `dictionaries`                       | Makes the dictionary files from their original sources                                               |
-| `src/videos.ts`                      | Opening videos from where they are                                                                   |
+| `src/videos.ts`                      | Opening videos, from where they are or from a synced copy                                                                |
 | `src/platform.ts`, `src/speech.ts` | What differs between a browser and the apps                                                          |
 | `desktop`                          | The window and installer for Windows                                                                 |
 | `src/data/starters.ts`             | The starter stories                                                                                  |

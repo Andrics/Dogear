@@ -58,15 +58,16 @@ public class VideosPlugin extends Plugin {
 
     @PluginMethod
     public void check(PluginCall call) {
-        boolean there;
+        JSObject answer = new JSObject();
         try (AssetFileDescriptor file = getContext().getContentResolver()
                 .openAssetFileDescriptor(Uri.parse(call.getString("uri", "")), "r")) {
-            there = file != null;
+            answer.put("there", file != null);
+            if (file != null && file.getLength() != AssetFileDescriptor.UNKNOWN_LENGTH) {
+                answer.put("size", file.getLength());
+            }
         } catch (Exception e) {
-            there = false;
+            answer.put("there", false);
         }
-        JSObject answer = new JSObject();
-        answer.put("there", there);
         call.resolve(answer);
     }
 

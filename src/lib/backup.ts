@@ -46,7 +46,9 @@ function isLesson(v: Partial<Lesson> | null): v is Lesson {
     strings(v.vocab) &&
     (v.translations === undefined || strings(v.translations)) &&
     (v.cues === undefined ||
-      (Array.isArray(v.cues) && v.cues.every((c) => number(c?.start) && number(c?.end))))
+      (Array.isArray(v.cues) && v.cues.every((c) => number(c?.start) && number(c?.end)))) &&
+    (v.videoSync === undefined ||
+      (number(v.videoSync?.at) && [true, false, null].includes(v.videoSync.on)))
   )
 }
 
@@ -115,6 +117,9 @@ function mergeLesson(mine: Lesson, theirs: Lesson): Lesson {
     createdAt: Math.min(mine.createdAt, theirs.createdAt),
     openedAt: Math.max(mine.openedAt, theirs.openedAt),
   }
+  const choice =
+    (theirs.videoSync?.at ?? 0) > (mine.videoSync?.at ?? 0) ? theirs.videoSync : mine.videoSync
+  if (choice) merged.videoSync = choice
   if (mine.text === theirs.text) {
     merged.furthest = Math.max(mine.furthest, theirs.furthest)
     merged.finishedAt = Math.max(mine.finishedAt, theirs.finishedAt)
@@ -128,7 +133,8 @@ function sameLesson(a: Lesson, b: Lesson): boolean {
     a.createdAt === b.createdAt &&
     a.openedAt === b.openedAt &&
     a.furthest === b.furthest &&
-    a.finishedAt === b.finishedAt
+    a.finishedAt === b.finishedAt &&
+    a.videoSync?.at === b.videoSync?.at
   )
 }
 

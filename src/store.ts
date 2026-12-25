@@ -23,6 +23,8 @@ export interface Settings {
   captions: boolean
   /** Keep the line being spoken in view under a video. */
   followCaptions: boolean
+  /** Send this device's videos to Dropbox and fetch the others, unless a lesson says otherwise. */
+  syncVideos: boolean
 }
 
 const DEFAULTS: Settings = {
@@ -38,6 +40,7 @@ const DEFAULTS: Settings = {
   videoVolume: 1,
   captions: true,
   followCaptions: true,
+  syncVideos: false,
 }
 
 export function createStore<T>(initial: T) {
@@ -215,7 +218,14 @@ export async function importTerms(terms: Term[]): Promise<number> {
 
 export async function addLessons(lessons: Lesson[], recording?: File) {
   await db.transaction('rw', db.lessons, db.recordings, async () => {
-    await db.lessons.bulkPut(lessons)
+    // A changed text makes a new lesson out of an old one, whose video still syncs or doesn't.
+    const before = await db.lessons.bulkGet(lessons.map((l) => l.id))
+    await db.lessons.bulkPut(
+      lessons.map((lesson, i) => {
+        const videoSync = lesson.videoSync ?? before[i]?.videoSync
+        return videoSync ? { ...lesson, videoSync } : lesson
+      }),
+    )
     const first = lessons[0]
     if (recording && first) {
       await db.recordings.put({ lessonId: first.id, name: recording.name, blob: recording })

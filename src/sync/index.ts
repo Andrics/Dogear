@@ -2,9 +2,11 @@ import Dexie from 'dexie'
 import { useSyncExternalStore } from 'react'
 import { db } from '../db'
 import { createStore, getSettings, loadVocabulary } from '../store'
+import { readVideo } from '../videos'
 import { authorizeUrl, createVerifier, DropboxRemote, redeemCode } from './dropbox'
 import { cleanUp, remoteVersion, syncOnce } from './engine'
-import { DisconnectedError } from './remote'
+import { DisconnectedError, type StoredVideo } from './remote'
+import { newest, syncVideos, type Transfer } from './videos'
 
 /**
  * Identifies Dogear to Dropbox. It isn't a secret: every app without a server shows it.
@@ -31,6 +33,20 @@ const status = createStore<SyncStatus>({ connected: false, busy: false, syncedAt
 export const useSyncStatus = () => useSyncExternalStore(status.subscribe, status.get)
 const update = (change: Partial<SyncStatus>) => status.set({ ...status.get(), ...change })
 
+export interface VideoStatus {
+  /** What is in Dropbox, by lesson. Null until it is known. */
+  stored: Map<string, StoredVideo> | null
+  transfer: Transfer | null
+  /** Why a lesson's video isn't in step. */
+  problems: Map<string, string>
+}
+
+const NO_VIDEOS: VideoStatus = { stored: null, transfer: null, problems: new Map() }
+const videoStatus = createStore(NO_VIDEOS)
+export const useVideoStatus = () => useSyncExternalStore(videoStatus.subscribe, videoStatus.get)
+const updateVideos = (change: Partial<VideoStatus>) =>
+  videoStatus.set({ ...videoStatus.get(), ...change })
+
 let remote: DropboxRemote | null = null
 /** Changes made here that haven't been sent. A fresh start can't know, so it assumes some. */
 let unsent = true
@@ -38,6 +54,15 @@ let knownVersion = ''
 let timer: ReturnType<typeof setTimeout> | undefined
 
 const read = async <T>(key: string) => (await db.meta.get(key))?.value as T | undefined
+
+/** Says what went wrong, unless it's only that the device is offline. */
+async function explain(error: unknown) {
+  if (error instanceof DisconnectedError) await forget()
+  // Being offline is normal, and the last sync time already tells the story.
+  if (!navigator.onLine && !(error instanceof DisconnectedError)) return
+  const known = error instanceof Error && !(error instanceof TypeError)
+  update({ error: known ? error.message : "Dropbox can't be reached right now." })
+}
 
 async function run() {
   if (!remote || status.get().busy) return
@@ -60,15 +85,62 @@ async function run() {
   } catch (error) {
     unsent = true
     if (connection !== remote) return
-    if (error instanceof DisconnectedError) await forget()
-    // Being offline is normal, and the last sync time already tells the story.
-    if (navigator.onLine || error instanceof DisconnectedError) {
-      const known = error instanceof Error && !(error instanceof TypeError)
-      update({ error: known ? error.message : "Dropbox can't be reached right now." })
-    }
+    await explain(error)
+    return
   } finally {
     update({ busy: false })
   }
+  // Not waited for, since videos can take hours and words shouldn't wait for them.
+  void runVideos()
+}
+
+let videosRunning = false
+/** Something changed while videos were being synced, so it has to be looked at once more. */
+let videosAgain = false
+
+async function runVideos() {
+  videosAgain = true
+  if (videosRunning) return
+  videosRunning = true
+  const work = async () => {
+    while (videosAgain && remote) {
+      videosAgain = false
+      const connection = remote
+      await syncVideos({
+        db,
+        store: connection,
+        read: readVideo,
+        all: () => getSettings().syncVideos,
+        active: () => connection === remote,
+        onStored: (stored) => updateVideos({ stored: newest(stored) }),
+        onTransfer: (transfer) => updateVideos({ transfer }),
+        onProblem: (lessonId, problem) => {
+          const { problems } = videoStatus.get()
+          if ((problems.get(lessonId) ?? '') === problem) return
+          const next = new Map(problems)
+          if (problem) next.set(lessonId, problem)
+          else next.delete(lessonId)
+          updateVideos({ problems: next })
+        },
+      })
+    }
+  }
+  const connection = remote
+  try {
+    // One tab is enough, and two would send everything twice.
+    if (!navigator.locks) await work()
+    else await navigator.locks.request('dogear-videos', { ifAvailable: true }, (l) => l && work())
+  } catch (error) {
+    if (connection === remote) await explain(error)
+  } finally {
+    videosRunning = false
+  }
+}
+
+/** Decides about one lesson's video, or leaves it to the setting for all videos again. */
+export async function setVideoSync(lessonId: string, on: boolean | null) {
+  await db.lessons.update(lessonId, { videoSync: { on, at: Date.now() } })
+  void syncNow()
 }
 
 /** Two open tabs take turns. */
@@ -82,6 +154,7 @@ async function forget() {
   remote = null
   knownVersion = ''
   await db.meta.delete('dropbox')
+  videoStatus.set(NO_VIDEOS)
   update({ connected: false })
 }
 
@@ -113,7 +186,7 @@ export async function disconnect() {
   await connection?.revoke().catch(() => {})
 }
 
-const WATCHED = /\/(lessons|terms|activity|tombstones)\//
+const WATCHED = /\/(lessons|terms|activity|tombstones|videos)\//
 
 export async function startSync() {
   if (!APP_KEY) return
