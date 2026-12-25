@@ -1,10 +1,14 @@
+import { readFileSync } from 'node:fs'
 import { type Browser, expect, type Page, test } from '@playwright/test'
-import { begin, openStory, word } from './helpers'
+import { begin, openStory, putVideo, word } from './helpers'
 
 /** A small Dropbox that two devices share. */
 class FakeDropbox {
   files = new Map<string, { data: Buffer; rev: string }>()
   connected = true
+  /** Bytes left, for the videos. */
+  room = 2e9
+  private uploads = new Map<string, Buffer>()
   private revs = 0
 
   async attach(page: Page) {
@@ -26,7 +30,44 @@ class FakeDropbox {
         return reply({ access_token: 'a', refresh_token: 'r', expires_in: 14400 })
       }
       const args = JSON.parse(request.headers()['dropbox-api-arg'] ?? request.postData() ?? 'null')
-      const file = this.files.get(args?.path)
+      if (endpoint === '/2/files/upload_session/start') {
+        const session_id = `upload${++this.revs}`
+        this.uploads.set(session_id, Buffer.alloc(0))
+        return reply({ session_id })
+      }
+      if (args?.cursor?.session_id) {
+        const { session_id, offset } = args.cursor
+        const held = this.uploads.get(session_id) ?? Buffer.alloc(0)
+        if (held.length !== offset) {
+          const error = { '.tag': 'incorrect_offset', correct_offset: held.length }
+          return reply({ error, error_summary: 'incorrect_offset/' }, 409)
+        }
+        if (endpoint.endsWith('append_v2')) {
+          this.uploads.set(
+            session_id,
+            Buffer.concat([held, request.postDataBuffer() ?? Buffer.alloc(0)]),
+          )
+          return reply(null)
+        }
+        const rev = `rev${++this.revs}`
+        this.files.set(args.commit.path, { data: held, rev })
+        return reply({ rev })
+      }
+      if (endpoint === '/2/users/get_space_usage') {
+        return reply({ used: 0, allocation: { '.tag': 'individual', allocated: this.room } })
+      }
+      if (endpoint === '/2/files/delete_batch') {
+        for (const { path } of args.entries) {
+          for (const key of this.files.keys()) {
+            if (`${key}/`.toLowerCase().startsWith(`${path}/`)) this.files.delete(key)
+          }
+        }
+        return reply({ '.tag': 'complete' })
+      }
+      const wantedRev = /^rev:(.*)/.exec(args?.path ?? '')?.[1]
+      const file = wantedRev
+        ? [...this.files.values()].find((f) => f.rev === wantedRev)
+        : this.files.get(args?.path)
       if (endpoint === '/2/files/upload') {
         const wanted = args.mode.update ?? (args.mode === 'add' ? undefined : file?.rev)
         if (wanted !== file?.rev) return reply({ error_summary: 'path/conflict/file/.' }, 409)
@@ -34,7 +75,19 @@ class FakeDropbox {
         this.files.set(args.path, { data: request.postDataBuffer() ?? Buffer.alloc(0), rev })
         return reply({ rev })
       }
-      if (endpoint === '/2/files/list_folder') return reply({ entries: [], has_more: false })
+      if (endpoint === '/2/files/list_folder') {
+        const entries = [...this.files]
+          .filter(([path]) => path.startsWith(`${args.path}/`))
+          .map(([path, { data, rev }]) => ({
+            '.tag': 'file',
+            name: path.split('/').pop(),
+            path_lower: path.toLowerCase(),
+            size: data.length,
+            rev,
+            server_modified: new Date().toISOString(),
+          }))
+        return reply({ entries, has_more: false })
+      }
       if (endpoint === '/2/auth/token/revoke') return reply(null)
       if (!file) return reply({ error_summary: 'path/not_found/..' }, 409)
       if (endpoint === '/2/files/get_metadata') return reply({ rev: file.rev })
@@ -141,4 +194,116 @@ test('explains a wrong code and an ended connection, and loses nothing', async (
   await page.goto('/#/words')
   await expect(page.getByLabel('Meaning of libro')).toHaveValue('book')
   await page.context().close()
+})
+
+const clip = readFileSync('tests/fixtures/clip.webm')
+const videos = (dropbox: FakeDropbox) =>
+  [...dropbox.files.keys()].filter((path) => path.startsWith('/videos/'))
+
+/** Two connected devices, the first with a video in its library. */
+async function withVideo(browser: Browser, dropbox: FakeDropbox) {
+  const pc = await (await browser.newContext()).newPage()
+  await dropbox.attach(pc)
+  await putVideo(pc, 'serie.webm', clip)
+  await begin(pc)
+  await connect(pc)
+  await pc.goto('/#/import')
+  await pc.getByLabel(/^Text/).fill('El gato va al mercado.')
+  await pc.getByLabel(/^Title/).fill('Serie')
+  await pc.getByRole('button', { name: 'Choose a video' }).click()
+  await pc.getByRole('button', { name: 'Add and watch' }).click()
+  await expect(pc.getByLabel('Video', { exact: true })).toBeVisible()
+  const phone = await device(browser, dropbox)
+  await connect(phone)
+  return { pc, phone }
+}
+
+const everyVideo = (page: Page) => page.getByLabel(/Sync videos on this device/)
+const thisVideo = (page: Page) => page.getByLabel(/^Sync this video/)
+async function options(page: Page) {
+  await page.goto('/#/library')
+  await page.getByLabel('Options for Serie').click()
+}
+
+test('brings videos along once both devices turn that on', async ({ browser }, info) => {
+  const dropbox = new FakeDropbox()
+  const { pc, phone } = await withVideo(browser, dropbox)
+  await syncNow(pc)
+  await expect(everyVideo(pc)).not.toBeChecked()
+  await expect(pc.getByText(/you can still choose for a single video/)).toBeVisible()
+  expect(videos(dropbox)).toEqual([])
+
+  await everyVideo(pc).check()
+  await expect.poll(() => videos(dropbox)).toEqual([expect.stringMatching(/\/serie\.webm$/)])
+  await pc.screenshot({ path: info.outputPath('settings.png'), fullPage: true })
+
+  await syncNow(phone)
+  await phone.goto('/#/library')
+  await expect(phone.getByText('video in your Dropbox')).toBeVisible()
+  await options(phone)
+  await phone.getByRole('button', { name: /(Make|Edit) subtitles/ }).click()
+  await expect(phone.getByRole('button', { name: /^Get it/ })).toBeVisible()
+  await phone.goto('/#/settings')
+  await everyVideo(phone).check()
+  await phone.goto('/#/library')
+  await expect(phone.getByText('with video')).toBeVisible()
+  // The copy is still there after a restart.
+  await phone.reload()
+  await phone.getByRole('link', { name: 'Serie', exact: true }).click()
+  await phone.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect
+    .poll(() => phone.locator('video').evaluate((el: HTMLVideoElement) => el.currentTime))
+    .toBeGreaterThan(0.5)
+  await pc.context().close()
+  await phone.context().close()
+})
+
+test('syncs a single video, whatever the setting for all of them says', async ({
+  browser,
+}, info) => {
+  const dropbox = new FakeDropbox()
+  const { pc, phone } = await withVideo(browser, dropbox)
+  await options(pc)
+  await expect(thisVideo(pc)).not.toBeChecked()
+  await expect(pc.getByText(/^Off, because syncing all videos is off/)).toBeVisible()
+  await thisVideo(pc).check()
+  await expect(pc.getByText(/ignores the setting for all videos/)).toBeVisible()
+  await pc.screenshot({ path: info.outputPath('lesson.png') })
+  await expect.poll(() => videos(dropbox)).toHaveLength(1)
+
+  // The choice travels with the lesson, so the other device follows it too.
+  await syncNow(phone)
+  await phone.goto('/#/library')
+  await expect(phone.getByText('with video')).toBeVisible()
+
+  await phone.goto('/#/settings')
+  await everyVideo(phone).check()
+  await options(phone)
+  await thisVideo(phone).uncheck()
+  await expect(phone.getByText(/never syncs/)).toBeVisible()
+  await expect.poll(() => videos(dropbox)).toHaveLength(0)
+  await expect(phone.getByText('with video')).toBeVisible()
+  await syncNow(phone)
+  expect(videos(dropbox)).toEqual([])
+  await phone.goto('/#/library')
+  await expect(phone.getByText('with video')).toBeVisible()
+  await pc.context().close()
+  await phone.context().close()
+})
+
+test('says when Dropbox has no room for a video, and keeps syncing words', async ({ browser }) => {
+  const dropbox = new FakeDropbox()
+  dropbox.room = 1000
+  const { pc, phone } = await withVideo(browser, dropbox)
+  await pc.goto('/#/settings')
+  await everyVideo(pc).check()
+  await expect(pc.getByText(/Your Dropbox has .* left, and serie\.webm needs/)).toBeVisible()
+  await expect(pc.getByText(/Last synced/)).toBeVisible()
+
+  dropbox.room = 2e9
+  await syncNow(pc)
+  await expect.poll(() => videos(dropbox)).toHaveLength(1)
+  await expect(pc.getByText(/Your Dropbox has/)).toHaveCount(0)
+  await pc.context().close()
+  await phone.context().close()
 })

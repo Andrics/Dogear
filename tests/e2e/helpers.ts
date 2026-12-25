@@ -67,3 +67,24 @@ export async function choose(
   await page.getByRole('button', { name: button, exact: true }).click()
   await (await chooser).setFiles(file)
 }
+
+/** The browser's own file chooser can't be driven, so this stands in for it with a real file. */
+export async function putVideo(page: Page, name: string, content: Buffer) {
+  await page.addInitScript((file) => {
+    Object.assign(window, {
+      showOpenFilePicker: async () => [
+        await (await navigator.storage.getDirectory()).getFileHandle(file),
+      ],
+    })
+  }, name)
+  await page.goto('/')
+  await page.evaluate(
+    async ([file, data]) => {
+      const root = await navigator.storage.getDirectory()
+      const writer = await (await root.getFileHandle(file, { create: true })).createWritable()
+      await writer.write(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)))
+      await writer.close()
+    },
+    [name, content.toString('base64')] as const,
+  )
+}

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
-import { begin, word } from './helpers'
+import { begin, putVideo, word } from './helpers'
 
 const clip = readFileSync('tests/fixtures/clip.webm')
 
@@ -27,27 +27,6 @@ test.beforeEach(({ page }) => {
     throw error
   })
 })
-
-/** The browser's own file chooser can't be driven, so this stands in for it with a real file. */
-async function putVideo(page: Page, name: string, content: Buffer) {
-  await page.addInitScript((file) => {
-    Object.assign(window, {
-      showOpenFilePicker: async () => [
-        await (await navigator.storage.getDirectory()).getFileHandle(file),
-      ],
-    })
-  }, name)
-  await page.goto('/')
-  await page.evaluate(
-    async ([file, data]) => {
-      const root = await navigator.storage.getDirectory()
-      const writer = await (await root.getFileHandle(file, { create: true })).createWritable()
-      await writer.write(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)))
-      await writer.close()
-    },
-    [name, content.toString('base64')] as const,
-  )
-}
 
 async function addVideo(page: Page, subtitles = true) {
   await page.goto('/#/import')

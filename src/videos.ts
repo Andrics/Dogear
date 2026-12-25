@@ -1,4 +1,5 @@
 // Videos are played from where they are. Only their place is remembered, so they take no space.
+// The exception is a video that came from another device, which is kept here in pieces.
 import { Capacitor, registerPlugin, SystemBars } from '@capacitor/core'
 import { db, type Video } from './db'
 import { chooseFile, isNative } from './platform'
@@ -6,8 +7,10 @@ import { chooseFile, isNative } from './platform'
 interface VideosPlugin {
   /** Asks for a video with Android's own file chooser. Without `uri`, none was chosen. */
   pick(): Promise<{ uri?: string; name?: string; size?: number }>
-  /** Whether the video is still there and may be read. */
-  check(options: { uri: string }): Promise<{ there: boolean }>
+  /** Whether the video is still there and may be read, and its size if Android knows it. */
+  check(options: { uri: string }): Promise<{ there: boolean; size?: number }>
+  /** Reads a part of the video, as base64. */
+  read(options: { uri: string; start: number; length: number }): Promise<{ data: string }>
   /** Turns the screen on its side, whatever way the phone is held. */
   sideways(options: { on: boolean }): Promise<void>
 }
@@ -85,52 +88,98 @@ export async function droppedVideo(data: DataTransfer): Promise<ChosenVideo | nu
 export async function attachVideo(lessonId: string, video: ChosenVideo) {
   const { name, uri, handle } = video
   chosen.set(lessonId, video)
-  await db.transaction('rw', db.videos, db.videoHandles, async () => {
+  await db.transaction('rw', db.videos, db.videoHandles, db.videoParts, async () => {
     const before = await db.videos.get(lessonId)
     const time = before?.name === name ? before.time : 0
-    await db.videos.put({ lessonId, name, time, ...(uri && { uri }) })
+    await db.videos.put({ lessonId, name, time, chosenAt: Date.now(), ...(uri && { uri }) })
     if (handle) await db.videoHandles.put({ lessonId, handle })
     else await db.videoHandles.delete(lessonId)
+    if (before?.copy) await db.videoParts.where('copy').equals(before.copy).delete()
   })
 }
 
+/** Names of copies that are still coming in. */
+export const COMING = 'videosComing'
+
 /** Forgets the videos of deleted lessons. Not done right away, so that deleting can be undone. */
 export async function forgetVideos() {
-  const used = new Set(await db.videos.toCollection().primaryKeys())
+  const videos = await db.videos.toArray()
+  const used = new Set(videos.map((v) => v.lessonId))
   const kept = await db.videoHandles.toCollection().primaryKeys()
   await db.videoHandles.bulkDelete(kept.filter((id) => !used.has(id)))
+  const coming = ((await db.meta.get(COMING))?.value ?? []) as string[]
+  const copies = new Set([...videos.map((v) => v.copy), ...coming])
+  const stored = (await db.videoParts.orderBy('copy').uniqueKeys()) as string[]
+  await db.videoParts
+    .where('copy')
+    .anyOf(stored.filter((c) => !copies.has(c)))
+    .delete()
 }
 
 /**
  * `ask`: the browser wants the person's permission first, which needs a click.
  * `gone`: it has to be chosen again.
  */
-export type OpenedVideo = { src: string; release: () => void } | 'ask' | 'gone'
+type Unavailable = 'ask' | 'gone'
+export type OpenedVideo = { src: string; release: () => void } | Unavailable
+
+/** Finds a video that isn't in the Android app's hands. With `ask`, the person may be asked. */
+async function findFile(video: Video, ask: boolean): Promise<Blob | Unavailable> {
+  if (video.copy) {
+    const parts = await db.videoParts.where('copy').equals(video.copy).sortBy('n')
+    return parts.length > 0 ? new Blob(parts.map((p) => p.data)) : 'gone'
+  }
+  const file = chosen.get(video.lessonId)?.file
+  if (file) return file
+  try {
+    const handle = (chosen.get(video.lessonId)?.handle ??
+      (await db.videoHandles.get(video.lessonId))?.handle) as Handle | undefined
+    if (!handle) return 'gone'
+    let allowed = await handle.queryPermission({ mode: 'read' })
+    if (allowed === 'prompt' && ask) {
+      // Refused without asking anyone when there was no click or key press just before.
+      allowed = await handle.requestPermission({ mode: 'read' }).catch(() => 'prompt' as const)
+    }
+    return allowed === 'granted' ? await handle.getFile() : 'ask'
+  } catch {
+    return 'gone'
+  }
+}
 
 export async function openVideo(video: Video): Promise<OpenedVideo> {
   if (video.uri) {
     const { there } = await Videos.check({ uri: video.uri })
     return there ? { src: Capacitor.convertFileSrc(video.uri), release: () => {} } : 'gone'
   }
-  let file = chosen.get(video.lessonId)?.file
-  if (!file) {
-    try {
-      const handle = (chosen.get(video.lessonId)?.handle ??
-        (await db.videoHandles.get(video.lessonId))?.handle) as Handle | undefined
-      if (!handle) return 'gone'
-      let allowed = await handle.queryPermission({ mode: 'read' })
-      if (allowed === 'prompt') {
-        // Refused without asking anyone when there was no click or key press just before.
-        allowed = await handle.requestPermission({ mode: 'read' }).catch(() => 'prompt' as const)
-      }
-      if (allowed !== 'granted') return 'ask'
-      file = await handle.getFile()
-    } catch {
-      return 'gone'
-    }
-  }
+  const file = await findFile(video, true)
+  if (typeof file === 'string') return file
   const src = URL.createObjectURL(file)
   return { src, release: () => URL.revokeObjectURL(src) }
+}
+
+/** A video that can be read piece by piece, since a whole one doesn't fit in memory. */
+export interface VideoSource {
+  size: number
+  read(start: number, end: number): Promise<Blob>
+}
+
+/** For sending a video. Never asks the person anything. */
+export async function readVideo(video: Video): Promise<VideoSource | Unavailable> {
+  if (video.uri) {
+    const { uri } = video
+    const { there, size } = await Videos.check({ uri })
+    if (!there || !size) return 'gone'
+    return {
+      size,
+      async read(start, end) {
+        const { data } = await Videos.read({ uri, start, length: end - start })
+        return (await fetch(`data:application/octet-stream;base64,${data}`)).blob()
+      },
+    }
+  }
+  const file = await findFile(video, false)
+  if (typeof file === 'string') return file
+  return { size: file.size, read: async (start, end) => file.slice(start, end) }
 }
 
 /** Fills the whole screen, or goes back. */

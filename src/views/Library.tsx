@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Icon } from '../components/Icon'
 import { chooseAudio } from '../components/MediaField'
 import { toast, toastError } from '../components/Toast'
+import { useVideoFact, VideoSyncSwitch } from '../components/VideoSync'
 import { db, type Lesson } from '../db'
 import { language } from '../lib/languages'
 import { go } from '../router'
@@ -25,7 +26,9 @@ export function Library() {
   const filmed = useLiveQuery(async () => new Set(await db.videos.toCollection().primaryKeys()))
   if (!lessons) return null
 
-  const open = (lesson: Lesson) => `#/${filmed?.has(lesson.id) ? 'watch' : 'read'}/${lesson.id}`
+  // Without text there is nothing to read, so its video may still have to come from elsewhere.
+  const open = (lesson: Lesson) =>
+    `#/${filmed?.has(lesson.id) || !lesson.text ? 'watch' : 'read'}/${lesson.id}`
   const started = lessons
     .filter((l) => l.furthest > 0 && !l.finishedAt)
     .sort((a, b) => b.openedAt - a.openedAt)[0]
@@ -136,6 +139,7 @@ function LessonRow(props: {
   filmed: boolean
 }) {
   const { lesson, vocabulary } = props
+  const video = useVideoFact(lesson.id, props.filmed)
   const unknown = lesson.vocab.filter((w) => !vocabulary.words.has(w)).length
   const learning = lesson.vocab.filter((w) => {
     const status = vocabulary.words.get(w)?.status ?? 0
@@ -156,7 +160,7 @@ function LessonRow(props: {
       </a>
       <span className="lesson-facts">
         {read}
-        {props.filmed ? ', with video' : props.recorded && ', with audio'}
+        {video || (props.recorded && ', with audio')}
       </span>
       <span
         className="mix"
@@ -210,6 +214,7 @@ function LessonRow(props: {
           <button type="button" onClick={() => remove([lesson]).catch(toastError)}>
             Delete
           </button>
+          <VideoSyncSwitch lesson={lesson} filmed={props.filmed} />
         </div>
       </details>
     </li>

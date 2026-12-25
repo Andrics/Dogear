@@ -5,6 +5,7 @@ import { Icon } from '../components/Icon'
 import { chooseAudio } from '../components/MediaField'
 import { toast, toastError } from '../components/Toast'
 import { Missing, useOpened } from '../components/VideoSource'
+import { useStoredVideo } from '../components/VideoSync'
 import { WithLesson } from '../components/WithLesson'
 import { db, type Lesson, type Video } from '../db'
 import { clock } from '../lib/cues'
@@ -37,7 +38,12 @@ export function Subtitles({ id }: { id: string }) {
   return (
     <WithLesson id={id}>
       {(lesson) => (
-        <Maker key={id} lesson={lesson} video={media.video} recording={media.recording} />
+        <Maker
+          key={`${id} ${media.video?.copy}`}
+          lesson={lesson}
+          video={media.video}
+          recording={media.recording}
+        />
       )}
     </WithLesson>
   )
@@ -89,6 +95,7 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
   const { lesson, video, recording } = props
   const { lang } = lesson
   const { opened, open, src } = useSource(lesson, recording)
+  const inDropbox = !!useStoredVideo(lesson.id)
   const player = useRef<HTMLVideoElement>(null)
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
@@ -281,7 +288,7 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
             onError={() => setProblem(true)}
           />
         )}
-        {!video && (!recording || problem) && (
+        {!video && (recording ? problem : !inDropbox) && (
           <NoMedia
             problem={problem}
             onAudio={async () => {
@@ -299,7 +306,7 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
             }}
           />
         )}
-        {!canPlay && opened && video && (
+        {!canPlay && opened && (video || (inDropbox && !recording)) && (
           <Missing
             lessonId={lesson.id}
             video={video}
