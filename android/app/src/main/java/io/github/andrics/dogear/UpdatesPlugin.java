@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -67,6 +69,9 @@ public class UpdatesPlugin extends Plugin {
     private final ExecutorService background = Executors.newSingleThreadExecutor();
     private volatile boolean cancelled;
     private volatile Offer offer;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable askAgain = this::askAgain;
+    private volatile boolean firstTime;
 
     @Override
     public void load() {
@@ -84,7 +89,36 @@ public class UpdatesPlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         cancelled = true;
+        main.removeCallbacks(askAgain);
         background.shutdown();
+    }
+
+    /**
+     * Once Dogear is allowed to install, Android asks about the update by itself, half a second
+     * later and on top of its settings. Pressing back at that moment closes the question unseen, so
+     * it is asked once more when the person returns.
+     */
+    @Override
+    protected void handleOnResume() {
+        if (firstTime) main.postDelayed(askAgain, 1000);
+    }
+
+    @Override
+    protected void handleOnPause() {
+        main.removeCallbacks(askAgain);
+    }
+
+    private void askAgain() {
+        firstTime = false;
+        if (!mayInstall()) return;
+        background.execute(() -> {
+            Offer wanted = offer;
+            if (wanted != null && isIntact(wanted)) openInstaller(wanted);
+        });
+    }
+
+    private boolean mayInstall() {
+        return getContext().getPackageManager().canRequestPackageInstalls();
     }
 
     @PluginMethod
@@ -157,21 +191,30 @@ public class UpdatesPlugin extends Plugin {
                 call.resolve(answer);
                 return;
             }
-            try {
-                Uri uri = FileProvider.getUriForFile(
-                    getContext(),
-                    getContext().getPackageName() + ".fileprovider",
-                    place(wanted)
-                );
-                Intent intent = new Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                getContext().startActivity(intent);
-            } catch (ActivityNotFoundException | SecurityException | IllegalArgumentException e) {
+            firstTime = !mayInstall();
+            if (!openInstaller(wanted)) {
+                firstTime = false;
                 answer.put("problem", "refused");
             }
             call.resolve(answer);
         });
+    }
+
+    private boolean openInstaller(Offer wanted) {
+        try {
+            Uri uri = FileProvider.getUriForFile(
+                getContext(),
+                getContext().getPackageName() + ".fileprovider",
+                place(wanted)
+            );
+            Intent intent = new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            return true;
+        } catch (ActivityNotFoundException | SecurityException | IllegalArgumentException e) {
+            return false;
+        }
     }
 
     private File folder() {
