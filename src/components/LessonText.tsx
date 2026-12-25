@@ -6,11 +6,25 @@ import { getSettings, getVocabulary, saveTerm, type Vocabulary } from '../store'
 import { toastError } from './Toast'
 import type { Selected } from './WordPanel'
 
-/** A run of words in one sentence. Token positions, both included. */
+/** A run of words. Token positions, both included. */
 export interface Selection {
   sentence: number
   from: number
   to: number
+  /** The sentence that `to` is in, when that is a later one. */
+  until?: number
+}
+
+/** The selected tokens of one sentence, or -1 for both when there are none. */
+export function selectedTokens(selection: Selection | null, { index, tokens }: Sentence) {
+  const none = { from: -1, to: -1 }
+  if (!selection) return none
+  const { sentence, until = sentence } = selection
+  if (index < sentence || index > until) return none
+  return {
+    from: index === sentence ? selection.from : 0,
+    to: index === until ? selection.to : tokens.length - 1,
+  }
 }
 
 /** `highlight` while the words are being dragged over, `highlighted` when that ends. */
@@ -66,7 +80,12 @@ export function WordArea(props: {
   lang: string
   vocabulary: Vocabulary
   selection: Selection | null
-  onSelect: (selection: Selection, by: SelectedBy) => void
+  /** Gives false when a tap wasn't meant to open the word. */
+  onSelect: (selection: Selection, by: SelectedBy) => unknown
+  /** A finger that seemed to select words was scrolling after all. */
+  onCancel?: () => void
+  /** Whether words of both sentences may be selected at once. */
+  joined?: (a: number, b: number) => boolean
   /** Lets a finger select several words too. The page then only scrolls up and down. */
   touch?: boolean
   className?: string
@@ -103,6 +122,7 @@ export function WordArea(props: {
           window.removeEventListener('pointercancel', end)
           const { last } = mine as { last: Selection | null }
           if (last && event.type === 'pointerup') onSelect(last, 'highlighted')
+          else if (last) props.onCancel?.()
         }
         window.addEventListener('pointerup', end)
         window.addEventListener('pointercancel', end)
@@ -110,12 +130,16 @@ export function WordArea(props: {
       onPointerOver={(e) => {
         const start = drag.current
         const word = wordAt(e.target)
-        if (!start || !(e.buttons & 1) || !word || word.s !== start.s) return
-        if (word.t === start.t && !start.last) return
+        if (!start || !(e.buttons & 1) || !word) return
+        if (word.s !== start.s && !props.joined?.(word.s, start.s)) return
+        if (word.s === start.s && word.t === start.t && !start.last) return
+        const back = word.s < start.s || (word.s === start.s && word.t < start.t)
+        const [first, end] = back ? [word, start] : [start, word]
         start.last = {
-          sentence: word.s,
-          from: Math.min(start.t, word.t),
-          to: Math.max(start.t, word.t),
+          sentence: first.s,
+          from: first.t,
+          to: end.t,
+          ...(end.s !== first.s && { until: end.s }),
         }
         onSelect(start.last, 'highlight')
       }}
@@ -124,7 +148,7 @@ export function WordArea(props: {
         const dragged = drag.current?.last
         drag.current = null
         if (!word || dragged) return
-        if (e.shiftKey && selection?.sentence === word.s) {
+        if (e.shiftKey && selection?.sentence === word.s && selection.until === undefined) {
           const from = Math.min(selection.from, word.t)
           onSelect({ sentence: word.s, from, to: Math.max(selection.to, word.t) }, 'tap')
           return
@@ -137,21 +161,22 @@ export function WordArea(props: {
         const open =
           phrase &&
           selection?.sentence === word.s &&
+          selection.until === undefined &&
           selection.from === phrase.start &&
           selection.to === phrase.end - 1
         if (phrase && !open) {
           onSelect({ sentence: word.s, from: phrase.start, to: phrase.end - 1 }, 'tap')
           return
         }
-        onSelect({ sentence: word.s, from: word.t, to: word.t }, 'tap')
-        meet(props.sentences.get(word.s), word.t, lang)
+        const opened = onSelect({ sentence: word.s, from: word.t, to: word.t }, 'tap')
+        if (opened !== false) meet(props.sentences.get(word.s), word.t, lang)
       }}
       onKeyDown={(e) => {
         const word = wordAt(e.target)
         if (!word || (e.key !== 'Enter' && e.key !== ' ')) return
         e.preventDefault()
-        onSelect({ sentence: word.s, from: word.t, to: word.t }, 'tap')
-        meet(props.sentences.get(word.s), word.t, lang)
+        const opened = onSelect({ sentence: word.s, from: word.t, to: word.t }, 'tap')
+        if (opened !== false) meet(props.sentences.get(word.s), word.t, lang)
       }}
     >
       {props.children}

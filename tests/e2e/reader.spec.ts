@@ -73,3 +73,83 @@ test('nothing covers the text, and Japanese words keep apart', async ({ page }) 
   })
   expect(touching).toEqual([])
 })
+
+const paste = async (page: Page, text: string) => {
+  await page.goto('/#/import')
+  await page.getByRole('textbox', { name: 'Title' }).fill('Texto')
+  await page.getByRole('textbox', { name: /^Text/ }).fill(text)
+  await page.getByRole('button', { name: 'Add and read' }).click()
+  await expect(page.locator('.text')).toBeVisible()
+}
+
+const drag = async (page: Page, from: string, to: string) => {
+  const middle = async (text: string) => {
+    await word(page, text).scrollIntoViewIfNeeded()
+    const box = await word(page, text).boundingBox()
+    if (!box) throw new Error(`${text} is not on the page`)
+    return [box.x + box.width / 2, box.y + box.height / 2] as const
+  }
+  await middle(to)
+  await page.mouse.move(...(await middle(from)))
+  await page.mouse.down()
+  await page.mouse.move(...(await middle(to)), { steps: 12 })
+  await page.mouse.up()
+}
+
+test('a highlight that reaches the end of the page goes on to the next', async ({ page }) => {
+  await begin(page)
+  // One sentence over 25 lines, too long to stay on one page.
+  const lines = Array.from(
+    { length: 25 },
+    (_, i) => `linea${'abcdefghijklmnopqrstuvwxy'[i]} y ${'sigue '.repeat(6)}`,
+  )
+  await paste(page, `${lines.join('\n')}\nfin. Otra frase.`)
+  await expect(page.getByText('Page 1 of 2')).toBeVisible()
+  await word(page, 'lineat').click()
+  await expect(page.locator('.panel h2')).toHaveText('lineat')
+  // The last line of the page ends with its seventh word.
+  const last = page.locator('.text .word').last()
+  await last.evaluate((el) => {
+    el.classList.add('last')
+  })
+  const line = page.locator('.text p').last()
+  await line.scrollIntoViewIfNeeded()
+  const from = await line.locator('.word').nth(5).boundingBox()
+  const to = await last.boundingBox()
+  if (!from || !to) throw new Error('The last line is not on the page')
+  await page.keyboard.press('Escape')
+  await page.mouse.move(from.x + 5, from.y + 5)
+  await page.mouse.down()
+  await page.mouse.move(to.x + to.width / 2, to.y + 5, { steps: 8 })
+  await page.mouse.up()
+
+  await expect(page.getByText('Page 2 of 2')).toBeVisible()
+  await expect(page.locator('.text .word.selected')).toHaveText(['lineau'])
+  await expect(page.locator('.panel h2')).toHaveText('sigue sigue sigue lineau')
+  // The next tap in the same sentence adds to it, and doesn't open the word on its own.
+  await page.locator('.text .word').nth(2).click()
+  await expect(page.locator('.panel h2')).toHaveText('sigue sigue sigue lineau y sigue')
+  await expect(page.locator('.text .word').nth(1)).toHaveClass(/new/)
+  await page.getByRole('button', { name: 'Drop last word' }).click()
+  await expect(page.locator('.panel h2')).toHaveText('sigue sigue sigue lineau y')
+  // After that, a tap opens a word again.
+  await word(page, 'y').click()
+  await expect(page.locator('.panel h2')).toHaveText('y')
+})
+
+test('highlights a sentence that is spread over lines, and only that one', async ({ page }) => {
+  await begin(page)
+  await paste(page, 'El gato negro\nduerme mucho. Luego come.')
+  await drag(page, 'negro', 'mucho')
+  await expect(page.locator('.panel h2')).toHaveText('negro duerme mucho')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await drag(page, 'duerme', 'come')
+  await expect(page.locator('.panel h2')).toHaveText('duerme mucho')
+})
+
+test('keeps a Japanese quote in its sentence', async ({ page }) => {
+  await begin(page, '日本語')
+  await paste(page, '「猫です。」と言った。本です。')
+  await word(page, '猫').click()
+  await expect(page.locator('.sentence-tools [lang]').first()).toHaveText('「猫です。」と言った。')
+})

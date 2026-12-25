@@ -4,9 +4,11 @@ import { setBackHandler } from '../back'
 import { HeadMenu } from '../components/HeadMenu'
 import { Icon } from '../components/Icon'
 import {
+  type SelectedBy,
   type Selection,
   SentenceText,
   selectedIn,
+  selectedTokens,
   setStage,
   WordArea,
 } from '../components/LessonText'
@@ -19,7 +21,7 @@ import { db, type Lesson } from '../db'
 import { language } from '../lib/languages'
 import { countWords, type WordCounts } from '../lib/lesson'
 import type { Status } from '../lib/terms'
-import { pageOf, paginate, parseText } from '../lib/text'
+import { joinSentences, pageOf, paginate, parseText, runsOn } from '../lib/text'
 import { go } from '../router'
 import { speak, stopSpeaking } from '../speech'
 import {
@@ -49,12 +51,17 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
   const pages = useMemo(() => paginate(paragraphs), [paragraphs])
   const pageIndex = pageOf(pages, lesson.position)
   const page = pages[pageIndex]
+  /** Every sentence of the lesson, by its index. */
+  const all = useMemo(() => paragraphs.flatMap((p) => p.sentences), [paragraphs])
   const sentences = useMemo(
     () => new Map(page?.paragraphs.flatMap((p) => p.sentences.map((s) => [s.index, s])) ?? []),
     [page],
   )
 
   const [selection, setSelection] = useState<Selection | null>(null)
+  const [highlighting, setHighlighting] = useState(false)
+  /** Where a highlight started that goes on from the page before. The next one adds to it. */
+  const [carried, setCarried] = useState<{ sentence: number; from: number } | null>(null)
   const [menu, setMenu] = useState<'options' | null>(null)
   const showOptions = useCallback((open: boolean) => setMenu(open ? 'options' : null), [])
   const [reading, setReading] = useState<number | null>(null)
@@ -79,6 +86,21 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
     return stopSpeaking
   }, [lesson.id])
 
+  // The text used to be split into sentences differently, and places in it are counted in
+  // sentences. This is not an edit, so it never outweighs reading elsewhere.
+  useEffect(() => {
+    const before = lesson.sentences
+    if (before === all.length || before === 0) return
+    const move = (place: number) => Math.round((place / before) * all.length)
+    db.lessons
+      .update(lesson.id, {
+        sentences: all.length,
+        position: move(lesson.position),
+        furthest: move(lesson.furthest),
+      })
+      .catch(toastError)
+  }, [all, lesson])
+
   const norms = useMemo(
     () =>
       new Set(
@@ -99,10 +121,11 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
   }, [sentences, vocabulary])
 
   const showPage = useCallback(
-    async (index: number) => {
+    async (index: number, selected: Selection | null = null) => {
       const target = pages[index]
       if (!target) return
-      setSelection(null)
+      setSelection(selected)
+      setCarried(null)
       await updateLesson(lesson.id, { position: target.start })
       top.current?.scrollIntoView({ block: 'start' })
     },
@@ -188,18 +211,79 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
     [sentences],
   )
 
+  /** Two pieces of one sentence that was spread over several lines. */
+  const joined = useCallback(
+    (a: number, b: number) => all.slice(Math.min(a, b), Math.max(a, b)).every(runsOn),
+    [all],
+  )
+
+  /** The selection with one word more or less at its end, or null when there is none. */
+  const extended = (by: 1 | -1): Selection | null => {
+    if (!selection) return null
+    const { sentence, from, until = sentence } = selection
+    for (let s = until; all[s] && s >= sentence && joined(s, until); s += by) {
+      const found = (all[s]?.tokens ?? []).flatMap((t, i) => (t.norm ? [i] : []))
+      const to =
+        s !== until
+          ? found.at(by === 1 ? 0 : -1)
+          : by === 1
+            ? found.find((t) => t > selection.to)
+            : found.findLast((t) => t < selection.to)
+      if (to === undefined) continue
+      if (s === sentence && to < from) return null
+      return { sentence, from, to, ...(s !== sentence && { until: s }) }
+    }
+    return null
+  }
+
+  /** Shows the next page with the selection still in place. */
+  const carryOn = async (next: Selection) => {
+    await finishPage(pageIndex)
+    await showPage(pageIndex + 1, next)
+  }
+
   const extend = (by: 1 | -1) => {
-    if (!selection) return
-    const all = words(selection.sentence)
-    const to = all[all.indexOf(selection.to) + by]
-    if (to !== undefined && to >= selection.from) setSelection({ ...selection, to })
+    const next = extended(by)
+    if (!next) return
+    if (page && (next.until ?? next.sentence) >= page.end) carryOn(next).catch(toastError)
+    else setSelection(next)
+  }
+
+  const select = (chosen: Selection, by: SelectedBy) => {
+    const until = chosen.until ?? chosen.sentence
+    const adds =
+      !!selection &&
+      !!carried &&
+      chosen.sentence > carried.sentence &&
+      joined(carried.sentence, until)
+    const next = adds ? { ...carried, to: chosen.to, until } : chosen
+    setSelection(next)
+    setHighlighting(by === 'highlight')
+    if (by === 'highlight') return !adds
+    setCarried(null)
+    // The highlight reached the end of the page in the middle of a sentence.
+    const last = page && all[page.end - 1]
+    const lastWord = last?.tokens.findLastIndex((t) => t.norm)
+    const following = all[page?.end ?? 0]
+    const first = following?.tokens.findIndex((t) => t.norm) ?? -1
+    if (by === 'highlighted' && following && first >= 0 && runsOn(last)) {
+      if (until === last?.index && next.to === lastWord) {
+        const { sentence, from } = next
+        carryOn({ sentence, from, to: first, until: following.index })
+          .then(() => setCarried({ sentence, from }))
+          .catch(toastError)
+      }
+    }
+    return !adds
   }
 
   const move = (by: 1 | -1, onlyNew = false) => {
     const all = [...sentences.keys()].flatMap((s) => words(s).map((t) => ({ s, t })))
     let at = selection
-      ? all.findIndex(
-          (w) => w.s === selection.sentence && w.t === (by === 1 ? selection.to : selection.from),
+      ? all.findIndex((w) =>
+          by === 1
+            ? w.s === (selection.until ?? selection.sentence) && w.t === selection.to
+            : w.s === selection.sentence && w.t === selection.from,
         )
       : by === 1
         ? -1
@@ -214,10 +298,16 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
   }
 
   const selected = useMemo<Selected | null>(() => {
-    const sentence = selection && sentences.get(selection.sentence)
-    if (!sentence) return null
-    return selectedIn(sentence, selection, lang, lesson.translations?.[sentence.index])
-  }, [lang, lesson.translations, selection, sentences])
+    if (!selection) return null
+    const parts = all.slice(selection.sentence, (selection.until ?? selection.sentence) + 1)
+    const last = parts.at(-1)
+    if (!last) return null
+    const whole = joinSentences(parts, lang)
+    const to = whole.tokens.length - last.tokens.length + selection.to
+    const translations = parts.map((s) => lesson.translations?.[s.index])
+    const translation = translations.every(Boolean) ? translations.join(' ') : undefined
+    return selectedIn(whole, { ...selection, to }, lang, translation)
+  }, [all, lang, lesson.translations, selection])
 
   const setStatus = (status: Status) => {
     if (selected) setStage(selected, status)
@@ -264,11 +354,11 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
   })
 
   useEffect(() => {
-    if (!selection) return
+    if (!selection || highlighting) return
     document
       .querySelector(`[data-s="${selection.sentence}"][data-t="${selection.from}"]`)
       ?.scrollIntoView({ block: 'nearest' })
-  }, [selection])
+  }, [highlighting, selection])
 
   // Follows a recording: shows the page and lights up the line being spoken.
   const onCue = useCallback(
@@ -292,12 +382,14 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
     )
   }
 
-  const tokens = (selection && words(selection.sentence)) || []
   const isLast = pageIndex + 1 === pages.length
   const playing = reading !== null
 
   return (
-    <main className={`reader ${selected ? 'has-panel' : ''}`} ref={top}>
+    <main
+      className={`reader ${selected ? 'has-panel' : ''} ${highlighting ? 'highlighting' : ''}`}
+      ref={top}
+    >
       <header className="reader-head">
         <a className="round quiet" href="#/library" aria-label="Back to the library">
           <Icon name="back" />
@@ -336,7 +428,13 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
             lang={lang}
             vocabulary={vocabulary}
             selection={selection}
-            onSelect={setSelection}
+            onSelect={select}
+            onCancel={() => {
+              setHighlighting(false)
+              setSelection(null)
+            }}
+            joined={joined}
+            touch
             style={{ fontSize: settings.textSize }}
           >
             {page.paragraphs.map((paragraph) => (
@@ -347,8 +445,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
                     sentence={sentence}
                     first={i === 0}
                     vocabulary={vocabulary}
-                    from={selection?.sentence === sentence.index ? selection.from : -1}
-                    to={selection?.sentence === sentence.index ? selection.to : -1}
+                    {...selectedTokens(selection, sentence)}
                     reading={reading === sentence.index}
                   />
                 ))}
@@ -393,8 +490,8 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
             onClose={() => setSelection(null)}
             onExtend={extend}
             canExtend={{
-              grow: selection.to !== tokens.at(-1),
-              shrink: selection.to > selection.from,
+              grow: extended(1) !== null,
+              shrink: extended(-1) !== null,
             }}
           />
         ) : (
