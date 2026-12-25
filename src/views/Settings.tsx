@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { FeedbackAddress } from '../components/FeedbackAddress'
 import { toast, toastError } from '../components/Toast'
 import { db } from '../db'
 import { createBackup, mergeBackup, parseBackup } from '../lib/backup'
@@ -18,9 +19,9 @@ export function Settings() {
     const result = await mergeBackup(db, parseBackup(source))
     await loadVocabulary(settings.lang)
     toast(
-      result.lessons + result.terms === 0
+      result.lessons + result.terms + result.sentences === 0
         ? 'Everything in that file was already here'
-        : `Brought in lessons: ${result.lessons}, words: ${result.terms}`,
+        : `Brought in lessons: ${result.lessons}, words: ${result.terms}, sentences: ${result.sentences}`,
     )
   }
 
@@ -112,8 +113,8 @@ export function Settings() {
       <section className="settings">
         <h2>Backup</h2>
         <p>
-          A backup holds all your words, lessons and progress. Opening one adds to what is there,
-          and the latest change to each word wins. Audio isn't included.
+          A backup holds all your words, sentences, lessons and progress. Opening one adds to what
+          is there, and the latest change to each word wins. Audio isn't included.
         </p>
         <div className="panel-row">
           <button
@@ -164,6 +165,9 @@ export function Settings() {
             See the code, or report a problem
           </a>
           .
+        </p>
+        <p>
+          It's still being made and isn't final. Feedback is very welcome at <FeedbackAddress />.
         </p>
         <p className="hint">
           Definitions come from <a href="https://en.wiktionary.org">Wiktionary</a>. Downloaded

@@ -5,8 +5,8 @@ import { begin } from './helpers'
 const lines = (page: Page) => page.locator('.maker-lines .line')
 const tap = (page: Page) => page.getByRole('button', { name: 'This line starts now' })
 const seek = async (page: Page, to: number) => {
-  // The page before this one has the same slider, so wait until it is gone.
-  await expect(page.getByRole('button', { name: 'Save as file' })).toBeVisible()
+  // The page that is being left has a player with the same length too.
+  await expect(page.getByRole('heading', { name: 'Subtitles', exact: true })).toBeVisible()
   await expect(page.getByText('/ 0:12')).toBeVisible()
   await page.getByLabel('Position').fill(String(to))
   await expect

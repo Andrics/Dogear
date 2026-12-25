@@ -1,8 +1,10 @@
+import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppDatabase, type Lesson } from '../../src/db'
 import { createBackup } from '../../src/lib/backup'
 import { buildLesson } from '../../src/lib/lesson'
-import { newTerm, type Term } from '../../src/lib/terms'
+import { newSentence } from '../../src/lib/sentences'
+import { newTerm, review, type Term } from '../../src/lib/terms'
 import { authorizeUrl, DropboxRemote, redeemCode } from '../../src/sync/dropbox'
 import { cleanUp, syncOnce } from '../../src/sync/engine'
 import { DisconnectedError, type Remote } from '../../src/sync/remote'
@@ -86,6 +88,33 @@ describe('syncOnce', () => {
     await syncOnce(pc, remote)
     expect((await syncOnce(phone, remote)).received).toBe(true)
     await expectSame()
+  })
+
+  it('keeps sentences and reviews when a device with an older version syncs in between', async () => {
+    const sentence = newSentence({ lang: 'es', text: 'La casa.', meaning: 'The house.' }, 1000)
+    const word = review(term('casa'), 'good', 2000)
+    await pc.sentences.add(sentence)
+    await pc.terms.add(word)
+    await syncOnce(pc, remote)
+
+    // An older version writes back only the parts of the state it knows.
+    const file = remote.files.get('/state.json.gz')
+    const { sentences, ...known } = JSON.parse(strFromU8(gunzipSync(file?.data as Uint8Array)))
+    expect(sentences).toEqual([sentence])
+    known.terms.push(term('mar'))
+    await remote.put('/state.json.gz', gzipSync(strToU8(JSON.stringify(known))))
+
+    await syncOnce(phone, remote)
+    expect(await phone.sentences.count()).toBe(0)
+    await syncOnce(pc, remote)
+    await syncOnce(phone, remote)
+    await expectSame()
+    expect(await phone.sentences.toArray()).toEqual([sentence])
+    expect(await phone.terms.get('es|casa')).toEqual(word)
+    expect(await pc.terms.count()).toBe(2)
+    const { writes } = remote
+    await syncOnce(pc, remote)
+    expect(remote.writes).toBe(writes)
   })
 
   it('writes nothing when nothing changed', async () => {

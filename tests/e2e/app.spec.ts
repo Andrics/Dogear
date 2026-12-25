@@ -258,3 +258,22 @@ test('works from the keyboard', async ({ page, isMobile }) => {
   await page.keyboard.press('Escape')
   await expect(page.locator('.panel h2')).toHaveText(/new on this page/)
 })
+
+test('says on the first start that Dogear is unfinished and where to send feedback', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const note = page.getByRole('complementary', { name: 'About this version' })
+  await expect(note).toBeInViewport({ ratio: 1 })
+  await expect(note).toContainText("isn't the final version")
+  await expect(note.getByRole('link', { name: '@' })).toHaveAttribute('href', /^mailto:.+@.+/)
+
+  await begin(page)
+  await expect(note).toBeHidden()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: /library/ })).toBeVisible()
+  await expect(note).toBeHidden()
+
+  await page.goto('/#/settings')
+  await expect(page.getByRole('link', { name: '@' })).toBeVisible()
+})

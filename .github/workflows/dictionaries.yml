@@ -12,6 +12,9 @@ on:
       - "src/lib/dictfile.ts"
       - "src/lib/languages.ts"
       - "src/lib/text.ts"
+      - "src/lib/analyser.ts"
+      - "src/lib/morphemes.ts"
+      - "src/lib/splitpack.ts"
       - ".github/workflows/dictionaries.yml"
   pull_request:
     paths: *paths
@@ -45,6 +48,10 @@ jobs:
           get wiktionary.part https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz &
           get cedict.txt.gz https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz
           gunzip cedict.txt.gz
+          # The dictionary has to come from the same release as the program that reads it.
+          lindera="$(node -p "JSON.parse(fs.readFileSync('../node_modules/lindera-wasm/package.json')).version")"
+          get ipadic.zip "https://github.com/lindera/lindera/releases/download/v$lindera/lindera-ipadic-$lindera.zip"
+          unzip ipadic.zip
           gh release download --repo scriptin/jmdict-simplified --pattern 'jmdict-eng-[0-9]*.json.zip'
           unzip -p jmdict-eng-*.json.zip > jmdict.json
           wait $!
