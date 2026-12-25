@@ -10,6 +10,7 @@ import { loadVocabulary, updateSettings, useSettings } from '../store'
 import { DeepLSettings } from './DeepLSettings'
 import { DictionarySettings } from './DictionarySettings'
 import { SyncSettings } from './SyncSettings'
+import { UpdateSettings } from './UpdateSettings'
 
 export function Settings() {
   const settings = useSettings()
@@ -156,6 +157,8 @@ export function Settings() {
           />
         </div>
       </section>
+
+      <UpdateSettings />
 
       <section className="settings">
         <h2>About</h2>

@@ -439,7 +439,8 @@ input[type="checkbox"] {
   margin-top: 1rem;
 }
 
-.unfinished {
+.unfinished,
+.update-notice {
   max-width: 34rem;
   display: grid;
   gap: 0.25rem;
@@ -450,6 +451,11 @@ input[type="checkbox"] {
 
 .unfinished a {
   overflow-wrap: anywhere;
+}
+
+.update-notice {
+  max-width: none;
+  gap: 0.625rem;
 }
 
 .lang-grid {

@@ -7,3 +7,20 @@ contextBridge.exposeInMainWorld('dogearDeepL', {
   remove: () => ipcRenderer.invoke('deepl:remove'),
   translate: (/** @type {object} */ what) => ipcRenderer.invoke('deepl:translate', what),
 })
+
+contextBridge.exposeInMainWorld('dogearUpdates', {
+  current: () => ipcRenderer.invoke('updates:current'),
+  check: () => ipcRenderer.invoke('updates:check'),
+  async download(/** @type {(received: number) => void} */ onProgress) {
+    const listen = (/** @type {unknown} */ _event, /** @type {number} */ received) =>
+      onProgress(received)
+    ipcRenderer.on('updates:progress', listen)
+    try {
+      return await ipcRenderer.invoke('updates:download')
+    } finally {
+      ipcRenderer.off('updates:progress', listen)
+    }
+  },
+  cancel: () => ipcRenderer.invoke('updates:cancel'),
+  install: () => ipcRenderer.invoke('updates:install'),
+})

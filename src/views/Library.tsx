@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef } from 'react'
 import { Icon } from '../components/Icon'
 import { toast, toastError } from '../components/Toast'
+import { UpdateNotice } from '../components/Update'
 import { db, type Lesson } from '../db'
 import { language } from '../lib/languages'
 import { go } from '../router'
@@ -49,6 +50,8 @@ export function Library() {
           Add something
         </a>
       </header>
+
+      <UpdateNotice />
 
       {started && (
         <a className="continue" href={open(started)}>

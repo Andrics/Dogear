@@ -26,6 +26,10 @@ export interface Settings {
   captions: boolean
   /** Keep the line being spoken in view under a video. */
   followCaptions: boolean
+  /** See whether there is a newer version when the app starts. */
+  findUpdates: boolean
+  /** The version whose notice in the library was closed. */
+  skippedVersion: string
 }
 
 const DEFAULTS: Settings = {
@@ -42,6 +46,8 @@ const DEFAULTS: Settings = {
   videoVolume: 1,
   captions: true,
   followCaptions: true,
+  findUpdates: true,
+  skippedVersion: '',
 }
 
 export function createStore<T>(initial: T) {
