@@ -121,6 +121,12 @@ const tapOnScreen = async (text: RegExp, seconds?: number) => {
   await device.shell(`input tap ${x} ${y}`)
 }
 
+/** Goes back once the screen with this text shows. */
+const goBackFrom = async (text: RegExp) => {
+  await onScreen(text)
+  await device.shell('input keyevent KEYCODE_BACK')
+}
+
 // The published app can't be driven from here, so this only sees that it starts with the same
 // words in it, and that it is closed to a connected computer.
 if (process.argv.includes('published')) {
@@ -291,14 +297,14 @@ try {
     await wait(500)
   }
   await device.screenshot({ path: `${shots}/update-allowed.png` })
-  // The first press can get lost while the switch is still being drawn. One too many would close
-  // the question that comes next.
-  for (let i = 0; i < 4; i++) {
-    await device.shell('input keyevent KEYCODE_BACK')
-    await wait(1000)
-    if (!(await onScreen(/^Allow from this source$/, 5).catch(() => null))) break
-  }
-  await onScreen(/want to update this app/, 90)
+  // Android then asks by itself, on top of the settings.
+  const question = /want to update this app/
+  await onScreen(question, 90)
+  // Going back closes that question, and then the settings. Dogear asks again.
+  await device.shell('input keyevent KEYCODE_BACK')
+  await goBackFrom(/^Allow from this source$/)
+  await onScreen(question, 90)
+  console.log('Asked again after the question was closed by going back')
   await device.screenshot({ path: `${shots}/update-confirm.png` })
   await tapOnScreen(/^Update$/)
   await tapOnScreen(/^Open$/, 120)
