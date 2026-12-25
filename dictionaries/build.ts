@@ -3,7 +3,8 @@
 //
 //   node dictionaries/build.ts <folder with the originals> <folder for the results>
 //
-// The originals are jmdict.json, cedict.txt and raw-wiktextract-data.jsonl.gz. See
+// The originals are jmdict.json, cedict.txt, raw-wiktextract-data.jsonl.gz and the folder
+// lindera-ipadic. See
 // .github/workflows/dictionaries.yml for where they come from.
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -20,6 +21,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import {
   blockFor,
+  type Catalog,
   type CatalogEntry,
   FORMAT,
   openDictionary,
@@ -36,6 +38,7 @@ import {
   readWiktionaryLine,
   type WiktionaryEntry,
 } from './sources.ts'
+import { buildSplitter } from './splitter.ts'
 
 const [from, to] = process.argv.slice(2)
 if (!from || !to) throw new Error('Say where the originals are and where the results go.')
@@ -72,6 +75,9 @@ async function finish(collection: Collection) {
 const japanese = new Collection('ja')
 readJMdict(JSON.parse(readFileSync(join(from, 'jmdict.json'), 'utf8')), japanese)
 await finish(japanese)
+
+// It comes first after the dictionary, so that a problem shows before the long part.
+const splitters = [await buildSplitter(join(from, 'lindera-ipadic'), to, problems)]
 
 const chinese = new Collection('zh')
 readCedict(readFileSync(join(from, 'cedict.txt'), 'utf8'), chinese)
@@ -130,5 +136,6 @@ rmSync(parts, { recursive: true })
 
 const total = catalog.reduce((n, d) => n + d.size, 0)
 console.log(`All together ${(total / 1e6).toFixed(0)} MB`)
-writeFileSync(join(to, 'catalog.json'), JSON.stringify({ format: FORMAT, dictionaries: catalog }))
+const offers: Catalog = { format: FORMAT, dictionaries: catalog, splitters }
+writeFileSync(join(to, 'catalog.json'), JSON.stringify(offers))
 if (problems.length > 0) throw new Error(`Not good enough to publish:\n${problems.join('\n')}`)
