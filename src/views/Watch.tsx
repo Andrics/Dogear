@@ -43,7 +43,12 @@ export function Watch({ id }: { id: string }) {
   return (
     <WithLesson id={id} split>
       {(lesson, vocabulary) => (
-        <Player key={id} lesson={lesson} vocabulary={vocabulary} video={video} />
+        <Player
+          key={`${id} ${video?.copy}`}
+          lesson={lesson}
+          vocabulary={vocabulary}
+          video={video}
+        />
       )}
     </WithLesson>
   )
