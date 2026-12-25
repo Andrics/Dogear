@@ -4,6 +4,7 @@ import { toast, toastError } from '../components/Toast'
 import { db } from '../db'
 import { createBackup, mergeBackup, parseBackup } from '../lib/backup'
 import { LANGUAGES } from '../lib/languages'
+import { mergePictures, readPictures, savePictures } from '../lib/pictures'
 import { localDate } from '../lib/progress'
 import { accept, saveFile } from '../platform'
 import { loadVocabulary, updateSettings, useSettings } from '../store'
@@ -17,12 +18,16 @@ export function Settings() {
   const file = useRef<HTMLInputElement>(null)
 
   const restore = async (source: string) => {
-    const result = await mergeBackup(db, parseBackup(source))
+    const backup = parseBackup(source)
+    // Read before anything is stored, since a damaged file should change nothing.
+    const pictures = await readPictures(source)
+    const result = await mergeBackup(db, backup)
+    const changed = await mergePictures(db, pictures)
     await loadVocabulary(settings.lang)
     toast(
-      result.lessons + result.terms + result.sentences === 0
+      result.lessons + result.terms + result.sentences + changed === 0
         ? 'Everything in that file was already here'
-        : `Brought in lessons: ${result.lessons}, words: ${result.terms}, sentences: ${result.sentences}`,
+        : `Brought in lessons: ${result.lessons}, words: ${result.terms}, sentences: ${result.sentences}, pictures: ${changed}`,
     )
   }
 
@@ -116,19 +121,19 @@ export function Settings() {
       <section className="settings">
         <h2>Backup</h2>
         <p>
-          A backup holds all your words, sentences, lessons and progress. Opening one adds to what
-          is there, and the latest change to each word wins. Audio isn't included.
+          A backup holds all your words, sentences, lessons, their pictures and progress. Opening
+          one adds to what is there, and the latest change to each word wins. Audio isn't included.
         </p>
         <div className="panel-row">
           <button
             type="button"
             className="primary"
             onClick={() =>
-              createBackup(db)
-                .then((backup) =>
+              Promise.all([createBackup(db), savePictures(db)])
+                .then(([backup, pictures]) =>
                   saveFile(
                     `dogear-backup-${localDate()}.json`,
-                    JSON.stringify(backup),
+                    JSON.stringify({ ...backup, pictures }),
                     'application/json',
                   ),
                 )

@@ -26,8 +26,10 @@ export async function begin(page: Page, name = 'Español') {
   await expect(page.getByRole('heading', { name: /library/ })).toBeVisible()
 }
 
+export const STORY = 'La página doblada'
+
 export async function openStory(page: Page) {
-  await page.getByRole('link', { name: 'La página doblada' }).click()
+  await page.getByRole('link', { name: STORY }).click()
   await expect(page.locator('.text')).toContainText('Todos los sábados')
 }
 
@@ -87,4 +89,49 @@ export async function putVideo(page: Page, name: string, content: Buffer) {
     },
     [name, content.toString('base64')] as const,
   )
+}
+
+const RED = [230, 30, 30]
+const BLUE = [30, 30, 230]
+
+/** A wide picture, red on the left half and blue on the right. */
+async function halves(page: Page): Promise<Buffer> {
+  const data = await page.evaluate(
+    ([red, blue]) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 2000
+      canvas.height = 1000
+      const context = canvas.getContext('2d') as CanvasRenderingContext2D
+      context.fillStyle = `rgb(${red})`
+      context.fillRect(0, 0, 1000, 1000)
+      context.fillStyle = `rgb(${blue})`
+      context.fillRect(1000, 0, 1000, 1000)
+      return canvas.toDataURL('image/png').split(',')[1] as string
+    },
+    [RED.join(), BLUE.join()],
+  )
+  return Buffer.from(data, 'base64')
+}
+
+/** Opens the picture page from the library. */
+export async function editPicture(page: Page, item: 'Add a picture' | 'Change picture') {
+  await page.getByLabel(`Options for ${STORY}`).click()
+  await page.getByRole('button', { name: item }).click()
+  await expect(page.getByRole('heading', { name: 'Lesson picture' })).toBeVisible()
+}
+
+export async function choosePicture(page: Page) {
+  const buffer = await halves(page)
+  await page
+    .getByLabel('Picture file')
+    .setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer })
+  await expect(page.locator('.crop')).toBeVisible()
+}
+
+/** Gives the starter story a picture. */
+export async function addPicture(page: Page) {
+  await editPicture(page, 'Add a picture')
+  await choosePicture(page)
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Picture saved')).toBeVisible()
 }
