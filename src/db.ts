@@ -31,6 +31,11 @@ export interface Lesson {
   cues?: Cue[]
   /** Ready-made translations, one for each sentence. */
   translations?: string[]
+  /**
+   * Whether this lesson's video syncs, whatever the setting for all videos says. Null follows
+   * that setting again. It has its own time, so reading elsewhere never undoes it.
+   */
+  videoSync?: { on: boolean | null; at: number }
   bookmarks?: Bookmark[]
 }
 
@@ -40,12 +45,18 @@ export interface Recording {
   blob: Blob
 }
 
-/** Where a lesson's video is on this device. The video itself is never copied. */
+/** Where a lesson's video is on this device. Only a video that came in by syncing is a copy. */
 export interface Video {
   lessonId: string
   name: string
   /** In the Android app. */
   uri?: string
+  /** When the person chose this file. */
+  chosenAt?: number
+  /** The synced version that this is the same as. */
+  synced?: string
+  /** Set when the video is kept in `videoParts`, under this name, instead of in a file. */
+  copy?: string
   /** Where watching stopped, in seconds. */
   time: number
 }
@@ -58,6 +69,13 @@ export interface Video {
 export interface VideoHandle {
   lessonId: string
   handle: FileSystemFileHandle
+}
+
+/** A piece of a video that came in by syncing. */
+export interface VideoPart {
+  copy: string
+  n: number
+  data: Blob
 }
 
 export interface Tombstone {
@@ -93,9 +111,10 @@ export interface DictionaryBlock {
 export class AppDatabase extends Dexie {
   lessons!: Table<Lesson, string>
   recordings!: Table<Recording, string>
-  /** They stay out of backups and sync, since a video's place is different on each device. */
+  /** They stay out of backups and the synced state, since a video's place is different on each device. */
   videos!: Table<Video, string>
   videoHandles!: Table<VideoHandle, string>
+  videoParts!: Table<VideoPart, [string, number]>
   terms!: Table<Term, string>
   sentences!: Table<SentenceCard, string>
   activity!: Table<Activity, string>
@@ -121,6 +140,7 @@ export class AppDatabase extends Dexie {
     this.version(2).stores({ dictionaries: 'lang', dictionaryBlocks: '[lang+n], lang' })
     this.version(3).stores({ videos: 'lessonId', videoHandles: 'lessonId' })
     this.version(4).stores({ sentences: 'id, lang' })
+    this.version(5).stores({ videoParts: '[copy+n], copy' })
   }
 }
 

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { db, type Video } from '../db'
+import { megabytes } from '../dictionaries'
+import { setVideoSync, useVideoStatus } from '../sync'
 import { attachVideo, chooseVideo, type OpenedVideo, openVideo } from '../videos'
 import { toastError } from './Toast'
 
@@ -39,14 +41,39 @@ export function Missing(props: {
   onOpen: () => void
 }) {
   const { lessonId, video, reason, onOpen } = props
+  const { stored, transfer, problems } = useVideoStatus()
+  const elsewhere = video ? undefined : stored?.get(lessonId.toLowerCase())
   const choose = async () => {
     const chosen = await chooseVideo()
     if (!chosen) return
     await attachVideo(lessonId, chosen)
     onOpen()
   }
+  if (transfer?.lessonId === lessonId && transfer.way === 'fetching') {
+    return (
+      <div className="missing">
+        <p>
+          This lesson's video is coming from your Dropbox: {megabytes(transfer.done)} of{' '}
+          {megabytes(transfer.size)}
+        </p>
+        <progress aria-label="Fetching the video" max={transfer.size} value={transfer.done} />
+      </div>
+    )
+  }
   return (
     <div className="missing">
+      {elsewhere && (
+        <>
+          <p>{problems.get(lessonId) ?? "This lesson's video is in your Dropbox."}</p>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => setVideoSync(lessonId, true).catch(toastError)}
+          >
+            Get it ({megabytes(elsewhere.size)})
+          </button>
+        </>
+      )}
       {reason === 'ask' ? (
         <>
           <p>Your browser asks before Dogear can open {video?.name} again.</p>

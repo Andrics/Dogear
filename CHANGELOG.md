@@ -8,6 +8,7 @@ The apps show this to people when they are offered an update, so it is written f
 - Save whole sentences as cards, and review them together with your words.
 - Reviews are timed by how hard each word is for you, and known words come back for a check now and then.
 - A word without a meaning shows what the dictionary says when it comes up in a review.
+- Sync videos between your devices, all of them or only the lessons you choose. Off until you turn it on.
 - Add bookmarks to a lesson, and pick up where you left one.
 - The reader has more room, bigger gaps between words, and counts of the words you know. The new Aa menu holds its options.
 - Sentences stay whole when a page turns, and Japanese quotes are no longer cut in two.

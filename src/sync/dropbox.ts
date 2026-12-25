@@ -1,4 +1,10 @@
-import { DisconnectedError, type Remote } from './remote'
+import {
+  DisconnectedError,
+  FullError,
+  type Remote,
+  type StoredVideo,
+  type VideoStore,
+} from './remote'
 
 // Dropbox lets an app without a server sign people in: the person copies a code from
 // Dropbox into the app, and only the app that asked can use it. The app sees nothing but
@@ -56,7 +62,17 @@ export async function redeemCode(
   return token
 }
 
-export class DropboxRemote implements Remote {
+/** Headers can't hold every character, and names of videos have all kinds. */
+const headerJson = (value: unknown) =>
+  JSON.stringify(value).replace(
+    /[\u007f-\uffff]/g,
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  )
+
+const CONTENT = 'https://content.dropboxapi.com/2/files'
+export const VIDEOS = '/videos'
+
+export class DropboxRemote implements Remote, VideoStore {
   private access = ''
   private expires = 0
 
@@ -111,15 +127,16 @@ export class DropboxRemote implements Remote {
     )
   }
 
-  private upload(path: string, data: Uint8Array, mode: unknown) {
+  private sendContent(endpoint: string, args: unknown, data: BodyInit) {
     return this.send(
-      'https://content.dropboxapi.com/2/files/upload',
-      {
-        'Content-Type': 'application/octet-stream',
-        'Dropbox-API-Arg': JSON.stringify({ path, mode, mute: true }),
-      },
-      data as Uint8Array<ArrayBuffer>,
+      `${CONTENT}/${endpoint}`,
+      { 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': headerJson(args) },
+      data,
     )
+  }
+
+  private upload(path: string, data: Uint8Array, mode: unknown) {
+    return this.sendContent('upload', { path, mode, mute: true }, data as Uint8Array<ArrayBuffer>)
   }
 
   async version(path: string) {
@@ -129,8 +146,8 @@ export class DropboxRemote implements Remote {
   }
 
   async read(path: string) {
-    const response = await this.send('https://content.dropboxapi.com/2/files/download', {
-      'Dropbox-API-Arg': JSON.stringify({ path }),
+    const response = await this.send(`${CONTENT}/download`, {
+      'Dropbox-API-Arg': headerJson({ path }),
     })
     if (await isMissing(response)) return null
     const { rev } = JSON.parse(response.headers.get('dropbox-api-result') ?? '{}')
@@ -150,19 +167,104 @@ export class DropboxRemote implements Remote {
     await check(await this.upload(path, data, 'overwrite'))
   }
 
-  async list(folder: string) {
-    const files: { path: string; modified: number }[] = []
-    let response = await this.call('files/list_folder', { path: folder, limit: 2000 })
+  private async files(folder: string, recursive = false): Promise<Entry[]> {
+    const files: Entry[] = []
+    let response = await this.call('files/list_folder', { path: folder, limit: 2000, recursive })
     if (await isMissing(response)) return files
     for (;;) {
       const page = await response.json()
-      for (const entry of page.entries) {
-        if (entry['.tag'] !== 'file') continue
-        files.push({ path: entry.path_lower, modified: Date.parse(entry.server_modified) })
-      }
+      files.push(...page.entries.filter((e: Entry) => e['.tag'] === 'file'))
       if (!page.has_more) return files
       response = await this.call('files/list_folder/continue', { cursor: page.cursor })
       await check(response)
+    }
+  }
+
+  async list(folder: string) {
+    const files = await this.files(folder)
+    return files.map((f) => ({ path: f.path_lower, modified: Date.parse(f.server_modified) }))
+  }
+
+  async videos() {
+    const files = await this.files(VIDEOS, true)
+    return files.flatMap((f): StoredVideo[] => {
+      const [, , lessonId, name] = f.path_lower.split('/')
+      if (!lessonId || !name) return []
+      return [
+        {
+          lessonId,
+          name: f.name,
+          path: f.path_lower,
+          size: f.size,
+          version: f.rev,
+          modified: Date.parse(f.server_modified),
+        },
+      ]
+    })
+  }
+
+  async room() {
+    const response = await this.send('https://api.dropboxapi.com/2/users/get_space_usage', {})
+    // Only for a warning ahead of time, so any failure just means there is none.
+    const answer = response.ok ? await response.json() : null
+    const allocated = answer?.allocation?.allocated
+    return typeof allocated === 'number' ? Math.max(0, allocated - answer.used) : null
+  }
+
+  async begin() {
+    const response = await this.sendContent('upload_session/start', { close: false }, new Blob())
+    await check(response)
+    return (await response.json()).session_id as string
+  }
+
+  async append(upload: string, offset: number, data: Blob) {
+    const cursor = { session_id: upload, offset }
+    const response = await this.sendContent(
+      'upload_session/append_v2',
+      { cursor, close: false },
+      data,
+    )
+    if (response.status === 409) {
+      const { error } = await response.json()
+      return typeof error?.correct_offset === 'number' ? (error.correct_offset as number) : null
+    }
+    await check(response)
+    return offset + data.size
+  }
+
+  async finish(upload: string, offset: number, path: string) {
+    const response = await this.sendContent(
+      'upload_session/finish',
+      {
+        cursor: { session_id: upload, offset },
+        commit: { path, mode: 'overwrite', mute: true },
+      },
+      new Blob(),
+    )
+    if (response.status === 409 && (await reason(response)).startsWith('lookup_failed')) return null
+    await check(response)
+    return (await response.json()).rev as string
+  }
+
+  async *download(version: string, from: number) {
+    const response = await this.send(`${CONTENT}/download`, {
+      'Dropbox-API-Arg': headerJson({ path: `rev:${version}` }),
+      ...(from > 0 && { Range: `bytes=${from}-` }),
+    })
+    await check(response)
+    // A server may send everything anyway. Then what is already here gets skipped.
+    let skip = response.status === 206 ? 0 : from
+    const reader = response.body?.getReader()
+    if (!reader) return
+    try {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) return
+        if (skip < value.length) yield value.subarray(skip)
+        skip = Math.max(0, skip - value.length)
+      }
+    } finally {
+      await reader.cancel().catch(() => {})
     }
   }
 
@@ -177,6 +279,15 @@ export class DropboxRemote implements Remote {
   async revoke() {
     await this.send('https://api.dropboxapi.com/2/auth/token/revoke', {})
   }
+}
+
+interface Entry {
+  '.tag': string
+  name: string
+  path_lower: string
+  rev: string
+  size: number
+  server_modified: string
 }
 
 async function reason(response: Response): Promise<string> {
@@ -200,7 +311,7 @@ async function check(response: Response) {
     throw new DisconnectedError('Dropbox was disconnected. Connect it again to keep syncing.')
   }
   if ((await reason(response)).includes('insufficient_space')) {
-    throw new Error('Your Dropbox is full, so your latest changes are only on this device.')
+    throw new FullError('Your Dropbox is full, so your latest changes are only on this device.')
   }
   throw new Error("Dropbox isn't answering. Syncing will be tried again later.")
 }

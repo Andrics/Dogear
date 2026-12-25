@@ -35,7 +35,12 @@ export function Subtitles({ id }: { id: string }) {
   return (
     <WithLesson id={id}>
       {(lesson) => (
-        <Maker key={id} lesson={lesson} video={media.video} recording={media.recording} />
+        <Maker
+          key={`${id} ${media.video?.copy}`}
+          lesson={lesson}
+          video={media.video}
+          recording={media.recording}
+        />
       )}
     </WithLesson>
   )

@@ -31,6 +31,8 @@ export interface Settings {
   findUpdates: boolean
   /** The version whose notice in the library was closed. */
   skippedVersion: string
+  /** Send this device's videos to Dropbox and fetch the others, unless a lesson says otherwise. */
+  syncVideos: boolean
 }
 
 const DEFAULTS: Settings = {
@@ -49,6 +51,7 @@ const DEFAULTS: Settings = {
   followCaptions: true,
   findUpdates: true,
   skippedVersion: '',
+  syncVideos: false,
 }
 
 export function createStore<T>(initial: T) {
@@ -280,7 +283,12 @@ export async function addLessons(lessons: Lesson[], recording?: File) {
     await db.lessons.bulkPut(
       lessons.map((lesson, i) => {
         const old = before[i]
-        return old?.bookmarks ? { ...lesson, bookmarks: moveBookmarks(old, lesson) } : lesson
+        const videoSync = lesson.videoSync ?? old?.videoSync
+        return {
+          ...lesson,
+          ...(old?.bookmarks && { bookmarks: moveBookmarks(old, lesson) }),
+          ...(videoSync && { videoSync }),
+        }
       }),
     )
     const first = lessons[0]
