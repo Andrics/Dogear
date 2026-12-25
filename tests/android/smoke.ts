@@ -285,9 +285,7 @@ try {
   await tapOnScreen(/^Settings$/)
   await tapOnScreen(/^Allow from this source$/)
   for (let i = 0; i < 20; i++) {
-    const allowed: string = String(
-      await device.shell(`appops get ${pkg} REQUEST_INSTALL_PACKAGES`),
-    )
+    const allowed: string = String(await device.shell(`appops get ${pkg} REQUEST_INSTALL_PACKAGES`))
     if (allowed.includes('allow')) break
     assert(i < 19, `Android still doesn't allow it: ${allowed}`)
     await wait(500)
