@@ -98,7 +98,7 @@ const onScreen = async (text: RegExp, seconds = 30) => {
   for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(1000)) {
     const xml = String(
       await device.shell(
-        'uiautomator dump /sdcard/screen.xml >/dev/null 2>&1; cat /sdcard/screen.xml',
+        'rm -f /sdcard/screen.xml; uiautomator dump /sdcard/screen.xml >/dev/null 2>&1; cat /sdcard/screen.xml',
       ),
     )
     const nodes = [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => ({
@@ -296,7 +296,7 @@ try {
   for (let i = 0; i < 4; i++) {
     await device.shell('input keyevent KEYCODE_BACK')
     await wait(1000)
-    if (!(await onScreen(/^Allow from this source$/, 2).catch(() => null))) break
+    if (!(await onScreen(/^Allow from this source$/, 5).catch(() => null))) break
   }
   await onScreen(/want to update this app/, 90)
   await device.screenshot({ path: `${shots}/update-confirm.png` })
