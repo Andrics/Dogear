@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { AppDatabase } from '../../src/db'
 import { createBackup, mergeBackup, parseBackup } from '../../src/lib/backup'
 import { buildLesson } from '../../src/lib/lesson'
+import { newSentence } from '../../src/lib/sentences'
 import { newTerm, review, type Term } from '../../src/lib/terms'
 
 const opened: AppDatabase[] = []
@@ -37,6 +38,22 @@ describe('mergeBackup', () => {
     expect(await state(pc)).toEqual(await state(phone))
     expect((await pc.terms.get('es|casa'))?.status).toBe(4)
     expect(await pc.terms.count()).toBe(3)
+  })
+
+  it('moves saved sentences, and deletes one without touching a word written the same', async () => {
+    const [pc, phone] = [device(), device()]
+    const hola = newSentence({ lang: 'es', text: 'Hola', meaning: 'Hello' }, 1000)
+    await pc.sentences.add(hola)
+    await pc.terms.add(term('hola'))
+    expect(await copy(pc, phone)).toMatchObject({ terms: 1, sentences: 1, changed: true })
+    expect(await phone.sentences.toArray()).toEqual([hola])
+    expect(await copy(pc, phone)).toMatchObject({ sentences: 0, changed: false })
+
+    await phone.sentences.delete(hola.id)
+    await phone.tombstones.add({ id: `sentence:${hola.id}`, at: 2000 })
+    await copy(phone, pc)
+    expect(await pc.sentences.count()).toBe(0)
+    expect(await pc.terms.count()).toBe(1)
   })
 
   it('does nothing the second time', async () => {
@@ -96,6 +113,16 @@ describe('parseBackup', () => {
     const wrongId = { ...term('casa'), id: 'es|perro' }
     expect(() => parseBackup(JSON.stringify({ ...base, terms: [wrongId] }))).toThrow(/damaged/)
     expect(parseBackup(JSON.stringify({ ...base, terms: [term('casa')] })).terms).toHaveLength(1)
+  })
+
+  it('takes files from before sentences could be saved, and refuses damaged sentences', () => {
+    const old = { app: 'dogear', version: 1, lessons: [], terms: [], activity: [], tombstones: [] }
+    expect(parseBackup(JSON.stringify(old)).sentences).toEqual([])
+    const good = newSentence({ lang: 'es', text: 'Hola.', meaning: '' }, 1000)
+    const file = (s: object) => JSON.stringify({ ...old, sentences: [s] })
+    expect(parseBackup(file(good)).sentences).toEqual([good])
+    expect(() => parseBackup(file({ ...good, id: 'es|hola' }))).toThrow(/damaged/)
+    expect(() => parseBackup(file({ ...good, due: null }))).toThrow(/damaged/)
   })
 
   it('keeps what reviews know about a word, and refuses it when damaged', () => {

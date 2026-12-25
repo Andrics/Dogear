@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSettings } from '../store'
 import { translate } from '../translate'
 import { Icon } from './Icon'
+import { SaveSentence } from './SaveSentence'
 
 /** Translates words that were dragged over, and the line they are in when asked. */
 export function TranslationPanel(props: {
@@ -13,6 +14,7 @@ export function TranslationPanel(props: {
   onClose: () => void
 }) {
   const [whole, setWhole] = useState(false)
+  const [translated, setTranslated] = useState('')
   const text = whole ? props.line : props.text
   return (
     <aside className="panel" aria-label="Translation">
@@ -22,10 +24,16 @@ export function TranslationPanel(props: {
           <Icon name="close" />
         </button>
       </header>
-      <Translated key={text} text={text} lang={props.lang} />
+      <Translated key={text} text={text} lang={props.lang} onResult={setTranslated} />
       <div className="panel-row">
         {!whole && props.text !== props.line && (
-          <button type="button" onClick={() => setWhole(true)}>
+          <button
+            type="button"
+            onClick={() => {
+              setTranslated('')
+              setWhole(true)
+            }}
+          >
             Translate the whole line
           </button>
         )}
@@ -34,12 +42,22 @@ export function TranslationPanel(props: {
             Save as a phrase
           </button>
         )}
+        <SaveSentence
+          lang={props.lang}
+          text={props.line}
+          meaning={text === props.line ? translated : ''}
+        />
       </div>
     </aside>
   )
 }
 
-function Translated({ text, lang }: { text: string; lang: string }) {
+function Translated(props: {
+  text: string
+  lang: string
+  onResult: (translation: string) => void
+}) {
+  const { text, lang, onResult } = props
   const { translateTo } = useSettings()
   const [result, setResult] = useState('')
   const [error, setError] = useState('')
@@ -49,7 +67,11 @@ function Translated({ text, lang }: { text: string; lang: string }) {
     if (same) return
     let wanted = true
     translate(text, lang, translateTo).then(
-      (found) => wanted && setResult(found),
+      (found) => {
+        if (!wanted) return
+        setResult(found)
+        onResult(found)
+      },
       (reason) => {
         if (!wanted) return
         setError(
@@ -64,7 +86,7 @@ function Translated({ text, lang }: { text: string; lang: string }) {
     return () => {
       wanted = false
     }
-  }, [text, lang, translateTo, same])
+  }, [text, lang, translateTo, same, onResult])
 
   return (
     <p className={result ? 'translated' : 'hint'} aria-live="polite">
