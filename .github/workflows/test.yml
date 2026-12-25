@@ -196,7 +196,10 @@ jobs:
           path: release/Dogear-Setup.exe
           retention-days: 30
       # A made-up later version, to update to from inside the program.
-      - run: npx electron-builder --win --config desktop/installer.yml -c.extraMetadata.version=99.0.0 -c.directories.output=release/newer
+      - name: Build a later version
+        # PowerShell would split the options at their dots.
+        shell: bash
+        run: npx electron-builder --win --config desktop/installer.yml -c.extraMetadata.version=99.0.0 -c.directories.output=release/newer
       - name: Install, use, update, move and remove it
         run: npm run test:desktop -- release/Dogear-Setup.exe release/newer/Dogear-Setup.exe
       - name: Move the published version
