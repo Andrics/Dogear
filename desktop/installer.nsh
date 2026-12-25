@@ -9,9 +9,12 @@
 !macro customPageAfterChangeDir
   !define MUI_PAGE_CUSTOMFUNCTION_LEAVE checkFolder
   !insertmacro MUI_PAGE_DIRECTORY
+  ; The page after this one, which installs. NSIS sets the folder to what was typed once
+  ; checkFolder is done, so the name has to be added again there.
+  !define MUI_PAGE_CUSTOMFUNCTION_PRE useOwnFolder
 
-  ; The program always gets a folder of its own, called Dogear. Aborting stays on the page.
-  Function checkFolder
+  ; The program always gets a folder of its own, called Dogear.
+  Function useOwnFolder
     ${GetFileName} "$INSTDIR" $0
     ${If} $0 != "${PRODUCT_FILENAME}"
       StrCpy $0 "$INSTDIR" 1 -1
@@ -20,6 +23,11 @@
       ${EndIf}
       StrCpy $INSTDIR "$INSTDIR\${PRODUCT_FILENAME}"
     ${EndIf}
+  FunctionEnd
+
+  ; Aborting stays on the page.
+  Function checkFolder
+    Call useOwnFolder
 
     ${DirState} "$INSTDIR" $0
     ${If} $0 == 1

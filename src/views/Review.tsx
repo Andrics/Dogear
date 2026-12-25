@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { toastError } from '../components/Toast'
-import { Translation } from '../components/WordPanel'
+import { Definitions, Translation } from '../components/WordPanel'
 import { isSentence, type SentenceCard } from '../lib/sentences'
 import {
   dueCards,
@@ -20,6 +20,7 @@ import {
   count,
   saveCard,
   saveSentence,
+  saveTerm,
   updateSettings,
   useSettings,
   useVocabulary,
@@ -31,7 +32,7 @@ const SESSION = 20
 
 export function Review() {
   const vocabulary = useVocabulary()
-  const { lang, reviewMode, speechRate, translateTo } = useSettings()
+  const { autoLookup, lang, reviewMode, speechRate, translateTo } = useSettings()
   const [queue, setQueue] = useState<string[]>(() => pick(vocabulary))
   const [done, setDone] = useState(0)
   const [shown, setShown] = useState(false)
@@ -113,7 +114,8 @@ export function Review() {
 
   const term = isSentence(card) ? null : card
   // Whole sentences are only ever recalled, since typing one tests spelling more than memory.
-  const typing = reviewMode === 'type' && term !== null
+  // A word can't be typed without a meaning to go by.
+  const typing = reviewMode === 'type' && !!term?.meaning
   const right = term !== null && wordsOf(answer, lang).join(' ') === term.parts.join(' ')
 
   return (
@@ -143,7 +145,7 @@ export function Review() {
         </p>
         {typing && !shown ? (
           <>
-            <p className="card-meaning">{term.meaning || 'No meaning saved yet'}</p>
+            <p className="card-meaning">{term.meaning}</p>
             <Context term={term} hide />
             <form
               className="answer"
@@ -199,6 +201,17 @@ export function Review() {
                     to={translateTo}
                     onResult={(meaning) =>
                       saveSentence({ ...card, meaning, updatedAt: Date.now() }).catch(toastError)
+                    }
+                  />
+                )}
+                {term && !term.meaning && (
+                  <Definitions
+                    key={card.id}
+                    selected={{ lang, text: term.text, parts: term.parts, after: '' }}
+                    auto={autoLookup}
+                    translateTo={translateTo}
+                    onUse={(meaning) =>
+                      saveTerm({ ...term, meaning, updatedAt: Date.now() }).catch(toastError)
                     }
                   />
                 )}

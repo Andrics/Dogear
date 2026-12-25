@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { STARTER_LANGUAGES, starterLessons } from '../../src/data/starters'
 import {
   findPhrases,
+  joinSentences,
   normalizeWord,
   pageOf,
   paginate,
   parseText,
+  runsOn,
   tokenize,
   wordsOf,
 } from '../../src/lib/text'
@@ -90,11 +92,50 @@ describe('paginate', () => {
     ])
   })
 
+  it('turns the page where a sentence ends, not in the middle of its lines', () => {
+    const text = 'Uno dos tres cuatro.\nCinco seis\nsiete ocho. Nueve diez.'
+    const pages = paginate(parseText(text, 'es'), 6)
+    expect(pages.map((p) => [p.start, p.end, p.words])).toEqual([
+      [0, 1, 4],
+      [1, 4, 6],
+    ])
+  })
+
+  it('fills the page when no line ends a sentence', () => {
+    const pages = paginate(parseText('uno dos\n'.repeat(6), 'es'), 6)
+    expect(pages.map((p) => p.words)).toEqual([6, 6])
+  })
+
   it('finds the page of a sentence', () => {
     const pages = paginate(parseText(text, 'es'), 23)
     expect(pageOf(pages, 0)).toBe(0)
     expect(pageOf(pages, pages[2]?.start as number)).toBe(2)
     expect(pageOf(pages, 999)).toBe(pages.length - 1)
+  })
+})
+
+describe('sentences over several lines', () => {
+  it('knows which lines run on', () => {
+    const ends = ['Fin.', '¿Qué?', '«Sí.»', 'Y…', '終わり。', '「はい。」', 'क्या।']
+    const lines = parseText([...ends, 'y entonces', 'el Sr. López,'].join('\n'), 'es')
+    expect(lines.map((p) => runsOn(p.sentences.at(-1)))).toEqual([
+      ...ends.map(() => false),
+      true,
+      true,
+    ])
+  })
+
+  it('joins them the way the language is written', () => {
+    const join = (text: string, lang: string) => {
+      const whole = joinSentences(
+        parseText(text, lang).flatMap((p) => p.sentences),
+        lang,
+      )
+      expect(whole.tokens.map((t) => t.text).join('')).toBe(whole.text)
+      return [whole.text, whole.words]
+    }
+    expect(join('El gato\nduerme.', 'es')).toEqual(['El gato duerme.', 3])
+    expect(join('猫が\n寝る。', 'ja')[0]).toBe('猫が寝る。')
   })
 })
 
