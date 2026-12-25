@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { FeedbackAddress } from '../components/FeedbackAddress'
 import { toast, toastError } from '../components/Toast'
 import { db } from '../db'
 import { createBackup, mergeBackup, parseBackup } from '../lib/backup'
@@ -164,6 +165,9 @@ export function Settings() {
             See the code, or report a problem
           </a>
           .
+        </p>
+        <p>
+          It's still being made and isn't final. Feedback is very welcome at <FeedbackAddress />.
         </p>
         <p className="hint">
           Definitions come from <a href="https://en.wiktionary.org">Wiktionary</a>. Downloaded

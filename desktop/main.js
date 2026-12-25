@@ -17,8 +17,8 @@ protocol.registerSchemesAsPrivileged([
 let window
 
 /** @param {string} url */
-function openInBrowser(url) {
-  if (/^https?:/.test(url)) void shell.openExternal(url)
+function openOutside(url) {
+  if (/^(https?|mailto):/.test(url)) void shell.openExternal(url)
 }
 
 /** @param {Request} request */
@@ -44,15 +44,15 @@ function createWindow() {
   })
   const { webContents } = window
 
-  // The window only ever shows Dogear. Links to anywhere else open in the browser.
+  // The window only ever shows Dogear. Other links open in the browser or the email program.
   webContents.setWindowOpenHandler(({ url }) => {
-    openInBrowser(url)
+    openOutside(url)
     return { action: 'deny' }
   })
   webContents.on('will-navigate', (event) => {
     if (event.url.startsWith(home)) return
     event.preventDefault()
-    openInBrowser(event.url)
+    openOutside(event.url)
   })
 
   webContents.on('context-menu', (_event, { isEditable, selectionText, editFlags }) => {

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { FeedbackAddress } from './components/FeedbackAddress'
 import { Icon } from './components/Icon'
 import { Toaster, toastError } from './components/Toast'
 import { STARTER_LANGUAGES } from './data/starters'
@@ -134,6 +135,13 @@ function Welcome() {
         Tap any word to see what it means. Dogear remembers which ones you know, so every page gets
         easier. It's free, and everything stays on this device.
       </p>
+      <aside className="unfinished" aria-label="About this version">
+        <strong>Dogear is still being made</strong>
+        <p>
+          This isn't the final version, so some things may change or not work well yet. Feedback is
+          very welcome at <FeedbackAddress />.
+        </p>
+      </aside>
       <h2>What are you learning?</h2>
       <div className="lang-grid">
         {STARTER_LANGUAGES.map(language).map((l) => (
