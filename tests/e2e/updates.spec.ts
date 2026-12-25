@@ -41,6 +41,28 @@ const arrive = (page: Page, received: number) =>
 const finish = (page: Page, answer: object) =>
   page.evaluate((a) => (window as unknown as Stub).finish(a), answer)
 
+/** Waits until a setting is on the disk. Reloading sooner would lose it. */
+const kept = (page: Page, name: string, value: unknown) =>
+  expect
+    .poll(() =>
+      page.evaluate(
+        (name) =>
+          new Promise((resolve) => {
+            const opening = indexedDB.open('dogear')
+            opening.onsuccess = () => {
+              const db = opening.result
+              const reading = db.transaction('meta').objectStore('meta').get('settings')
+              reading.onsuccess = () => {
+                db.close()
+                resolve(reading.result?.value[name])
+              }
+            }
+          }),
+        name,
+      ),
+    )
+    .toBe(value)
+
 test('a newer version is offered, downloaded and installed, each only when asked', async ({
   page,
 }) => {
@@ -81,6 +103,7 @@ test('a closed notice stays closed, and Settings still has the update', async ({
   const notice = page.getByRole('complementary', { name: 'Update' })
   await notice.getByRole('button', { name: 'Not now' }).click()
   await expect(notice).toHaveCount(0)
+  await kept(page, 'skippedVersion', '0.7.0')
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Spanish library' })).toBeVisible()
   await expect.poll(() => calls(page)).toEqual(['check'])
@@ -97,6 +120,7 @@ test('looking for updates can be left to the person', async ({ page }) => {
   await page.goto('/#/settings')
   const updates = page.getByRole('region', { name: 'Updates' })
   await updates.getByLabel(/Look for new versions/).uncheck()
+  await kept(page, 'findUpdates', false)
   await page.reload()
   await expect(updates).toContainText('You have Dogear 0.6.0.')
   expect(await calls(page)).toEqual([])
