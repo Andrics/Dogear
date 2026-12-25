@@ -274,6 +274,10 @@ input[type="checkbox"] {
   font-size: 0.875rem;
 }
 
+.field > .hint {
+  font-weight: 400;
+}
+
 .panel-row {
   display: flex;
   flex-wrap: wrap;
@@ -1272,6 +1276,26 @@ kbd {
   }
 }
 
+/* On a phone, the place in the recording gets a row of its own. */
+@media (max-width: 40rem) {
+  .recorder {
+    flex-wrap: wrap;
+  }
+
+  .recorder input {
+    order: -1;
+    flex: 1 0 100%;
+  }
+
+  .recorder a {
+    margin-inline-start: auto;
+  }
+
+  .reader:not(.has-panel):has(.recorder) {
+    padding-bottom: 7rem;
+  }
+}
+
 /* Adding a lesson */
 
 .form {
@@ -1292,6 +1316,28 @@ kbd {
 .drop.over,
 .drop:focus-within {
   border-color: var(--brand);
+}
+
+.media-field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.media-field legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.with-media li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
 }
 
 .chapters ol {

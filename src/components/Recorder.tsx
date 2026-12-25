@@ -118,6 +118,14 @@ export function Recorder(props: {
           </option>
         ))}
       </select>
+      <a
+        className="round quiet"
+        href={`#/subtitles/${lessonId}`}
+        aria-label={cues ? 'Edit subtitles' : 'Make subtitles'}
+        title={cues ? 'Edit subtitles' : 'Make subtitles'}
+      >
+        <Icon name="captions" />
+      </a>
     </section>
   )
 }

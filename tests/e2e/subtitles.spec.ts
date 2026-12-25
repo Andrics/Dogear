@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
-import { begin } from './helpers'
+import { begin, choose, wav } from './helpers'
 
 const lines = (page: Page) => page.locator('.maker-lines .line')
 const tap = (page: Page) => page.getByRole('button', { name: 'This line starts now' })
@@ -10,7 +10,7 @@ const seek = async (page: Page, to: number) => {
   await expect
     .poll(() =>
       page
-        .getByLabel('Video', { exact: true })
+        .getByLabel(/^(Video|Recording)$/)
         .evaluate((el: HTMLVideoElement) => el.seeking || el.currentTime),
     )
     .toBeCloseTo(to, 1)
@@ -110,6 +110,70 @@ test('makes subtitles from nothing, and changes them', async ({ page }) => {
   await page.getByRole('link', { name: 'Done' }).click()
   await expect(page.locator('.transcript')).toContainText('Hola amigo.')
   await expect(page.getByRole('button', { name: 'Play from 0:03' })).toBeVisible()
+})
+
+const audio = { name: 'charla.wav', mimeType: 'audio/wav', buffer: wav(12) }
+
+test('makes subtitles for a recording, found from the library', async ({ page }) => {
+  await begin(page)
+  await page.getByRole('link', { name: 'Make subtitles' }).click()
+  await expect(page.getByRole('button', { name: 'Start' })).toBeDisabled()
+  await choose(page, 'Choose audio', audio)
+  await expect(page.getByText('charla.wav')).toBeVisible()
+  await page.getByLabel(/What is said/).fill('Buenos días. Hasta luego.')
+  await page.getByRole('button', { name: 'Start' }).click()
+
+  await expect(page.locator('.next-line')).toHaveText('Buenos días.')
+  await tap(page).click()
+  await seek(page, 5)
+  await tap(page).click()
+  await expect(page.getByText('2 of 2 timed')).toBeVisible()
+  const { name, text } = await save(page)
+  expect(name).toBe('charla.es.srt')
+  expect(text).toContain('00:00:00,000 --> 00:00:05,000\nBuenos días.')
+
+  // The reader follows the recording with them.
+  await page.getByRole('link', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Forward 5 seconds' }).click()
+  await expect(page.locator('.reading')).toHaveText('Hasta luego.')
+  await page.getByRole('link', { name: 'Edit subtitles' }).click()
+  await expect(lines(page)).toHaveCount(2)
+
+  await page.goto('/#/subtitles')
+  await page.getByRole('link', { name: 'charla' }).click()
+  await expect(lines(page)).toHaveCount(2)
+})
+
+test('adds a recording without text, and types its lines', async ({ page }) => {
+  await begin(page)
+  await page.goto('/#/import')
+  await choose(page, 'Choose audio', audio)
+  await expect(page.getByRole('button', { name: 'Add and read' })).toBeHidden()
+  await page.getByRole('button', { name: 'Add and make subtitles' }).click()
+  // Leaving before there is any text doesn't lead to a dead end.
+  await page.getByRole('link', { name: 'Done' }).click()
+  await page.getByRole('link', { name: 'Make subtitles' }).click()
+  await seek(page, 2)
+  await page.getByRole('button', { name: 'Add a line' }).click()
+  await page.getByLabel('Text of the line').fill('Hola amigo.')
+  await page.getByRole('link', { name: 'Done' }).click()
+  await expect(page.locator('.text')).toContainText('Hola amigo.')
+})
+
+test('asks for audio or a video when a lesson has neither', async ({ page }) => {
+  await begin(page)
+  await page.getByLabel('Options for La página doblada').click()
+  await page.getByRole('button', { name: 'Make subtitles' }).click()
+  await expect(tap(page)).toBeDisabled()
+  await choose(page, 'Choose audio', {
+    name: 'rota.mp3',
+    mimeType: 'audio/mpeg',
+    buffer: Buffer.from('not audio'),
+  })
+  await expect(page.getByText(/can't play this recording/)).toBeVisible()
+  await choose(page, 'Choose audio', audio)
+  await expect(page.getByText('/ 0:12')).toBeVisible()
+  await expect(tap(page)).toBeEnabled()
 })
 
 test('works from the keyboard while the video plays', async ({ page, isMobile }) => {

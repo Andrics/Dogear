@@ -1,7 +1,7 @@
 // Videos are played from where they are. Only their place is remembered, so they take no space.
 import { Capacitor, registerPlugin, SystemBars } from '@capacitor/core'
 import { db, type Video } from './db'
-import { isNative } from './platform'
+import { chooseFile, isNative } from './platform'
 
 interface VideosPlugin {
   /** Asks for a video with Android's own file chooser. Without `uri`, none was chosen. */
@@ -42,17 +42,6 @@ const ANDROID_LIMIT = 2 ** 31 - 1
 export const isVideo = (file: File) =>
   file.type.startsWith('video/') || TYPES.some((type) => file.name.toLowerCase().endsWith(type))
 
-function chooseFile(): Promise<File | undefined> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = ['video/*', ...TYPES].join()
-    input.onchange = () => resolve(input.files?.[0])
-    input.oncancel = () => resolve(undefined)
-    input.click()
-  })
-}
-
 /** Lets the person choose a video. Null when they change their mind. */
 export async function chooseVideo(): Promise<ChosenVideo | null> {
   if (isNative) {
@@ -76,7 +65,7 @@ export async function chooseVideo(): Promise<ChosenVideo | null> {
       throw error
     }
   }
-  const file = await chooseFile()
+  const file = await chooseFile(['video/*', ...TYPES].join())
   return file ? { file, name: file.name } : null
 }
 

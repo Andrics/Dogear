@@ -1,14 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useRef } from 'react'
 import { Icon } from '../components/Icon'
+import { chooseAudio } from '../components/MediaField'
 import { toast, toastError } from '../components/Toast'
 import { db, type Lesson } from '../db'
 import { language } from '../lib/languages'
 import { go } from '../router'
 import {
+  attachRecording,
   removeLessons,
   restoreLessons,
-  updateLesson,
   useSettings,
   useVocabulary,
   type Vocabulary,
@@ -44,10 +44,16 @@ export function Library() {
     <main className="page">
       <header className="page-head">
         <h1>{language(lang).name} library</h1>
-        <a className="button primary" href="#/import">
-          <Icon name="plus" />
-          Add something
-        </a>
+        <div className="panel-row">
+          <a className="button" href="#/subtitles">
+            <Icon name="captions" />
+            Make subtitles
+          </a>
+          <a className="button primary" href="#/import">
+            <Icon name="plus" />
+            Add something
+          </a>
+        </div>
       </header>
 
       {started && (
@@ -130,7 +136,6 @@ function LessonRow(props: {
   filmed: boolean
 }) {
   const { lesson, vocabulary } = props
-  const file = useRef<HTMLInputElement>(null)
   const unknown = lesson.vocab.filter((w) => !vocabulary.words.has(w)).length
   const learning = lesson.vocab.filter((w) => {
     const status = vocabulary.words.get(w)?.status ?? 0
@@ -171,7 +176,18 @@ function LessonRow(props: {
           <button type="button" onClick={() => go(`import/${lesson.id}`)}>
             Edit
           </button>
-          <button type="button" onClick={() => file.current?.click()}>
+          <button
+            type="button"
+            onClick={() =>
+              chooseAudio()
+                .then(async (recording) => {
+                  if (!recording) return
+                  await attachRecording(lesson.id, recording)
+                  toast('Audio added')
+                })
+                .catch(toastError)
+            }
+          >
             {props.recorded ? 'Replace audio' : 'Add audio'}
           </button>
           <button
@@ -188,31 +204,14 @@ function LessonRow(props: {
           >
             {props.filmed ? 'Replace video' : 'Add video'}
           </button>
-          {(props.filmed || props.recorded) && (
-            <button type="button" onClick={() => go(`subtitles/${lesson.id}`)}>
-              {lesson.cues ? 'Edit subtitles' : 'Make subtitles'}
-            </button>
-          )}
+          <button type="button" onClick={() => go(`subtitles/${lesson.id}`)}>
+            {lesson.cues ? 'Edit subtitles' : 'Make subtitles'}
+          </button>
           <button type="button" onClick={() => remove([lesson]).catch(toastError)}>
             Delete
           </button>
         </div>
       </details>
-      <input
-        ref={file}
-        type="file"
-        accept="audio/*"
-        hidden
-        onChange={(e) => {
-          const recording = e.target.files?.[0]
-          if (!recording) return
-          db.recordings
-            .put({ lessonId: lesson.id, name: recording.name, blob: recording })
-            .then(() => updateLesson(lesson.id, {}))
-            .then(() => toast('Audio added'))
-            .catch(toastError)
-        }}
-      />
     </li>
   )
 }

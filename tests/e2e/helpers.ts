@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type FileChooser, type Page } from '@playwright/test'
 
 /** Stands in for the dictionary and translation services, so tests never use the network. */
 export async function mockServices(page: Page) {
@@ -36,3 +36,34 @@ export const word = (page: Page, text: string) =>
     .locator('.text [data-t]')
     .filter({ hasText: new RegExp(`^${text}$`) })
     .first()
+
+/** A silent recording. */
+export function wav(seconds: number): Buffer {
+  const rate = 8000
+  const data = Buffer.alloc(rate * seconds, 128)
+  const head = Buffer.alloc(44)
+  head.write('RIFF', 0)
+  head.writeUInt32LE(36 + data.length, 4)
+  head.write('WAVEfmt ', 8)
+  head.writeUInt32LE(16, 16)
+  head.writeUInt16LE(1, 20)
+  head.writeUInt16LE(1, 22)
+  head.writeUInt32LE(rate, 24)
+  head.writeUInt32LE(rate, 28)
+  head.writeUInt16LE(1, 32)
+  head.writeUInt16LE(8, 34)
+  head.write('data', 36)
+  head.writeUInt32LE(data.length, 40)
+  return Buffer.concat([head, data])
+}
+
+/** Presses a button that asks for a file, and gives it one. */
+export async function choose(
+  page: Page,
+  button: string,
+  file: Parameters<FileChooser['setFiles']>[0],
+) {
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: button, exact: true }).click()
+  await (await chooser).setFiles(file)
+}

@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Icon } from '../components/Icon'
+import { AudioField, VideoField, withoutType } from '../components/MediaField'
 import { toast, toastError } from '../components/Toast'
 import { db, type Lesson } from '../db'
 import { type ImportedFile, importFile } from '../lib/importers'
@@ -10,7 +11,7 @@ import { cleanText } from '../lib/text'
 import { accept } from '../platform'
 import { go, useRoute } from '../router'
 import { addLessons, useSettings } from '../store'
-import { attachVideo, type ChosenVideo, chooseVideo, droppedVideo, isVideo } from '../videos'
+import { attachVideo, type ChosenVideo, droppedVideo, isVideo } from '../videos'
 
 /** Adds lessons, or edits one when the address names it. */
 export function Import() {
@@ -26,11 +27,15 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
   const [title, setTitle] = useState(lesson?.title ?? '')
   const [text, setText] = useState(lesson?.text ?? '')
   const [file, setFile] = useState<ImportedFile | null>(null)
-  const [recording, setRecording] = useState<File>()
+  const [recording, setRecording] = useState<File | null>(null)
   const [video, setVideo] = useState<ChosenVideo | null>(null)
   const [busy, setBusy] = useState(false)
   const [over, setOver] = useState(false)
   const book = file && file.lessons.length > 1 ? file : null
+  const cues = file?.lessons[0]?.cues
+  const canMake = !lesson && !book && !cues && !!(recording || video)
+  /** A recording alone has nothing to read yet. */
+  const onlyMake = canMake && !video && !text.trim()
 
   const open = async (chosen: File | undefined) => {
     if (!chosen) return
@@ -53,7 +58,7 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
     }
   }
 
-  const save = async () => {
+  const save = async (makeSubtitles = onlyMake) => {
     setBusy(true)
     // Lets the button show that it's working, since a long book takes a moment.
     await new Promise((resolve) => setTimeout(resolve, 20))
@@ -78,16 +83,15 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
               order: lesson.order,
               createdAt: lesson.createdAt,
             })
-        await addLessons([changed], recording)
+        await addLessons([changed], recording ?? undefined)
         go('library')
         return
       }
-      const cues = file?.lessons[0]?.cues
-      const name = title.trim() || (video ? video.name.replace(/\.[^.]+$/, '') : '')
+      const name = title.trim() || (video || !text.trim() ? withoutType(video ?? recording) : '')
       const created = buildLesson({ title: name, text, ...(cues && { cues }) }, lang)
-      await addLessons([created], recording)
+      await addLessons([created], recording ?? undefined)
       if (video) await attachVideo(created.id, video)
-      go(`${video ? 'watch' : 'read'}/${created.id}`)
+      go(`${makeSubtitles ? 'subtitles' : video ? 'watch' : 'read'}/${created.id}`)
     } catch (error) {
       toastError(error)
     } finally {
@@ -170,41 +174,15 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
                 onChange={(e) => setText(e.target.value)}
               />
             </label>
-            <label className="field">
-              <span>Audio, if you have it</span>
-              <input
-                type="file"
-                accept="audio/*"
-                onChange={(e) => setRecording(e.target.files?.[0])}
-              />
-            </label>
+            <AudioField label="Audio, if you have it" chosen={recording} onChange={setRecording} />
             {!lesson && (
-              <div className="field">
-                <span>Video, if you have it</span>
-                <div className="panel-row">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      chooseVideo().then((chosen) => chosen && setVideo(chosen), toastError)
-                    }
-                  >
-                    <Icon name="video" />
-                    {video ? 'Choose another' : 'Choose a video'}
-                  </button>
-                  {video && (
-                    <>
-                      <span className="file-name">{video.name}</span>
-                      <button type="button" className="quiet" onClick={() => setVideo(null)}>
-                        Remove
-                      </button>
-                    </>
-                  )}
-                </div>
-                <span className="hint">
-                  It plays from where it is, so it takes no extra space. Open its subtitles above,
-                  or add them later.
-                </span>
-              </div>
+              <VideoField label="Video, if you have it" chosen={video} onChange={setVideo} />
+            )}
+            {canMake && (
+              <p className="hint">
+                No subtitles for it? Paste the text above if you have it, and make them by tapping
+                as each line starts.
+              </p>
             )}
           </>
         )}
@@ -215,21 +193,34 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
           </p>
         )}
         <div className="panel-row">
-          <button
-            type="submit"
-            className="primary"
-            disabled={busy || (!book && !text.trim() && !video)}
-          >
-            {busy
-              ? 'Saving'
-              : lesson
-                ? 'Save'
-                : book
-                  ? 'Add book'
-                  : video
-                    ? 'Add and watch'
-                    : 'Add and read'}
-          </button>
+          {!onlyMake && (
+            <button
+              type="submit"
+              className="primary"
+              disabled={busy || (!book && !text.trim() && !video)}
+            >
+              {busy
+                ? 'Saving'
+                : lesson
+                  ? 'Save'
+                  : book
+                    ? 'Add book'
+                    : video
+                      ? 'Add and watch'
+                      : 'Add and read'}
+            </button>
+          )}
+          {canMake && (
+            <button
+              type="button"
+              className={onlyMake ? 'primary' : undefined}
+              disabled={busy}
+              onClick={() => void save(true)}
+            >
+              <Icon name="captions" />
+              Add and make subtitles
+            </button>
+          )}
           <a className="button quiet" href="#/library">
             Cancel
           </a>
