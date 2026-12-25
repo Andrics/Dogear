@@ -97,7 +97,7 @@ Run `npm version minor --no-git-tag-version` in a pull request. Merging it build
 
 ## What leaves your device
 
-- The word you tap is sent to Wiktionary, unless a dictionary you downloaded has it. You can turn this off in Settings, and then it's only sent when you ask.
+- The word you tap, or see in a review without a saved meaning, is sent to Wiktionary, unless a dictionary you downloaded has it. You can turn this off in Settings, and then it's only sent when you ask.
 - Opening Settings checks GitHub for dictionaries, and that is where they are downloaded from.
 - A sentence is sent to MyMemory only when you press Translate, or drag over words while watching a video. With a DeepL key of your own, it goes to DeepL instead, and to MyMemory only for languages DeepL doesn't have.
 - Some voices, depending on your device, read text aloud through the maker's servers.

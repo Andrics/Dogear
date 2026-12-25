@@ -115,6 +115,26 @@ test('reviews an imported word list until nothing is due', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Known 1' })).toBeVisible()
 })
 
+test('looks a word up in a review when it was saved without a meaning', async ({ page }) => {
+  await begin(page)
+  await page.goto('/#/words')
+  await page.getByLabel('Word list file').setInputFiles({
+    name: 'list.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('term,meaning\nmercado,\n'),
+  })
+  await expect(page.getByText('1 word added')).toBeVisible()
+  await page.goto('/#/review')
+  // There is nothing to go by for typing it, so it's shown instead.
+  await page.getByLabel('How to review').selectOption('type')
+  await page.getByRole('button', { name: 'Show meaning' }).click()
+  await expect(page.locator('.card-meaning')).toHaveText('No meaning saved yet')
+  await page.getByRole('button', { name: 'market', exact: true }).click()
+  await expect(page.locator('.card-meaning')).toHaveText('market')
+  await page.getByRole('button', { name: /Knew it/ }).click()
+  await expect(page.getByRole('heading', { name: '1 reviewed' })).toBeVisible()
+})
+
 test('moves everything to another device with a backup', async ({ page, browser }) => {
   await begin(page)
   await openStory(page)
