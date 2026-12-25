@@ -9,6 +9,8 @@ interface VideosPlugin {
   pick(): Promise<{ uri?: string; name?: string; size?: number }>
   /** Whether the video is still there and may be read, and its size if Android knows it. */
   check(options: { uri: string }): Promise<{ there: boolean; size?: number }>
+  /** Reads a part of the video, as base64. */
+  read(options: { uri: string; start: number; length: number }): Promise<{ data: string }>
   /** Turns the screen on its side, whatever way the phone is held. */
   sideways(options: { on: boolean }): Promise<void>
 }
@@ -175,14 +177,14 @@ export interface VideoSource {
 /** For sending a video. Never asks the person anything. */
 export async function readVideo(video: Video): Promise<VideoSource | Unavailable> {
   if (video.uri) {
-    const { there, size } = await Videos.check({ uri: video.uri })
+    const { uri } = video
+    const { there, size } = await Videos.check({ uri })
     if (!there || !size) return 'gone'
-    const src = Capacitor.convertFileSrc(video.uri)
     return {
       size,
       async read(start, end) {
-        const response = await fetch(src, { headers: { Range: `bytes=${start}-${end - 1}` } })
-        return response.blob()
+        const { data } = await Videos.read({ uri, start, length: end - start })
+        return (await fetch(`data:application/octet-stream;base64,${data}`)).blob()
       },
     }
   }

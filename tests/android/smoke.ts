@@ -140,15 +140,23 @@ try {
     const uri = src.replace(/^.*\/_capacitor_content_\//, 'content://')
     const { Capacitor } = window as unknown as {
       Capacitor: {
-        nativePromise(plugin: string, method: string, options: object): Promise<{ size?: number }>
+        nativePromise(
+          plugin: string,
+          method: string,
+          options: object,
+        ): Promise<{ size?: number; data?: string }>
       }
     }
     const { size } = await Capacitor.nativePromise('Videos', 'check', { uri })
-    const response = await fetch(src, { headers: { Range: 'bytes=1000-2999' } })
-    return { size, part: [...new Uint8Array(await response.arrayBuffer())] }
+    const { data } = await Capacitor.nativePromise('Videos', 'read', {
+      uri,
+      start: 1000,
+      length: 2000,
+    })
+    return { size, data }
   })
   assert.equal(read.size, clip.length)
-  assert.deepEqual(Buffer.from(read.part), clip.subarray(1000, 3000))
+  assert.equal(read.data, clip.subarray(1000, 3000).toString('base64'))
   console.log('Read a part of the video')
   await page.getByRole('button', { name: 'Full screen' }).click()
   await page.locator('.caption').filter({ hasText: 'Un gato' }).waitFor()

@@ -7,6 +7,7 @@ import android.content.res.AssetFileDescriptor;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.OpenableColumns;
+import android.util.Base64;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -14,6 +15,10 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.DataInputStream;
+import java.io.EOFException;
+import java.io.IOException;
+import java.io.InputStream;
 
 /** Remembers where a video is, so it can be played again later without copying it. */
 @CapacitorPlugin(name = "Videos")
@@ -68,6 +73,29 @@ public class VideosPlugin extends Plugin {
         } catch (Exception e) {
             answer.put("there", false);
         }
+        call.resolve(answer);
+    }
+
+    /** Reads a part of a video. The web view's own way to a file can't stop before its end. */
+    @PluginMethod
+    public void read(PluginCall call) {
+        Uri uri = Uri.parse(call.getString("uri", ""));
+        long start = call.getLong("start", 0L);
+        byte[] part = new byte[call.getInt("length", 0)];
+        try (InputStream file = getContext().getContentResolver().openInputStream(uri)) {
+            if (file == null) throw new IOException("No file");
+            for (long left = start; left > 0; ) {
+                long skipped = file.skip(left);
+                if (skipped <= 0) throw new EOFException();
+                left -= skipped;
+            }
+            new DataInputStream(file).readFully(part);
+        } catch (IOException | RuntimeException e) {
+            call.reject("The video can't be read", e);
+            return;
+        }
+        JSObject answer = new JSObject();
+        answer.put("data", Base64.encodeToString(part, Base64.NO_WRAP));
         call.resolve(answer);
     }
 
