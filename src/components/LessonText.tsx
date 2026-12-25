@@ -1,8 +1,9 @@
 import { memo, useRef } from 'react'
 import { language } from '../lib/languages'
+import { savedParts } from '../lib/saved'
 import { newTerm, type Status, type Term, termId, withStatus } from '../lib/terms'
-import { findPhrases, type Sentence } from '../lib/text'
-import { getSettings, getVocabulary, saveTerm, type Vocabulary } from '../store'
+import { findPhrases, type Sentence, type Token } from '../lib/text'
+import { getSettings, getVocabulary, type Settings, saveTerm, type Vocabulary } from '../store'
 import { toastError } from './Toast'
 import type { Selected } from './WordPanel'
 
@@ -42,7 +43,10 @@ export function selectedIn(
   return {
     lang,
     text: range.map((t) => t.text).join(''),
-    parts: range.flatMap((t) => (t.norm ? [t.norm] : [])),
+    parts: savedParts(
+      range.flatMap((t) => (t.norm ? [t.norm] : [])),
+      getVocabulary(),
+    ),
     sentence,
     after: after.map((t) => t.text).join(''),
     ...(translation && { translation }),
@@ -192,6 +196,30 @@ function wordClass(term: Term | undefined): string {
   return term.status >= 1 && term.status <= 4 ? `word s${term.status}` : 'word'
 }
 
+/** The text of a word, with how it is read above it. */
+function written(token: Token, readings: Settings['readings']): React.ReactNode {
+  if (readings === 'romaji' && token.romaji) {
+    return (
+      <ruby>
+        {token.text}
+        <rt lang="ja-Latn">{token.romaji}</rt>
+      </ruby>
+    )
+  }
+  if (readings !== 'furigana' || !token.ruby) return token.text
+  return token.ruby.map(([text, kana], i) =>
+    kana ? (
+      // biome-ignore lint/suspicious/noArrayIndexKey: the parts of a word never move
+      <ruby key={i}>
+        {text}
+        <rt>{kana}</rt>
+      </ruby>
+    ) : (
+      text
+    ),
+  )
+}
+
 export const SentenceText = memo(function SentenceText(props: {
   sentence: Sentence
   first: boolean
@@ -200,13 +228,15 @@ export const SentenceText = memo(function SentenceText(props: {
   to: number
   reading: boolean
   bookmarked?: boolean
+  readings?: Settings['readings']
 }) {
   const { sentence, vocabulary, from, to } = props
   const { tokens } = sentence
   const { unspaced } = language(vocabulary.lang)
   const phrases = findPhrases(tokens, vocabulary.phrases)
 
-  const render = (start: number, end: number) =>
+  /** `whole` is a saved word that the text has in several pieces. */
+  const render = (start: number, end: number, whole?: Term) =>
     tokens.slice(start, end).map((token, offset) => {
       const i = start + offset
       const isSelected = i >= from && i <= to
@@ -217,7 +247,7 @@ export const SentenceText = memo(function SentenceText(props: {
           </span>
         )
       }
-      const term = vocabulary.words.get(token.norm)
+      const term = whole ?? vocabulary.words.get(token.norm)
       return (
         // biome-ignore lint/a11y/useSemanticElements: buttons can't wrap across lines like text
         <span
@@ -229,7 +259,7 @@ export const SentenceText = memo(function SentenceText(props: {
           data-t={i}
           title={term?.meaning || undefined}
         >
-          {token.text}
+          {written(token, props.readings ?? 'none')}
         </span>
       )
     })
@@ -254,6 +284,7 @@ export const SentenceText = memo(function SentenceText(props: {
   }
   let at = 0
   for (const { start, end, phrase } of phrases) {
+    if (end - start === 1) continue
     add(at, start)
     const learning = phrase.status >= 1 && phrase.status <= 4
     out.push(
@@ -262,7 +293,7 @@ export const SentenceText = memo(function SentenceText(props: {
         className={learning ? 'phrase learning' : 'phrase'}
         title={phrase.meaning || undefined}
       >
-        {render(start, end)}
+        {render(start, end, phrase.parts.length === 1 ? phrase : undefined)}
       </span>,
     )
     at = end

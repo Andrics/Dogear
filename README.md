@@ -17,6 +17,7 @@ Dogear is free and open source. There is no Dogear account, no subscription and 
 - **Save words and sentences.** Any word, phrase or whole sentence can become a card to review, with its meaning.
 - **Look words up in place.** Definitions come from Wiktionary or a dictionary you download, sentence translations from MyMemory, or from DeepL with your own key.
 - **Download dictionaries.** Get one for each language you want, inside the app, and look words up without internet. Japanese comes with kana and Chinese with pinyin. No dictionary is included, so the app stays small, and removing one frees its space.
+- **Read Japanese.** One more download finds whole words in Japanese lessons and shows furigana or romaji above them.
 - **Listen.** Your device reads lessons aloud sentence by sentence. If you have a recording, add it. With subtitles, the text follows the audio.
 - **Watch.** Open a video from your device with its subtitles. They scroll along below it, or show as captions on the full screen. Tap a word to look it up, or drag over several to translate them. The video plays from where it is, so it takes no extra space, unless you choose to sync it.
 - **Make subtitles.** If a video or a recording has none, paste its text and tap as each line starts, or type the lines as you listen. You can fix, split and move lines, and save them as an SRT file for any player.

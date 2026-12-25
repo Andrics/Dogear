@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { begin, openStory, word } from './helpers'
+import { begin, choose, openStory, wav, word } from './helpers'
 
 test.beforeEach(({ page }) => {
   // Any uncaught error fails the test that caused it.
@@ -217,26 +217,6 @@ test('reads the lesson aloud, one sentence at a time, until paused', async ({ pa
   expect(await said()).toHaveLength(2)
 })
 
-/** A silent recording. */
-function wav(seconds: number): Buffer {
-  const rate = 8000
-  const data = Buffer.alloc(rate * seconds, 128)
-  const head = Buffer.alloc(44)
-  head.write('RIFF', 0)
-  head.writeUInt32LE(36 + data.length, 4)
-  head.write('WAVEfmt ', 8)
-  head.writeUInt32LE(16, 16)
-  head.writeUInt16LE(1, 20)
-  head.writeUInt16LE(1, 22)
-  head.writeUInt32LE(rate, 24)
-  head.writeUInt32LE(rate, 28)
-  head.writeUInt16LE(1, 32)
-  head.writeUInt16LE(8, 34)
-  head.write('data', 36)
-  head.writeUInt32LE(data.length, 40)
-  return Buffer.concat([head, data])
-}
-
 test('follows a recording with the subtitles', async ({ page }) => {
   await begin(page)
   await page.goto('/#/import')
@@ -247,7 +227,7 @@ test('follows a recording with the subtitles', async ({ page }) => {
       '1\n00:00:00,000 --> 00:00:04,000\nBuenos días.\n\n2\n00:00:05,000 --> 00:00:09,000\nHasta luego.\n',
     ),
   })
-  await page.getByLabel('Audio, if you have it').setInputFiles({
+  await choose(page, 'Choose audio', {
     name: 'serie.wav',
     mimeType: 'audio/wav',
     buffer: wav(10),

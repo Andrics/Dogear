@@ -2,8 +2,10 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { setBackHandler } from '../back'
 import { Icon } from '../components/Icon'
+import { chooseAudio } from '../components/MediaField'
 import { toast, toastError } from '../components/Toast'
 import { Missing, useOpened } from '../components/VideoSource'
+import { useStoredVideo } from '../components/VideoSync'
 import { WithLesson } from '../components/WithLesson'
 import { db, type Lesson, type Video } from '../db'
 import { clock } from '../lib/cues'
@@ -23,7 +25,8 @@ import {
 } from '../lib/subtitles'
 import { saveFile } from '../platform'
 import { stopSpeaking } from '../speech'
-import { addLessons, updateLesson } from '../store'
+import { addLessons, attachRecording, updateLesson } from '../store'
+import { attachVideo, chooseVideo } from '../videos'
 
 /** Makes and changes subtitles for the video or the recording of a lesson. */
 export function Subtitles({ id }: { id: string }) {
@@ -92,6 +95,7 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
   const { lesson, video, recording } = props
   const { lang } = lesson
   const { opened, open, src } = useSource(lesson, recording)
+  const inDropbox = !!useStoredVideo(lesson.id)
   const player = useRef<HTMLVideoElement>(null)
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
@@ -269,7 +273,7 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
             src={src}
             playsInline
             preload="auto"
-            aria-label="Video"
+            aria-label={recording ? 'Recording' : 'Video'}
             onClick={toggle}
             onLoadedMetadata={(e) => {
               setLength(e.currentTarget.duration)
@@ -284,7 +288,25 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
             onError={() => setProblem(true)}
           />
         )}
-        {!canPlay && opened && !recording && (
+        {!video && (recording ? problem : !inDropbox) && (
+          <NoMedia
+            problem={problem}
+            onAudio={async () => {
+              const chosen = await chooseAudio()
+              if (!chosen) return
+              setProblem(false)
+              await attachRecording(lesson.id, chosen)
+            }}
+            onVideo={async () => {
+              const chosen = await chooseVideo()
+              if (!chosen) return
+              setProblem(false)
+              await attachVideo(lesson.id, chosen)
+              await open()
+            }}
+          />
+        )}
+        {!canPlay && opened && (video || (inDropbox && !recording)) && (
           <Missing
             lessonId={lesson.id}
             video={video}
@@ -296,7 +318,7 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
           />
         )}
         {canPlay && (
-          <section className="controls" aria-label="Video controls">
+          <section className="controls" aria-label="Player controls">
             <button
               type="button"
               className="round primary"
@@ -349,7 +371,7 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
           {!current && (
             <span lang="en" className="hint">
               {lines.length === 0
-                ? 'Play the video, and press Add a line when someone speaks.'
+                ? 'Press play, and then Add a line when someone speaks.'
                 : 'Every line is timed. Pick one below to change it.'}
             </span>
           )}
@@ -442,6 +464,33 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
         ))}
       </ol>
     </main>
+  )
+}
+
+/** Shown when there is nothing to play yet, or the recording can't be played. */
+function NoMedia(props: {
+  problem: boolean
+  onAudio: () => Promise<void>
+  onVideo: () => Promise<void>
+}) {
+  return (
+    <div className="missing">
+      <p>
+        {props.problem
+          ? "Dogear can't play this recording here. MP3 and M4A files work almost everywhere."
+          : "This lesson's audio or video isn't on this device. Choose it to time the lines."}
+      </p>
+      <div className="panel-row">
+        <button type="button" onClick={() => props.onAudio().catch(toastError)}>
+          <Icon name="sound" />
+          Choose audio
+        </button>
+        <button type="button" onClick={() => props.onVideo().catch(toastError)}>
+          <Icon name="video" />
+          Choose a video
+        </button>
+      </div>
+    </div>
   )
 }
 

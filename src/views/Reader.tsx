@@ -41,7 +41,7 @@ import { useStudyTime } from '../studytime'
 
 export function Reader({ id }: { id: string }) {
   return (
-    <WithLesson id={id}>
+    <WithLesson id={id} split>
       {(lesson, vocabulary) => <LessonReader key={id} lesson={lesson} vocabulary={vocabulary} />}
     </WithLesson>
   )
@@ -435,7 +435,13 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
     return (
       <main className="page">
         <h1>{lesson.title}</h1>
-        <p>This lesson has no text.</p>
+        <p>This lesson has no text yet.</p>
+        {hasRecording && (
+          <a className="button primary" href={`#/subtitles/${lesson.id}`}>
+            <Icon name="captions" />
+            Make subtitles
+          </a>
+        )}
       </main>
     )
   }
@@ -482,7 +488,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
             open={menu === 'options'}
             onOpen={showOptions}
           >
-            <ReaderOptions />
+            <ReaderOptions lang={lang} />
           </HeadMenu>
           {!hasRecording && (
             <button type="button" className="listen" onClick={toggleReading}>
@@ -532,6 +538,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
                     {...selectedTokens(selection, sentence)}
                     reading={reading === sentence.index}
                     bookmarked={bookmarked.has(sentence.index)}
+                    readings={lang === 'ja' ? settings.readings : 'none'}
                   />
                 ))}
               </p>
