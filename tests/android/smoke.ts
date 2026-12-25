@@ -291,13 +291,14 @@ try {
     await wait(500)
   }
   await device.screenshot({ path: `${shots}/update-allowed.png` })
-  // The first press can get lost while the switch is still being drawn.
-  const confirm = /want to update this app/
-  for (let i = 0; i < 3; i++) {
+  // The first press can get lost while the switch is still being drawn. One too many would close
+  // the question that comes next.
+  for (let i = 0; i < 4; i++) {
     await device.shell('input keyevent KEYCODE_BACK')
-    if (await onScreen(confirm, 10).catch(() => null)) break
+    await wait(1000)
+    if (!(await onScreen(/^Allow from this source$/, 2).catch(() => null))) break
   }
-  await onScreen(confirm)
+  await onScreen(/want to update this app/, 90)
   await device.screenshot({ path: `${shots}/update-confirm.png` })
   await tapOnScreen(/^Update$/)
   await tapOnScreen(/^Open$/, 120)
