@@ -205,3 +205,72 @@ test('bookmarks a place, and goes back to it later and from another page', async
   await page.getByRole('button', { name: /^Remove the bookmark at La casam/ }).click()
   await expect(page.locator('.bookmarked')).toHaveCount(0)
 })
+
+test('a finger selects words sideways, and still scrolls up and down', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'needs a touch screen')
+  await begin(page)
+  await openStory(page)
+  const touch = await page.context().newCDPSession(page)
+  const swipe = async (points: { x: number; y: number }[]) => {
+    for (const [i, point] of points.entries()) {
+      const type = i === 0 ? 'touchStart' : 'touchMove'
+      await touch.send('Input.dispatchTouchEvent', { type, touchPoints: [point] })
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  const middle = async (text: string) => {
+    const box = await word(page, text).boundingBox()
+    if (!box) throw new Error(`${text} is not shown`)
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  const [from, to] = [await middle('Todos'), await middle('sábados')]
+  await swipe(
+    [0, 0.2, 0.4, 0.6, 0.8, 1].map((k) => ({ x: from.x + (to.x - from.x) * k, y: from.y })),
+  )
+  await expect(page.locator('.panel h2')).toHaveText('Todos los sábados')
+  await expect(page.locator('.panel')).toBeVisible()
+  await page.getByRole('button', { name: 'Close' }).click()
+
+  const start = { x: to.x, y: 600 }
+  await swipe([0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => ({ x: start.x, y: start.y - k * 40 })))
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(50)
+  await expect(page.locator('.text .selected')).toHaveCount(0)
+})
+
+test('keeps the place in a lesson that was split into sentences differently before', async ({
+  page,
+}) => {
+  await begin(page)
+  await paste(
+    page,
+    Array.from({ length: 60 }, (_, i) => `Frase ${'larga '.repeat(9)}${i}.`).join('\n'),
+  )
+  const id = page.url().split('/').at(-1) as string
+  await page.goto('/#/library')
+  // As if it had been made of twice as many sentences.
+  await page.evaluate(
+    (id) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('dogear')
+        open.onsuccess = () => {
+          const store = open.result.transaction('lessons', 'readwrite').objectStore('lessons')
+          const read = store.get(id)
+          read.onsuccess = () => {
+            const change = { sentences: 120, position: 80, bookmarks: [{ sentence: 100, at: 1 }] }
+            const write = store.put({ ...read.result, ...change })
+            write.onsuccess = () => resolve()
+            write.onerror = () => reject(write.error)
+          }
+        }
+      }),
+    id,
+  )
+  await page.reload()
+  await page.getByRole('link', { name: 'Texto', exact: true }).click()
+  // Sentence 40 of 60, at 16 to a page.
+  await expect(page.getByText('Page 3 of 4')).toBeVisible()
+  await expect(page.getByRole('button', { name: /bookmark on page 4/ })).toBeVisible()
+})
