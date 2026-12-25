@@ -1,9 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { AudioField, VideoField, withoutType } from '../components/MediaField'
 import { toast, toastError } from '../components/Toast'
 import { db, type Lesson } from '../db'
+import { isEdited } from '../lib/edition'
 import { type ImportedFile, importFile } from '../lib/importers'
 import { language } from '../lib/languages'
 import { buildLesson } from '../lib/lesson'
@@ -11,6 +12,7 @@ import { cleanText } from '../lib/text'
 import { accept } from '../platform'
 import { go, useRoute } from '../router'
 import { addLessons, useSettings } from '../store'
+import { swap } from '../swap'
 import { attachVideo, type ChosenVideo, droppedVideo, isVideo } from '../videos'
 
 /** Adds lessons, or edits one when the address names it. */
@@ -21,9 +23,49 @@ export function Import() {
   return <ImportForm key={id} lesson={lesson} />
 }
 
+/** What becomes of the subtitle timing when a lesson gets this text. */
+function timingFor(lesson: Lesson | null, source: string, timed: boolean) {
+  const text = cleanText(source)
+  const changed = !!lesson && text !== lesson.text
+  const edited = !!lesson && isEdited(lesson, { text, lang: lesson.lang })
+  const sameLines = !!lesson && text.split('\n').length === lesson.text.split('\n').length
+  const carried = sameLines && !timed ? lesson.cues : undefined
+  return { changed, edited, carried, fits: edited, lost: !!lesson?.cues && !timed && !carried }
+}
+
+/** How long a chosen file plays, in seconds. Null until that is known, or when it can't be. */
+function useLength(recording: File | null, video: ChosenVideo | null): number | null {
+  const [length, setLength] = useState<number | null>(null)
+  useEffect(() => {
+    let left = false
+    setLength(null)
+    const find = async () => {
+      const file = recording ?? video?.file ?? (await video?.handle?.getFile())
+      if (!file || left) return
+      const src = URL.createObjectURL(file)
+      const player = document.createElement('video')
+      player.preload = 'metadata'
+      player.onloadedmetadata = () => {
+        if (!left && Number.isFinite(player.duration)) setLength(player.duration)
+        URL.revokeObjectURL(src)
+      }
+      player.onerror = () => URL.revokeObjectURL(src)
+      player.src = src
+    }
+    // Only for a hint, so a file that can't be read here just gets none.
+    find().catch(() => {})
+    return () => {
+      left = true
+    }
+  }, [recording, video])
+  return length
+}
+
 function ImportForm({ lesson }: { lesson: Lesson | null }) {
   const { lang } = useSettings()
   const { name } = language(lang)
+  /** The lesson as it was opened. Another device may change it in the meantime. */
+  const [seen] = useState(lesson)
   const [title, setTitle] = useState(lesson?.title ?? '')
   const [text, setText] = useState(lesson?.text ?? '')
   const [file, setFile] = useState<ImportedFile | null>(null)
@@ -33,6 +75,20 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
   const [over, setOver] = useState(false)
   const book = file && file.lessons.length > 1 ? file : null
   const cues = file?.lessons[0]?.cues
+  const media = useLiveQuery(
+    async () =>
+      seen && {
+        audio: (await db.recordings.get(seen.id))?.name,
+        video: (await db.videos.get(seen.id))?.name,
+      },
+    [seen],
+  )
+  const typed = useDeferredValue(text)
+  const timing = useMemo(() => timingFor(seen, typed, !!cues), [seen, typed, cues])
+  const [keepTiming, setKeepTiming] = useState<boolean | null>(null)
+  const chosenFile = recording ?? video
+  const lengthened = useLength(recording, video)
+  const lastLine = Math.max(0, ...(seen?.cues?.map((c) => c.end) ?? []))
   const canMake = !lesson && !book && !cues && !!(recording || video)
   /** A recording alone has nothing to read yet. */
   const onlyMake = canMake && !video && !text.trim()
@@ -49,7 +105,16 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
     }
     try {
       const imported = importFile(chosen.name, new Uint8Array(await chosen.arrayBuffer()))
+      if (seen && imported.lessons.length > 1) {
+        throw new Error(
+          'This file has several chapters, and a lesson holds only one. Add it as a new book instead.',
+        )
+      }
       setFile(imported)
+      if (seen) {
+        setText(imported.lessons[0]?.text ?? '')
+        return
+      }
       const only = imported.lessons.length === 1 ? imported.lessons[0] : undefined
       setTitle(only ? imported.course || only.title : (imported.course ?? ''))
       setText(only?.text ?? '')
@@ -73,17 +138,18 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
         go('library')
         return
       }
-      if (lesson) {
-        const same = cleanText(text) === lesson.text
-        const changed = same
-          ? { ...lesson, title: title.trim() || lesson.title, updatedAt: Date.now() }
-          : buildLesson({ title, text }, lang, {
-              id: lesson.id,
-              course: lesson.course,
-              order: lesson.order,
-              createdAt: lesson.createdAt,
-            })
-        await addLessons([changed], recording ?? undefined)
+      if (seen) {
+        const { carried, fits } = timingFor(seen, text, !!cues)
+        const newText = cleanText(text) !== seen.text
+        const timed = cues ?? ((keepTiming ?? fits) ? carried : undefined)
+        const retimed = !!cues || (!!seen.cues && !timed)
+        const change = {
+          ...(title.trim() !== seen.title && { title: title.trim() }),
+          ...((newText || retimed) && { text, ...(timed && { cues: timed }) }),
+          ...(recording && { recording }),
+          ...(video && { video }),
+        }
+        if (Object.keys(change).length > 0) await swap(seen, change)
         go('library')
         return
       }
@@ -109,36 +175,36 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
           void save()
         }}
       >
-        {!lesson && (
-          <label
-            className={`drop ${over ? 'over' : ''}`}
-            onDragOver={(e) => {
-              e.preventDefault()
-              setOver(true)
-            }}
-            onDragLeave={() => setOver(false)}
-            onDrop={(e) => {
-              e.preventDefault()
-              setOver(false)
-              const file = e.dataTransfer.files[0]
-              if (file && isVideo(file)) droppedVideo(e.dataTransfer).then(setVideo, toastError)
-              else void open(file)
-            }}
-          >
-            <strong>Open a file</strong>
-            <span className="hint">
-              E-book (EPUB), subtitles (SRT, VTT), text or a saved web page
-            </span>
-            <input
-              type="file"
-              className="sr-only"
-              accept={accept(
-                '.epub,.srt,.vtt,.txt,.md,.html,.htm,.xhtml,text/*,application/epub+zip,application/x-subrip',
-              )}
-              onChange={(e) => void open(e.target.files?.[0])}
-            />
-          </label>
-        )}
+        <label
+          className={`drop ${over ? 'over' : ''}`}
+          onDragOver={(e) => {
+            e.preventDefault()
+            setOver(true)
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setOver(false)
+            const file = e.dataTransfer.files[0]
+            if (file && isVideo(file)) droppedVideo(e.dataTransfer).then(setVideo, toastError)
+            else void open(file)
+          }}
+        >
+          <strong>{seen ? 'Replace the text with a file' : 'Open a file'}</strong>
+          <span className="hint">
+            {seen
+              ? 'Subtitles (SRT, VTT), text or a saved web page'
+              : 'E-book (EPUB), subtitles (SRT, VTT), text or a saved web page'}
+          </span>
+          <input
+            type="file"
+            className="sr-only"
+            accept={accept(
+              '.epub,.srt,.vtt,.txt,.md,.html,.htm,.xhtml,text/*,application/epub+zip,application/x-subrip',
+            )}
+            onChange={(e) => void open(e.target.files?.[0])}
+          />
+        </label>
 
         <label className="field">
           <span>{book ? 'Book title' : 'Title'}</span>
@@ -174,9 +240,34 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
                 onChange={(e) => setText(e.target.value)}
               />
             </label>
-            <AudioField label="Audio, if you have it" chosen={recording} onChange={setRecording} />
-            {!lesson && (
-              <VideoField label="Video, if you have it" chosen={video} onChange={setVideo} />
+            <AudioField
+              label={media?.audio ? 'Audio' : 'Audio, if you have it'}
+              chosen={recording}
+              current={media?.audio}
+              onChange={setRecording}
+            />
+            <VideoField
+              label={media?.video ? 'Video' : 'Video, if you have it'}
+              chosen={video}
+              current={media?.video}
+              onChange={setVideo}
+            />
+            {timing.carried && (timing.changed || chosenFile) && (
+              <label className="setting">
+                <span>
+                  Keep the subtitle timing
+                  <small>
+                    {chosenFile && lengthened !== null && lengthened + 1 < lastLine
+                      ? `${chosenFile.name} ends before the last line does, so the timing doesn't fit all of it.`
+                      : 'Leave this on if every line is still spoken at the same moment. You can correct it under Edit subtitles.'}
+                  </small>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={keepTiming ?? timing.fits}
+                  onChange={(e) => setKeepTiming(e.target.checked)}
+                />
+              </label>
             )}
             {canMake && (
               <p className="hint">
@@ -187,9 +278,13 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
           </>
         )}
 
-        {lesson && cleanText(text) !== lesson.text && (
+        {timing.changed && (
           <p className="hint">
-            Changing the text starts this lesson from its first page. Your words are kept.
+            {timing.edited
+              ? 'You stay at the same place, and bookmarks stay with their sentences.'
+              : 'This is a different text, so it starts from its first page, and bookmarks in the old one go away.'}{' '}
+            {timing.lost && 'The subtitle timing goes away too, because the lines are different. '}
+            Your words and saved sentences are kept.
           </p>
         )}
         <div className="panel-row">

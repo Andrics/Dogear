@@ -9,8 +9,8 @@ import { useStoredVideo } from '../components/VideoSync'
 import { WithLesson } from '../components/WithLesson'
 import { db, type Lesson, type Video } from '../db'
 import { clock } from '../lib/cues'
+import { markOf } from '../lib/edition'
 import { language } from '../lib/languages'
-import { buildLesson } from '../lib/lesson'
 import {
   addAt,
   endAt,
@@ -25,7 +25,8 @@ import {
 } from '../lib/subtitles'
 import { saveFile } from '../platform'
 import { stopSpeaking } from '../speech'
-import { addLessons, attachRecording, updateLesson } from '../store'
+import { attachRecording } from '../store'
+import { KEPT_OTHER, swapContent } from '../swap'
 import { attachVideo, chooseVideo } from '../videos'
 
 /** Makes and changes subtitles for the video or the recording of a lesson. */
@@ -70,27 +71,6 @@ function useSource(lesson: Lesson, recording: Blob | null) {
   }
 }
 
-/** Stores the lines, as they are, in the lesson. */
-async function store(id: string, lines: Line[]) {
-  const lesson = await db.lessons.get(id)
-  if (!lesson) return
-  const { text, cues } = toLesson(lines)
-  if (text === lesson.text) {
-    if (JSON.stringify(cues) !== JSON.stringify(lesson.cues)) await updateLesson(id, { cues })
-    return
-  }
-  const { title, lang, course, order, createdAt, openedAt, furthest, finishedAt } = lesson
-  const changed = buildLesson({ title, text, ...(cues && { cues }) }, lang, {
-    id,
-    course,
-    order,
-    createdAt,
-    openedAt,
-    finishedAt,
-  })
-  await addLessons([{ ...changed, furthest: Math.min(furthest, changed.sentences) }])
-}
-
 function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | null }) {
   const { lesson, video, recording } = props
   const { lang } = lesson
@@ -115,11 +95,24 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
 
   const latest = useRef(lines)
   const unsaved = useRef(false)
-  const save = useCallback(async () => {
-    if (!unsaved.current) return
+  /** The lesson as it was opened, and what it had after the last time the lines were stored. */
+  const seen = useRef(lesson)
+  const stored = useRef(markOf(lesson))
+  const saving = useRef(Promise.resolve())
+  const save = useCallback(() => {
+    if (!unsaved.current) return saving.current
     unsaved.current = false
-    await store(lesson.id, latest.current)
-  }, [lesson.id])
+    // One after the other, since each has to know what the one before it stored.
+    saving.current = saving.current
+      .catch(() => {})
+      .then(async () => {
+        const { text, cues } = toLesson(latest.current)
+        const { mark, keptOther } = await swapContent(seen.current, { text, cues }, stored.current)
+        stored.current = mark
+        if (keptOther) toast(KEPT_OTHER)
+      })
+    return saving.current
+  }, [])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: waits until the changes stop
   useEffect(() => {

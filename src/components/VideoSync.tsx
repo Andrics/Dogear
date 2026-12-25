@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { db, type Lesson } from '../db'
 import { megabytes } from '../dictionaries'
 import { useSettings } from '../store'
-import { setVideoSync, useSyncStatus, useVideoStatus } from '../sync'
+import { settleVideo, setVideoSync, useSyncStatus, useVideoStatus } from '../sync'
 import { wantsVideo } from '../sync/videos'
 import { openVideo } from '../videos'
 import { toastError } from './Toast'
@@ -30,10 +30,22 @@ export function VideoSyncSwitch({ lesson, filmed }: { lesson: Lesson; filmed: bo
   const stored = useStoredVideo(lesson.id)
   /** Shown until the choice is stored. */
   const [chosen, setChosen] = useState<boolean | null>(null)
+  const clash = useLiveQuery(async () => (await db.videos.get(lesson.id))?.clash, [lesson.id])
   if (!connected || !(filmed || stored)) return null
   const own = lesson.videoSync?.on ?? null
   return (
     <div className="video-sync">
+      {clash && wantsVideo(lesson, syncVideos) && (
+        <>
+          <p>Another device has a different video for this lesson. Which one should all have?</p>
+          <button type="button" onClick={() => settleVideo(lesson.id, 'mine').catch(toastError)}>
+            The one on this device
+          </button>
+          <button type="button" onClick={() => settleVideo(lesson.id, 'theirs').catch(toastError)}>
+            The one from the other device
+          </button>
+        </>
+      )}
       <label className="setting">
         <span>Sync this video{stored && ` (${megabytes(stored.size)})`}</span>
         <input

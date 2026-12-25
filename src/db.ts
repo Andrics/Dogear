@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type { Bookmark } from './lib/bookmarks'
 import type { Lookup } from './lib/dictionary'
+import type { Edition } from './lib/edition'
 import type { Cue } from './lib/importers'
 import type { Activity } from './lib/progress'
 import type { SentenceCard } from './lib/sentences'
@@ -40,12 +41,16 @@ export interface Lesson {
    */
   videoSync?: { on: boolean | null; at: number }
   bookmarks?: Bookmark[]
+  /** Which changes of the text and its timing are in this copy. Missing until one is made. */
+  edition?: Edition
 }
 
 export interface Recording {
   lessonId: string
   name: string
   blob: Blob
+  /** Another device replaced the text by a different one since this was added. */
+  outdated?: true
 }
 
 /** Where a lesson's video is on this device. Only a video that came in by syncing is a copy. */
@@ -58,6 +63,12 @@ export interface Video {
   chosenAt?: number
   /** The synced version that this is the same as. */
   synced?: string
+  /** The synced version that this one was chosen to replace. */
+  replaces?: string
+  /** A synced version from another device that competes with this one. The person decides. */
+  clash?: string
+  /** As in a recording. */
+  outdated?: true
   /** Set when the video is kept in `videoParts`, under this name, instead of in a file. */
   copy?: string
   /** Where watching stopped, in seconds. */

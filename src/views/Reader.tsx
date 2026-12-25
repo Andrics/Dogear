@@ -13,6 +13,7 @@ import {
   setStage,
   WordArea,
 } from '../components/LessonText'
+import { Outdated } from '../components/Outdated'
 import { ReaderOptions } from '../components/ReaderOptions'
 import { Recorder, type RecorderHandle } from '../components/Recorder'
 import { toast, toastError } from '../components/Toast'
@@ -33,16 +34,21 @@ import {
   markOpened,
   setBookmark,
   undoMarkKnown,
-  updateLesson,
+  updatePlace,
   useSettings,
   type Vocabulary,
 } from '../store'
 import { useStudyTime } from '../studytime'
 
+/** Another device may replace the text while it's open. Everything selected in it is gone then. */
+const contentKey = (lesson: Lesson) => `${lesson.id} ${lesson.edition?.mark}`
+
 export function Reader({ id }: { id: string }) {
   return (
     <WithLesson id={id} split>
-      {(lesson, vocabulary) => <LessonReader key={id} lesson={lesson} vocabulary={vocabulary} />}
+      {(lesson, vocabulary) => (
+        <LessonReader key={contentKey(lesson)} lesson={lesson} vocabulary={vocabulary} />
+      )}
     </WithLesson>
   )
 }
@@ -50,6 +56,8 @@ export function Reader({ id }: { id: string }) {
 function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Vocabulary }) {
   const settings = useSettings()
   const { lang, text } = lesson
+  /** Places are only stored while the lesson still has this text. */
+  const seen = useMemo(() => ({ id: lesson.id, text }), [lesson.id, text])
   const paragraphs = useMemo(() => parseText(text, lang), [text, lang])
   const pages = useMemo(() => paginate(paragraphs), [paragraphs])
   const pageIndex = pageOf(pages, lesson.position)
@@ -102,7 +110,10 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
     if (before === all.length || before === 0) return
     const move = (place: number) => Math.round((place / before) * all.length)
     db.lessons
-      .update(lesson.id, {
+      .where('id')
+      .equals(lesson.id)
+      .and((now) => now.text === text && now.sentences === before)
+      .modify({
         sentences: all.length,
         position: move(lesson.position),
         furthest: move(lesson.furthest),
@@ -111,7 +122,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
         }),
       })
       .catch(toastError)
-  }, [all, lesson])
+  }, [all, lesson, text])
 
   const norms = useMemo(
     () =>
@@ -139,10 +150,10 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
       setOffer(false)
       setSelection(selected)
       setCarried(null)
-      await updateLesson(lesson.id, { position: next.start })
+      if (!(await updatePlace(seen, { position: next.start }))) return
       top.current?.scrollIntoView({ block: 'start' })
     },
-    [lesson.id, pages],
+    [pages, seen],
   )
 
   /** Counts the page as read. Reading it again later adds nothing. */
@@ -150,17 +161,19 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
     async (index: number) => {
       const done = pages[index]
       if (!done) return
-      const current = await db.lessons.get(lesson.id)
-      const furthest = current?.furthest ?? 0
-      if (done.end <= furthest) return
+      let furthest = 0
+      const further = await updatePlace(seen, (now) => {
+        furthest = now.furthest
+        return done.end > furthest ? { furthest: done.end } : null
+      })
+      if (!further) return
       const words = done.paragraphs
         .flatMap((p) => p.sentences)
         .filter((s) => s.index >= furthest)
         .reduce((n, s) => n + s.words, 0)
-      await updateLesson(lesson.id, { furthest: done.end })
       await count(lang, 'read', words)
     },
-    [lang, lesson.id, pages],
+    [lang, pages, seen],
   )
 
   const turnPage = async (markRest: boolean) => {
@@ -176,7 +189,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
     await finishPage(pageIndex)
     if (pageIndex + 1 < pages.length) await showPage(pageIndex + 1)
     else {
-      await updateLesson(lesson.id, { finishedAt: Date.now(), position: 0 })
+      await updatePlace(seen, { finishedAt: Date.now(), position: 0 })
       if (!markRest || newWords.length === 0) toast('Lesson finished')
       go('library')
     }
@@ -203,7 +216,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
 
   const changeBookmark = (sentence: number, on: boolean) => {
     setOffer(false)
-    setBookmark(lesson.id, sentence, on).catch(toastError)
+    setBookmark(seen, sentence, on).catch(toastError)
   }
 
   const openBookmark = (sentence: number) => {
@@ -499,6 +512,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
         </div>
       </header>
 
+      <Outdated lessonId={lesson.id} kind="audio" />
       <div className="reader-body">
         <article className="sheet">
           <span className="fold" aria-hidden="true" />

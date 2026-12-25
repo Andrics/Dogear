@@ -1,5 +1,14 @@
 import type { AppDatabase, Lesson, Tombstone } from '../db'
 import { mergeBookmarks } from './bookmarks'
+import {
+  type Edition,
+  isEdited,
+  isSameContent,
+  otherVersion,
+  otherVersionId,
+  sameEdition,
+  settle,
+} from './edition'
 import { isMemory } from './memory'
 import type { Activity } from './progress'
 import { type SentenceCard, sentenceId } from './sentences'
@@ -45,6 +54,15 @@ const text = (v: unknown): v is string => typeof v === 'string'
 const number = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every(text)
 
+const isEdition = (v: Partial<Edition> | null) =>
+  !!v &&
+  text(v.mark) &&
+  number(v.at) &&
+  strings(v.replaced) &&
+  typeof v.versions === 'object' &&
+  v.versions !== null &&
+  Object.values(v.versions).every(number)
+
 function isLesson(v: Partial<Lesson> | null): v is Lesson {
   return (
     !!v &&
@@ -59,7 +77,8 @@ function isLesson(v: Partial<Lesson> | null): v is Lesson {
     (v.cues === undefined ||
       (Array.isArray(v.cues) && v.cues.every((c) => number(c?.start) && number(c?.end)))) &&
     (v.videoSync === undefined ||
-      (number(v.videoSync?.at) && [true, false, null].includes(v.videoSync.on)))
+      (number(v.videoSync?.at) && [true, false, null].includes(v.videoSync.on))) &&
+    (v.edition === undefined || isEdition(v.edition))
   )
 }
 
@@ -138,28 +157,46 @@ export function parseBackup(source: string): Backup {
 }
 
 /**
- * Two copies of one lesson. The latest change wins, except that opening a lesson,
- * reading further or changing a bookmark on either device always counts.
+ * Two copies of one lesson. The text and its timing are settled on their own, see `settle`.
+ * For the rest the latest change wins, except that opening a lesson, reading further or
+ * changing a bookmark on either device always counts.
  */
-function mergeLesson(mine: Lesson, theirs: Lesson): Lesson {
-  const winner = theirs.updatedAt > mine.updatedAt ? theirs : mine
-  const merged = {
-    ...winner,
+function mergeLesson(mine: Lesson, theirs: Lesson): { merged: Lesson; lost?: Lesson } {
+  const { winner, edition, lost } = settle(mine, theirs)
+  const latest = theirs.updatedAt > mine.updatedAt ? theirs : mine
+  // A place in one text means nothing in another, so it only comes along with its own text.
+  const sameText = mine.text === theirs.text
+  const { cues: _c, translations: _t, edition: _e, ...rest } = sameText ? latest : winner
+  const { cues, translations } = winner
+  const merged: Lesson = {
+    ...rest,
+    ...(cues && { cues }),
+    ...(translations && { translations }),
+    ...(edition && { edition }),
     createdAt: Math.min(mine.createdAt, theirs.createdAt),
     openedAt: Math.max(mine.openedAt, theirs.openedAt),
   }
   const choice =
     (theirs.videoSync?.at ?? 0) > (mine.videoSync?.at ?? 0) ? theirs.videoSync : mine.videoSync
   if (choice) merged.videoSync = choice
-  if (mine.text === theirs.text) {
+  if (sameText) {
     merged.furthest = Math.max(mine.furthest, theirs.furthest)
     merged.finishedAt = Math.max(mine.finishedAt, theirs.finishedAt)
     if (mine.bookmarks || theirs.bookmarks) {
       merged.bookmarks = mergeBookmarks(mine.bookmarks, theirs.bookmarks)
     }
   }
-  return merged
+  // Older versions of the app only take what has a later time than their own.
+  merged.updatedAt = Math.max(mine.updatedAt, theirs.updatedAt)
+  const outdone = [mine, theirs].some(
+    (l) => l.updatedAt === merged.updatedAt && !sameContent(l, merged),
+  )
+  if (outdone) merged.updatedAt++
+  return { merged, ...(lost?.text && { lost }) }
 }
+
+const sameContent = (a: Lesson, b: Lesson) =>
+  sameEdition(a.edition, b.edition) && isSameContent(a, b)
 
 function sameLesson(a: Lesson, b: Lesson): boolean {
   return (
@@ -169,8 +206,24 @@ function sameLesson(a: Lesson, b: Lesson): boolean {
     a.furthest === b.furthest &&
     a.finishedAt === b.finishedAt &&
     a.videoSync?.at === b.videoSync?.at &&
-    JSON.stringify(mergeBookmarks(a.bookmarks)) === JSON.stringify(mergeBookmarks(b.bookmarks))
+    JSON.stringify(mergeBookmarks(a.bookmarks)) === JSON.stringify(mergeBookmarks(b.bookmarks)) &&
+    sameContent(a, b)
   )
+}
+
+/**
+ * After a text was replaced by syncing, looks after the audio and video of the old one, which
+ * are only on this device.
+ */
+async function keepMedia(db: AppDatabase, before: Lesson, after: Lesson, copy?: Lesson) {
+  const lessonId = before.id
+  const recording = await db.recordings.get(lessonId)
+  if (recording && copy && (await db.recordings.where('lessonId').equals(copy.id).count()) === 0) {
+    await db.recordings.put({ ...recording, lessonId: copy.id })
+  }
+  if (!before.text || isEdited(before, after)) return
+  if (recording) await db.recordings.put({ ...recording, outdated: true })
+  await db.videos.update(lessonId, { outdated: true })
 }
 
 /**
@@ -201,13 +254,24 @@ export async function mergeBackup(db: AppDatabase, backup: Backup): Promise<Merg
           item.updatedAt > (graves.get(`${kind}:${item.id}`) ?? -1),
       )
 
+    /** Contents that lost their place, each as a lesson of its own. */
+    const saved: Lesson[] = []
+    const replaced: [before: Lesson, after: Lesson][] = []
     const newLessons = backup.lessons.flatMap((theirs) => {
       if (theirs.updatedAt <= (graves.get(`lesson:${theirs.id}`) ?? -1)) return []
       const mine = lessons.get(theirs.id)
       if (!mine) return [theirs]
-      const merged = mergeLesson(mine, theirs)
+      const { merged, lost } = mergeLesson(mine, theirs)
+      if (lost) saved.push(otherVersion(lost))
+      if (!isSameContent(mine, merged)) replaced.push([mine, merged])
       return sameLesson(mine, merged) ? [] : [merged]
     })
+    const known = new Set([...lessons.keys(), ...newLessons.map((l) => l.id)])
+    newLessons.push(
+      ...saved.filter(
+        (l) => !known.has(l.id) && l.updatedAt > (graves.get(`lesson:${l.id}`) ?? -1),
+      ),
+    )
     const newTerms = newer(terms, backup.terms, 'term')
     const newSentences = newer(sentences, backup.sentences, 'sentence')
     const newActivity = newer(activity, backup.activity, 'activity')
@@ -219,6 +283,9 @@ export async function mergeBackup(db: AppDatabase, backup: Backup): Promise<Merg
     let changed = newLessons.length + newTerms.length + newSentences.length + newActivity.length > 0
 
     for (const lesson of newLessons) lessons.set(lesson.id, lesson)
+    for (const [before, after] of replaced) {
+      await keepMedia(db, before, after, lessons.get(otherVersionId(before)))
+    }
     for (const term of newTerms) terms.set(term.id, term)
     for (const sentence of newSentences) sentences.set(sentence.id, sentence)
     for (const [id, at] of graves) {

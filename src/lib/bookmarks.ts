@@ -1,4 +1,5 @@
 import type { Lesson } from '../db'
+import { findPlaces } from './edition'
 import { parseText } from './text'
 
 export interface Bookmark {
@@ -32,6 +33,11 @@ export function moveBookmarks(from: Lesson, to: Lesson): Bookmark[] {
   const sentences = (lesson: Lesson) =>
     parseText(lesson.text, lesson.lang).flatMap((p) => p.sentences.map((s) => s.text))
   const [before, after] = [sentences(from), sentences(to)]
+  if (before.join('').replace(/\s+/g, '') === after.join('').replace(/\s+/g, '')) {
+    // Only the lines were divided differently.
+    const { at } = findPlaces(from, to)
+    return mergeBookmarks(bookmarksOf(from).map((b) => ({ ...b, sentence: at(b.sentence) ?? 0 })))
+  }
   return mergeBookmarks(
     bookmarksOf(from).flatMap((mark) => {
       const text = before[mark.sentence]

@@ -16,10 +16,12 @@ export function MediaField<T extends { name: string }>(props: {
   kind: 'audio' | 'video'
   choose: () => Promise<T | null | undefined>
   chosen: T | null
+  /** What the lesson has already. */
+  current?: string | undefined
   onChange: (chosen: T | null) => void
   children?: ReactNode
 }) {
-  const { label, kind, choose, chosen, onChange, children } = props
+  const { label, kind, choose, chosen, current, onChange, children } = props
   return (
     <fieldset className="field media-field">
       <legend>{label}</legend>
@@ -29,18 +31,25 @@ export function MediaField<T extends { name: string }>(props: {
           onClick={() => choose().then((next) => next && onChange(next), toastError)}
         >
           <Icon name={kind === 'audio' ? 'sound' : 'video'} />
-          {chosen ? 'Choose another' : kind === 'audio' ? 'Choose audio' : 'Choose a video'}
+          {chosen
+            ? 'Choose another'
+            : current
+              ? `Replace the ${kind}`
+              : kind === 'audio'
+                ? 'Choose audio'
+                : 'Choose a video'}
         </button>
+        {current && !chosen && <span className="file-name">{current}</span>}
         {chosen && (
           <>
             <span className="file-name">{chosen.name}</span>
             <button
               type="button"
               className="quiet"
-              aria-label={`Remove the ${kind}`}
+              aria-label={current ? `Keep the ${kind} it has` : `Remove the ${kind}`}
               onClick={() => onChange(null)}
             >
-              Remove
+              {current ? 'Keep the old one' : 'Remove'}
             </button>
           </>
         )}
@@ -53,6 +62,7 @@ export function MediaField<T extends { name: string }>(props: {
 export function AudioField(props: {
   label: string
   chosen: File | null
+  current?: string | undefined
   onChange: (chosen: File | null) => void
 }) {
   return (
@@ -65,6 +75,7 @@ export function AudioField(props: {
 export function VideoField(props: {
   label: string
   chosen: ChosenVideo | null
+  current?: string | undefined
   onChange: (chosen: ChosenVideo | null) => void
 }) {
   return (
