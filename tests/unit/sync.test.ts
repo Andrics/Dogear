@@ -151,6 +151,19 @@ describe('syncOnce', () => {
     expect(await phone.lessons.get('a')).toMatchObject({ position: 2, furthest: 2, openedAt: 3000 })
   })
 
+  it('keeps the choice to sync a video when the lesson was read elsewhere later', async () => {
+    await pc.lessons.add(lesson('a', 'Uno. Dos.'))
+    await syncOnce(pc, remote)
+    await syncOnce(phone, remote)
+    await pc.lessons.update('a', { videoSync: { on: true, at: 2000 } })
+    await phone.lessons.update('a', { position: 1, furthest: 1, updatedAt: 3000 })
+    await syncOnce(pc, remote)
+    await syncOnce(phone, remote)
+    await syncOnce(pc, remote)
+    await expectSame()
+    expect(await pc.lessons.get('a')).toMatchObject({ furthest: 1, videoSync: { on: true } })
+  })
+
   it('keeps bookmarks from both devices, and removed ones stay away', async () => {
     const marks = async (db: AppDatabase) =>
       (await db.lessons.get('a'))?.bookmarks?.filter((b) => !b.removed).map((b) => b.sentence)

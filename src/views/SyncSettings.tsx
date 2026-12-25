@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { toast, toastError } from '../components/Toast'
+import { VideoSyncProgress } from '../components/VideoSync'
+import { updateSettings, useSettings } from '../store'
 import { APP_KEY, connect, connectUrl, disconnect, syncNow, useSyncStatus } from '../sync'
 
 export function SyncSettings() {
   const { connected, busy, syncedAt, error } = useSyncStatus()
+  const { syncVideos } = useSettings()
   if (!APP_KEY) return null
   return (
     <section className="settings">
@@ -42,6 +45,28 @@ export function SyncSettings() {
               Disconnect
             </button>
           </div>
+          <label className="setting">
+            <span>
+              Sync videos on this device
+              <small>
+                Sends the videos on this device to your Dropbox, and fetches the ones from your
+                other devices. Turn it on for each device that should do this. Videos are large, and
+                a free Dropbox holds 2 GB.
+              </small>
+            </span>
+            <input
+              type="checkbox"
+              checked={syncVideos}
+              onChange={(e) =>
+                updateSettings({ syncVideos: e.target.checked }).then(syncNow).catch(toastError)
+              }
+            />
+          </label>
+          <p className="hint">
+            Whether this is on or off, you can still choose for a single video, in the menu of its
+            lesson in the library.
+          </p>
+          <VideoSyncProgress />
         </>
       ) : (
         <Connect />
