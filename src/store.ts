@@ -307,6 +307,12 @@ export async function addLessons(lessons: Lesson[], recording?: File) {
   })
 }
 
+/** Adds a recording to a lesson, or replaces the one it has. */
+export async function attachRecording(lessonId: string, file: File) {
+  await db.recordings.put({ lessonId, name: file.name, blob: file })
+  await updateLesson(lessonId, {})
+}
+
 export async function updateLesson(id: string, change: Partial<Lesson>) {
   await db.lessons.update(id, { ...change, updatedAt: Date.now() })
 }

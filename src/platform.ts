@@ -17,6 +17,18 @@ export function accept(types: string): string | undefined {
   return isNative ? undefined : types
 }
 
+/** Lets the person choose a file. Undefined when they change their mind. */
+export function chooseFile(types: string): Promise<File | undefined> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = types
+    input.onchange = () => resolve(input.files?.[0])
+    input.oncancel = () => resolve(undefined)
+    input.click()
+  })
+}
+
 /** Downloads a text file, or offers it to other apps through Android's share sheet. */
 export async function saveFile(name: string, content: string, type: string) {
   if (isNative) {

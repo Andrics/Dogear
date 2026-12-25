@@ -9,6 +9,7 @@ import { useRoute } from './router'
 import { updateSettings, useSettings, useVocabulary } from './store'
 import { Import } from './views/Import'
 import { Library } from './views/Library'
+import { NewSubtitles } from './views/NewSubtitles'
 import { Reader } from './views/Reader'
 import { Review } from './views/Review'
 import { Settings } from './views/Settings'
@@ -44,13 +45,17 @@ export function App() {
 
   return (
     <div className={`app view-${view}`}>
-      <TopBar view={view} />
+      <TopBar view={view} id={id} />
       {view === 'read' ? (
         <Reader id={id} />
       ) : view === 'watch' ? (
         <Watch id={id} />
       ) : view === 'subtitles' ? (
-        <Subtitles id={id} />
+        id ? (
+          <Subtitles id={id} />
+        ) : (
+          <NewSubtitles key={lang} />
+        )
       ) : view === 'import' ? (
         <Import key={lang} />
       ) : view === 'review' ? (
@@ -69,7 +74,7 @@ export function App() {
   )
 }
 
-function TopBar({ view }: { view: string }) {
+function TopBar({ view, id }: { view: string; id: string }) {
   const { lang } = useSettings()
   const { all, sentences } = useVocabulary()
   const due = dueCards([...all.values(), ...sentences.values()]).length
@@ -104,7 +109,8 @@ function TopBar({ view }: { view: string }) {
         onChange={(e) => {
           const next = e.target.value
           // A lesson belongs to its language, so leave it first.
-          if (['read', 'watch', 'subtitles'].includes(view)) window.location.hash = '#/library'
+          if (id && ['read', 'watch', 'subtitles'].includes(view))
+            window.location.hash = '#/library'
           updateSettings({ lang: next }).catch(toastError)
         }}
       >

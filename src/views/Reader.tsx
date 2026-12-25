@@ -435,7 +435,13 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
     return (
       <main className="page">
         <h1>{lesson.title}</h1>
-        <p>This lesson has no text.</p>
+        <p>This lesson has no text yet.</p>
+        {hasRecording && (
+          <a className="button primary" href={`#/subtitles/${lesson.id}`}>
+            <Icon name="captions" />
+            Make subtitles
+          </a>
+        )}
       </main>
     )
   }
