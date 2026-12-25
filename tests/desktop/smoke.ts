@@ -134,10 +134,14 @@ async function updateFromInside() {
   }
   assert.equal(where.toLowerCase(), program.toLowerCase(), 'The later version did not open')
   installedIn(folder)
-  for (let i = 0; i < 30 && existsSync(updateFolder) && readdirSync(updateFolder).length; i++) {
+  for (let i = 0; i < 60 && existsSync(updateFolder) && readdirSync(updateFolder).length; i++) {
     await wait(1000)
   }
-  assert.deepEqual(readdirSync(updateFolder), [], 'The downloaded installer was kept')
+  assert.deepEqual(
+    readdirSync(updateFolder),
+    [],
+    `The downloaded installer was kept. Running: ${powershell('-Command', "(Get-Process Dogear*).Path -join ', '")}`,
+  )
   powershell('-Command', `$p = ${running}; [void]$p.CloseMainWindow(); $p.WaitForExit(30000)`)
   console.log(`Updated to ${LATER} from inside the program, which opened again by itself`)
 }

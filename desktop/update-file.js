@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, open, readdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
 
 export const RELEASES = 'https://github.com/Andrics/Dogear/releases/'
 
@@ -76,7 +77,16 @@ export async function tidy(folder, current) {
     const version = /^Dogear-Setup-(\d+\.\d+\.\d+)\.exe$/.exec(name)?.[1]
     if (version && isNewer(version, current)) continue
     // Right after an update, the installer may still be closing. Windows won't delete it until then.
-    await rm(join(folder, name), { recursive: true, force: true, maxRetries: 8, retryDelay: 500 })
+    // The retries that rm itself offers weren't enough on Windows.
+    for (let tries = 60; ; tries--) {
+      try {
+        await rm(join(folder, name), { recursive: true, force: true })
+        break
+      } catch (error) {
+        if (tries === 0) throw error
+        await wait(1000)
+      }
+    }
   }
 }
 
