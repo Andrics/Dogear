@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { FeedbackAddress } from './components/FeedbackAddress'
 import { Icon } from './components/Icon'
 import { Toaster, toastError } from './components/Toast'
 import { STARTER_LANGUAGES } from './data/starters'
@@ -75,7 +76,8 @@ export function App() {
 
 function TopBar({ view, id }: { view: string; id: string }) {
   const { lang } = useSettings()
-  const due = dueCards(useVocabulary().all.values()).length
+  const { all, sentences } = useVocabulary()
+  const due = dueCards([...all.values(), ...sentences.values()]).length
   return (
     <header className="topbar">
       <a className="logo" href="#/library" aria-label="Dogear, go to the library">
@@ -139,6 +141,13 @@ function Welcome() {
         Tap any word to see what it means. Dogear remembers which ones you know, so every page gets
         easier. It's free, and everything stays on this device.
       </p>
+      <aside className="unfinished" aria-label="About this version">
+        <strong>Dogear is still being made</strong>
+        <p>
+          This isn't the final version, so some things may change or not work well yet. Feedback is
+          very welcome at <FeedbackAddress />.
+        </p>
+      </aside>
       <h2>What are you learning?</h2>
       <div className="lang-grid">
         {STARTER_LANGUAGES.map(language).map((l) => (

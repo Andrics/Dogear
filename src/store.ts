@@ -3,6 +3,7 @@ import { starterLessons } from './data/starters'
 import { db, type Lesson, type Recording, type Video } from './db'
 import { type Lookup, lookUp } from './lib/dictionary'
 import { type Activity, type Count, localDate, type Study } from './lib/progress'
+import { isSentence, newSentence, type SentenceCard, sentenceId } from './lib/sentences'
 import { KNOWN, newTerm, type Term } from './lib/terms'
 
 export interface Settings {
@@ -74,7 +75,7 @@ export async function updateSettings(change: Partial<Settings>) {
 }
 
 /**
- * Every saved word of the current language, held in memory because the reader
+ * Every saved word and sentence of the current language, held in memory because the reader
  * needs the stage of every word on the page at once.
  */
 export interface Vocabulary {
@@ -84,9 +85,14 @@ export interface Vocabulary {
   /** Phrases by their first word. */
   phrases: Map<string, Term[]>
   all: Map<string, Term>
+  sentences: Map<string, SentenceCard>
 }
 
-function buildVocabulary(lang: string, terms: Iterable<Term>): Vocabulary {
+function buildVocabulary(
+  lang: string,
+  terms: Iterable<Term>,
+  sentences: Map<string, SentenceCard>,
+): Vocabulary {
   const words = new Map<string, Term>()
   const phrases = new Map<string, Term[]>()
   const all = new Map<string, Term>()
@@ -96,16 +102,20 @@ function buildVocabulary(lang: string, terms: Iterable<Term>): Vocabulary {
     if (term.parts.length === 1) words.set(first, term)
     else phrases.set(first, [...(phrases.get(first) ?? []), term])
   }
-  return { lang, words, phrases, all }
+  return { lang, words, phrases, all, sentences }
 }
 
-const vocabularyStore = createStore<Vocabulary>(buildVocabulary('', []))
+const vocabularyStore = createStore<Vocabulary>(buildVocabulary('', [], new Map()))
 export const getVocabulary = vocabularyStore.get
 export const useVocabulary = () =>
   useSyncExternalStore(vocabularyStore.subscribe, vocabularyStore.get)
 
 export async function loadVocabulary(lang: string) {
-  vocabularyStore.set(buildVocabulary(lang, await db.terms.where('lang').equals(lang).toArray()))
+  const [terms, sentences] = await Promise.all([
+    db.terms.where('lang').equals(lang).toArray(),
+    db.sentences.where('lang').equals(lang).toArray(),
+  ])
+  vocabularyStore.set(buildVocabulary(lang, terms, new Map(sentences.map((s) => [s.id, s]))))
 }
 
 function showTerms(changed: Term[], removed: string[] = []) {
@@ -113,7 +123,7 @@ function showTerms(changed: Term[], removed: string[] = []) {
   const all = new Map(current.all)
   for (const id of removed) all.delete(id)
   for (const term of changed) if (term.lang === current.lang) all.set(term.id, term)
-  vocabularyStore.set(buildVocabulary(current.lang, all.values()))
+  vocabularyStore.set(buildVocabulary(current.lang, all.values(), current.sentences))
 }
 
 let device = ''
@@ -169,6 +179,46 @@ export async function removeTerms(ids: string[]) {
   await db.transaction('rw', db.terms, db.tombstones, async () => {
     await db.terms.bulkDelete(ids)
     await db.tombstones.bulkPut(ids.map((id) => ({ id: `term:${id}`, at })))
+  })
+}
+
+function showSentence(id: string, sentence: SentenceCard | null) {
+  const current = getVocabulary()
+  if (sentence && sentence.lang !== current.lang) return
+  const sentences = new Map(current.sentences)
+  if (sentence) sentences.set(id, sentence)
+  else sentences.delete(id)
+  vocabularyStore.set({ ...current, sentences })
+}
+
+export async function saveSentence(sentence: SentenceCard) {
+  const { id } = sentence
+  showSentence(id, sentence)
+  await db.transaction('rw', db.sentences, db.tombstones, async () => {
+    await db.sentences.put(sentence)
+    await db.tombstones.delete(`sentence:${id}`)
+  })
+  // A sync may have reloaded everything just before this one was stored.
+  if (!getVocabulary().sentences.has(id)) showSentence(id, sentence)
+}
+
+export const saveCard = (card: Term | SentenceCard) =>
+  isSentence(card) ? saveSentence(card) : saveTerm(card)
+
+/** Saves a sentence, or gives one that is already saved its missing meaning. */
+export async function addSentence(lang: string, text: string, meaning = '') {
+  const saved = getVocabulary().sentences.get(sentenceId(lang, text.trim()))
+  if (!saved) await saveSentence(newSentence({ lang, text, meaning }))
+  else if (meaning && !saved.meaning) {
+    await saveSentence({ ...saved, meaning, updatedAt: Date.now() })
+  }
+}
+
+export async function removeSentence(id: string) {
+  showSentence(id, null)
+  await db.transaction('rw', db.sentences, db.tombstones, async () => {
+    await db.sentences.delete(id)
+    await db.tombstones.put({ id: `sentence:${id}`, at: Date.now() })
   })
 }
 

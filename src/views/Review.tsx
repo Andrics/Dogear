@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { toastError } from '../components/Toast'
+import { Translation } from '../components/WordPanel'
+import { isSentence, type SentenceCard } from '../lib/sentences'
 import {
   dueCards,
   type Grade,
@@ -14,31 +16,41 @@ import {
 } from '../lib/terms'
 import { findPhrases, tokenize, wordsOf } from '../lib/text'
 import { speak } from '../speech'
-import { count, saveTerm, updateSettings, useSettings, useVocabulary } from '../store'
+import {
+  count,
+  saveCard,
+  saveSentence,
+  updateSettings,
+  useSettings,
+  useVocabulary,
+  type Vocabulary,
+} from '../store'
 import { useStudyTime } from '../studytime'
 
 const SESSION = 20
 
 export function Review() {
   const vocabulary = useVocabulary()
-  const { lang, reviewMode, speechRate } = useSettings()
-  const [queue, setQueue] = useState<string[]>(() => pick(vocabulary.all.values()))
+  const { lang, reviewMode, speechRate, translateTo } = useSettings()
+  const [queue, setQueue] = useState<string[]>(() => pick(vocabulary))
   const [done, setDone] = useState(0)
   const [shown, setShown] = useState(false)
   const [answer, setAnswer] = useState('')
 
-  const term = queue.map((id) => vocabulary.all.get(id)).find((t) => t && t.status !== IGNORED)
-  useStudyTime(lang, term ? 'reviewing' : null)
+  const card = queue
+    .map((id) => vocabulary.all.get(id) ?? vocabulary.sentences.get(id))
+    .find((c) => c && c.status !== IGNORED)
+  useStudyTime(lang, card ? 'reviewing' : null)
 
   const grade = async (value: Grade) => {
-    if (!term) return
-    const [, ...rest] = queue.slice(queue.indexOf(term.id))
+    if (!card) return
+    const [, ...rest] = queue.slice(queue.indexOf(card.id))
     setShown(false)
     setAnswer('')
     // A missed word comes back at the end of the session.
-    setQueue(value === 'again' ? [...rest, term.id] : rest)
+    setQueue(value === 'again' ? [...rest, card.id] : rest)
     if (value !== 'again') setDone(done + 1)
-    await saveTerm(review(term, value))
+    await saveCard(review(card, value))
     await count(lang, 'reviewed')
   }
 
@@ -57,9 +69,15 @@ export function Review() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  if (!term) {
-    const more = dueCards(vocabulary.all.values()).length
-    const learning = [...vocabulary.all.values()].filter((t) => isLearning(t.status)).length
+  if (!card) {
+    const more = dueCards(cardsOf(vocabulary)).length
+    const learning = cardsOf(vocabulary).filter((c) => isLearning(c.status))
+    const sentences = learning.filter(isSentence).length
+    const words = learning.length - sentences
+    const parts = [
+      words > 0 && `${words} ${words === 1 ? 'word' : 'words'}`,
+      sentences > 0 && `${sentences} ${sentences === 1 ? 'sentence' : 'sentences'}`,
+    ].filter(Boolean)
     return (
       <main className="page narrow">
         <div className="empty">
@@ -71,7 +89,7 @@ export function Review() {
                 type="button"
                 className="primary"
                 onClick={() => {
-                  setQueue(pick(vocabulary.all.values()))
+                  setQueue(pick(vocabulary))
                   setDone(0)
                 }}
               >
@@ -80,9 +98,9 @@ export function Review() {
             </>
           ) : (
             <p>
-              {learning > 0
-                ? `You're learning ${learning} ${learning === 1 ? 'word' : 'words'}. Each one comes back here when it's time to see it again.`
-                : 'Save words while you read and they will come back here to practise.'}
+              {parts.length > 0
+                ? `You're learning ${parts.join(' and ')}. Each one comes back here when it's time to see it again.`
+                : 'Save words and sentences while you read and they will come back here to practise.'}
             </p>
           )}
           <a className="button" href="#/library">
@@ -93,8 +111,10 @@ export function Review() {
     )
   }
 
-  const typing = reviewMode === 'type'
-  const right = wordsOf(answer, lang).join(' ') === term.parts.join(' ')
+  const term = isSentence(card) ? null : card
+  // Whole sentences are only ever recalled, since typing one tests spelling more than memory.
+  const typing = reviewMode === 'type' && term !== null
+  const right = term !== null && wordsOf(answer, lang).join(' ') === term.parts.join(' ')
 
   return (
     <main className="page narrow review">
@@ -119,7 +139,7 @@ export function Review() {
       <article className="card">
         <span className="fold" aria-hidden="true" />
         <p className="hint">
-          {term.status === KNOWN ? 'You know this one. Still there?' : STATUS_NAMES[term.status]}
+          {card.status === KNOWN ? 'You know this one. Still there?' : STATUS_NAMES[card.status]}
         </p>
         {typing && !shown ? (
           <>
@@ -151,13 +171,13 @@ export function Review() {
           </>
         ) : (
           <>
-            <h1 lang={lang}>
-              {term.text}
+            <h1 lang={lang} className={term ? undefined : 'whole'}>
+              {card.text}
               <button
                 type="button"
                 className="round quiet"
                 aria-label="Say it"
-                onClick={() => speak(term.text, lang, speechRate).catch(toastError)}
+                onClick={() => speak(card.text, lang, speechRate).catch(toastError)}
               >
                 <Icon name="sound" />
               </button>
@@ -167,11 +187,22 @@ export function Review() {
                 {right ? 'Right' : answer.trim() ? `You wrote “${answer.trim()}”` : 'Here it is'}
               </p>
             )}
-            <Context term={term} />
+            {term && <Context term={term} />}
             {shown ? (
               <>
-                <p className="card-meaning">{term.meaning || 'No meaning saved yet'}</p>
-                {term.note && <p>{term.note}</p>}
+                <p className="card-meaning">{card.meaning || 'No meaning saved yet'}</p>
+                {isSentence(card) && !card.meaning && (
+                  <Translation
+                    key={card.id}
+                    text={card.text}
+                    lang={lang}
+                    to={translateTo}
+                    onResult={(meaning) =>
+                      saveSentence({ ...card, meaning, updatedAt: Date.now() }).catch(toastError)
+                    }
+                  />
+                )}
+                {term?.note && <p>{term.note}</p>}
               </>
             ) : (
               <button type="button" className="primary" onClick={() => setShown(true)}>
@@ -196,7 +227,7 @@ export function Review() {
               onClick={() => grade(value).catch(toastError)}
             >
               {{ again: 'Forgot', hard: 'Hard', good: 'Knew it', easy: 'Easy' }[value]}
-              <small>{waitLabel(term, value)}</small>
+              <small>{waitLabel(card, value)}</small>
             </button>
           ))}
         </div>
@@ -205,10 +236,15 @@ export function Review() {
   )
 }
 
-function pick(terms: Iterable<Term>): string[] {
-  return dueCards(terms)
+const cardsOf = ({ all, sentences }: Vocabulary): (Term | SentenceCard)[] => [
+  ...all.values(),
+  ...sentences.values(),
+]
+
+function pick(vocabulary: Vocabulary): string[] {
+  return dueCards(cardsOf(vocabulary))
     .slice(0, SESSION)
-    .map((t) => t.id)
+    .map((c) => c.id)
 }
 
 /** The sentence a word was met in, with the word marked or left out. */
