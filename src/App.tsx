@@ -3,7 +3,7 @@ import { Icon } from './components/Icon'
 import { Toaster, toastError } from './components/Toast'
 import { STARTER_LANGUAGES } from './data/starters'
 import { LANGUAGES, language } from './lib/languages'
-import { dueTerms } from './lib/terms'
+import { dueCards } from './lib/terms'
 import { useRoute } from './router'
 import { updateSettings, useSettings, useVocabulary } from './store'
 import { Import } from './views/Import'
@@ -70,7 +70,7 @@ export function App() {
 
 function TopBar({ view }: { view: string }) {
   const { lang } = useSettings()
-  const due = dueTerms(useVocabulary().all.values()).length
+  const due = dueCards(useVocabulary().all.values()).length
   return (
     <header className="topbar">
       <a className="logo" href="#/library" aria-label="Dogear, go to the library">

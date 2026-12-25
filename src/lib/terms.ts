@@ -1,8 +1,11 @@
+import { DAY, fromWait, type Grade, type Memory, remember, waitDays } from './memory'
+
+export { DAY, type Grade }
+
 /** 1 to 4 are stages of learning. */
 export const IGNORED = 0
 export const KNOWN = 5
 export type Status = 0 | 1 | 2 | 3 | 4 | 5
-export type Grade = 'again' | 'hard' | 'good' | 'easy'
 
 export const STATUS_NAMES: Record<Status, string> = {
   0: 'Ignored',
@@ -13,7 +16,19 @@ export const STATUS_NAMES: Record<Status, string> = {
   5: 'Known',
 }
 
-export interface Term {
+/** Anything that can be reviewed. */
+export interface Card {
+  status: Status
+  meaning: string
+  createdAt: number
+  updatedAt: number
+  /** When it should next be reviewed. 0 for ignored words, and for ones known since before known words came back. */
+  due: number
+  /** Missing until its first review. */
+  memory?: Memory
+}
+
+export interface Term extends Card {
   /** `${lang}|${parts joined by a space}` */
   id: string
   lang: string
@@ -21,22 +36,21 @@ export interface Term {
   text: string
   /** Stored form of each word. A single word has one part. */
   parts: string[]
-  status: Status
-  meaning: string
   note: string
   /** A sentence the word was met in. */
   context: string
-  createdAt: number
-  updatedAt: number
-  /** When it should next be reviewed. Only meaningful while learning. */
-  due: number
 }
 
 export const MINUTE = 60_000
-export const DAY = 24 * 60 * MINUTE
 
-/** Days until the next review once a word has reached a stage. */
-const INTERVAL_DAYS: Record<1 | 2 | 3 | 4, number> = { 1: 1, 2: 3, 3: 7, 4: 21 }
+/**
+ * How many days a card is expected to last in each stage. Reviews put a card in the last
+ * stage it lasts long enough for, and picking a stage by hand sets the wait to its days.
+ */
+const STAGE_DAYS: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 1, 2: 2, 3: 7, 4: 21, 5: 60 }
+
+/** Known words only come back a few at a time, so they never bury the ones being learned. */
+export const CHECKS_A_DAY = 10
 
 export function termId(lang: string, parts: string[]): string {
   return `${lang}|${parts.join(' ')}`
@@ -61,7 +75,7 @@ export function isStatus(value: unknown): value is Status {
 }
 
 export function dueAfter(status: Status, now: number): number {
-  return isLearning(status) ? now + INTERVAL_DAYS[status] * DAY : 0
+  return status === IGNORED ? 0 : now + STAGE_DAYS[status] * DAY
 }
 
 export function newTerm(
@@ -83,36 +97,77 @@ export function newTerm(
 }
 
 /** Sets a stage by hand, which also restarts the wait for the next review. */
-export function withStatus(term: Term, status: Status, now = Date.now()): Term {
-  if (term.status === status) return term
-  return { ...term, status, due: dueAfter(status, now), updatedAt: now }
+export function withStatus<T extends Card>(card: T, status: Status, now = Date.now()): T {
+  if (card.status === status) return card
+  const { memory: _, ...rest } = card
+  return { ...rest, status, due: dueAfter(status, now), updatedAt: now } as T
+}
+
+/** When a card comes back. */
+function dueAt(card: Card): number {
+  return card.status === KNOWN && card.due === 0 ? dueAfter(KNOWN, card.updatedAt) : card.due
+}
+
+/** What is known about a card before a review. Null when it was never reviewed. */
+function memoryOf(card: Card): Pick<Memory, 'stability' | 'difficulty' | 'at'> | null {
+  if (card.memory?.due === card.due) return card.memory
+  if (card.status === IGNORED || card.status === 1) return null
+  // It got here without FSRS, so its stage says how long it was expected to last.
+  const days = STAGE_DAYS[card.status]
+  return { ...fromWait(days), at: dueAt(card) - days * DAY }
+}
+
+function stageFor(stability: number): Status {
+  return ([5, 4, 3, 2] as const).find((stage) => stability >= STAGE_DAYS[stage]) ?? 1
 }
 
 /**
- * Applies a review answer. A right answer moves the word up a stage and a wrong one
- * moves it down, so the colours in the reader always show the same thing the reviews do.
+ * Applies a review answer. The stage follows from how long the card is now expected to last,
+ * so the colours in the reader always show the same thing the reviews do.
  */
-export function review(term: Term, grade: Grade, now = Date.now()): Term {
-  if (!isLearning(term.status)) return term
-  const step = { again: -1, hard: 0, good: 1, easy: 2 }[grade]
-  const status = Math.min(KNOWN, Math.max(1, term.status + step)) as Status
-  const due =
-    grade === 'again' ? now + 10 * MINUTE : grade === 'hard' ? now + DAY : dueAfter(status, now)
-  return { ...term, status, due, updatedAt: now }
+export function review<T extends Card>(card: T, grade: Grade, now = Date.now()): T {
+  if (card.status === IGNORED) return card
+  const before = memoryOf(card)
+  const { stability, difficulty } = remember(before, before ? now - before.at : 0, grade)
+  const missed = grade === 'again'
+  const stage = stageFor(stability)
+  const due = now + (missed ? 10 * MINUTE : waitDays({ stability, difficulty }) * DAY)
+  const checked = card.status === KNOWN ? now : card.memory?.checked
+  return {
+    ...card,
+    // A missed card always goes back to being learned.
+    status: missed && stage === KNOWN ? 4 : stage,
+    due,
+    memory: { stability, difficulty, at: now, due, ...(checked && { checked }) },
+    updatedAt: now,
+  }
 }
 
-export function dueTerms(terms: Iterable<Term>, now = Date.now()): Term[] {
-  return [...terms]
-    .filter((t) => isLearning(t.status) && t.due <= now)
-    .sort((a, b) => a.due - b.due || a.createdAt - b.createdAt)
+/**
+ * The cards to review now: first the ones being learned, longest waiting first, then a few
+ * known ones to check. A known card without a meaning has nothing to check an answer against.
+ */
+export function dueCards<T extends Card>(cards: Iterable<T>, now = Date.now()): T[] {
+  const learning: T[] = []
+  const known: T[] = []
+  const today = new Date(now).setHours(0, 0, 0, 0)
+  let checks = CHECKS_A_DAY
+  for (const card of cards) {
+    if ((card.memory?.checked ?? 0) >= today) checks--
+    if (dueAt(card) > now) continue
+    if (isLearning(card.status)) learning.push(card)
+    else if (card.status === KNOWN && card.meaning) known.push(card)
+  }
+  const waiting = (a: T, b: T) => dueAt(a) - dueAt(b) || a.createdAt - b.createdAt
+  return [...learning.sort(waiting), ...known.sort(waiting).slice(0, Math.max(0, checks))]
 }
 
 /** Short wording for how long until the next review, such as "3 days". */
-export function waitLabel(term: Term, grade: Grade, now = Date.now()): string {
-  const next = review(term, grade, now)
-  if (next.status === KNOWN) return 'known'
-  const wait = next.due - now
+export function waitLabel(card: Card, grade: Grade, now = Date.now()): string {
+  const wait = review(card, grade, now).due - now
   if (wait < DAY) return `${Math.round(wait / MINUTE)} min`
   const days = Math.round(wait / DAY)
+  if (days >= 365) return '1 year'
+  if (days >= 60) return `${Math.round(days / 30.4)} months`
   return days === 1 ? '1 day' : `${days} days`
 }

@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { toastError } from '../components/Toast'
 import {
-  dueTerms,
+  dueCards,
   type Grade,
+  IGNORED,
   isLearning,
+  KNOWN,
   review,
   STATUS_NAMES,
   type Term,
@@ -25,7 +27,7 @@ export function Review() {
   const [shown, setShown] = useState(false)
   const [answer, setAnswer] = useState('')
 
-  const term = queue.map((id) => vocabulary.all.get(id)).find((t) => t && isLearning(t.status))
+  const term = queue.map((id) => vocabulary.all.get(id)).find((t) => t && t.status !== IGNORED)
   useStudyTime(lang, term ? 'reviewing' : null)
 
   const grade = async (value: Grade) => {
@@ -56,7 +58,7 @@ export function Review() {
   })
 
   if (!term) {
-    const more = dueTerms(vocabulary.all.values()).length
+    const more = dueCards(vocabulary.all.values()).length
     const learning = [...vocabulary.all.values()].filter((t) => isLearning(t.status)).length
     return (
       <main className="page narrow">
@@ -116,7 +118,9 @@ export function Review() {
 
       <article className="card">
         <span className="fold" aria-hidden="true" />
-        <p className="hint">{STATUS_NAMES[term.status]}</p>
+        <p className="hint">
+          {term.status === KNOWN ? 'You know this one. Still there?' : STATUS_NAMES[term.status]}
+        </p>
         {typing && !shown ? (
           <>
             <p className="card-meaning">{term.meaning || 'No meaning saved yet'}</p>
@@ -202,7 +206,7 @@ export function Review() {
 }
 
 function pick(terms: Iterable<Term>): string[] {
-  return dueTerms(terms)
+  return dueCards(terms)
     .slice(0, SESSION)
     .map((t) => t.id)
 }
