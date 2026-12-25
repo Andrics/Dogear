@@ -113,7 +113,7 @@ export async function disconnect() {
   await connection?.revoke().catch(() => {})
 }
 
-const WATCHED = /\/(lessons|terms|activity|tombstones)\//
+const WATCHED = /\/(lessons|terms|sentences|activity|tombstones)\//
 
 export async function startSync() {
   if (!APP_KEY) return

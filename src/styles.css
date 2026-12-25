@@ -1412,6 +1412,12 @@ kbd {
   font: 600 2.25rem / 1.2 var(--read);
 }
 
+/* A sentence instead of a word */
+.card h1.whole {
+  font-size: 1.5rem;
+  line-height: 1.5;
+}
+
 .context {
   font: 1.25rem / 1.6 var(--read);
 }
@@ -1485,6 +1491,10 @@ kbd {
   grid-template-columns: minmax(6rem, 12rem) minmax(0, 1fr);
   gap: 0.125rem 0.75rem;
   align-items: center;
+}
+
+.word-list li.whole > div {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .word-list strong {

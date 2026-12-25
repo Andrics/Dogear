@@ -1,7 +1,8 @@
 import type { AppDatabase, Lesson, Tombstone } from '../db'
 import { isMemory } from './memory'
 import type { Activity } from './progress'
-import { isStatus, type Term, termId } from './terms'
+import { type SentenceCard, sentenceId } from './sentences'
+import { type Card, isStatus, type Term, termId } from './terms'
 
 export interface Backup {
   app: 'dogear'
@@ -9,26 +10,31 @@ export interface Backup {
   exportedAt: number
   lessons: Lesson[]
   terms: Term[]
+  /** Missing from files made before sentences could be saved. */
+  sentences: SentenceCard[]
   activity: Activity[]
   tombstones: Tombstone[]
 }
 
 export interface MergeResult {
-  /** How many lessons and words were added or updated. */
+  /** How many lessons, words and sentences were added or updated. */
   lessons: number
   terms: number
+  sentences: number
   /** Whether anything at all changed on this device. */
   changed: boolean
 }
 
 /** Recordings are left out, because they would make the file far too big to pass around. */
 export async function createBackup(db: AppDatabase): Promise<Backup> {
-  return db.transaction('r', db.lessons, db.terms, db.activity, db.tombstones, async () => ({
+  const tables = [db.lessons, db.terms, db.sentences, db.activity, db.tombstones]
+  return db.transaction('r', tables, async () => ({
     app: 'dogear',
     version: 1,
     exportedAt: Date.now(),
     lessons: await db.lessons.toArray(),
     terms: await db.terms.toArray(),
+    sentences: await db.sentences.toArray(),
     activity: await db.activity.toArray(),
     tombstones: await db.tombstones.toArray(),
   }))
@@ -51,13 +57,31 @@ function isLesson(v: Partial<Lesson> | null): v is Lesson {
   )
 }
 
+function isCard(v: Partial<Card>): boolean {
+  return (
+    text(v.meaning) &&
+    [v.createdAt, v.updatedAt, v.due].every(number) &&
+    isStatus(v.status) &&
+    (v.memory === undefined || isMemory(v.memory))
+  )
+}
+
+function isSentence(v: Partial<SentenceCard> | null): v is SentenceCard {
+  return (
+    !!v &&
+    text(v.lang) &&
+    text(v.text) &&
+    v.text !== '' &&
+    isCard(v) &&
+    v.id === sentenceId(v.lang, v.text)
+  )
+}
+
 function isTerm(v: Partial<Term> | null): v is Term {
   return (
     !!v &&
-    [v.id, v.lang, v.text, v.meaning, v.note, v.context].every(text) &&
-    [v.createdAt, v.updatedAt, v.due].every(number) &&
-    isStatus(v.status) &&
-    (v.memory === undefined || isMemory(v.memory)) &&
+    [v.id, v.lang, v.text, v.note, v.context].every(text) &&
+    isCard(v) &&
     strings(v.parts) &&
     v.parts.length > 0 &&
     v.id === termId(v.lang as string, v.parts)
@@ -101,6 +125,7 @@ export function parseBackup(source: string): Backup {
     exportedAt: number(data.exportedAt) ? data.exportedAt : 0,
     lessons: list(data.lessons, isLesson),
     terms: list(data.terms, isTerm),
+    sentences: list(data.sentences ?? [], isSentence),
     activity: list(data.activity, isActivity),
     tombstones: list(data.tombstones, isTombstone),
   }
@@ -139,8 +164,8 @@ function sameLesson(a: Lesson, b: Lesson): boolean {
  * importing twice, or in either order on two devices, ends in the same place.
  */
 export async function mergeBackup(db: AppDatabase, backup: Backup): Promise<MergeResult> {
-  const tables = [db.lessons, db.recordings, db.videos, db.terms, db.activity, db.tombstones]
-  return db.transaction('rw', tables, async () => {
+  const tables = [db.lessons, db.recordings, db.videos, db.terms, db.sentences]
+  return db.transaction('rw', [...tables, db.activity, db.tombstones], async () => {
     const before = new Map((await db.tombstones.toArray()).map((t) => [t.id, t.at]))
     const graves = new Map(before)
     for (const t of backup.tombstones) {
@@ -149,6 +174,7 @@ export async function mergeBackup(db: AppDatabase, backup: Backup): Promise<Merg
 
     const lessons = new Map((await db.lessons.toArray()).map((l) => [l.id, l]))
     const terms = new Map((await db.terms.toArray()).map((t) => [t.id, t]))
+    const sentences = new Map((await db.sentences.toArray()).map((s) => [s.id, s]))
     const activity = new Map((await db.activity.toArray()).map((a) => [a.id, a]))
     const newer = <T extends { id: string; updatedAt: number }>(
       mine: Map<string, T>,
@@ -169,20 +195,23 @@ export async function mergeBackup(db: AppDatabase, backup: Backup): Promise<Merg
       return sameLesson(mine, merged) ? [] : [merged]
     })
     const newTerms = newer(terms, backup.terms, 'term')
+    const newSentences = newer(sentences, backup.sentences, 'sentence')
     const newActivity = newer(activity, backup.activity, 'activity')
     // Writing nothing would still count as a change to whoever is watching the tables.
     if (newLessons.length > 0) await db.lessons.bulkPut(newLessons)
     if (newTerms.length > 0) await db.terms.bulkPut(newTerms)
+    if (newSentences.length > 0) await db.sentences.bulkPut(newSentences)
     if (newActivity.length > 0) await db.activity.bulkPut(newActivity)
-    let changed = newLessons.length + newTerms.length + newActivity.length > 0
+    let changed = newLessons.length + newTerms.length + newSentences.length + newActivity.length > 0
 
     for (const lesson of newLessons) lessons.set(lesson.id, lesson)
     for (const term of newTerms) terms.set(term.id, term)
+    for (const sentence of newSentences) sentences.set(sentence.id, sentence)
     for (const [id, at] of graves) {
       const split = id.indexOf(':')
       const kind = id.slice(0, split)
       const key = id.slice(split + 1)
-      const item = kind === 'lesson' ? lessons.get(key) : terms.get(key)
+      const item = { lesson: lessons, term: terms, sentence: sentences }[kind]?.get(key)
       if (item && item.updatedAt > at) {
         // It was made again after being deleted.
         graves.delete(id)
@@ -194,13 +223,18 @@ export async function mergeBackup(db: AppDatabase, backup: Backup): Promise<Merg
         await db.videos.delete(key)
       } else if (item) {
         changed = true
-        await db.terms.delete(key)
+        await (kind === 'sentence' ? db.sentences : db.terms).delete(key)
       }
     }
     const newGraves = [...graves].filter(([id, at]) => before.get(id) !== at)
     if (newGraves.length > 0) {
       await db.tombstones.bulkPut(newGraves.map(([id, at]) => ({ id, at })))
     }
-    return { lessons: newLessons.length, terms: newTerms.length, changed }
+    return {
+      lessons: newLessons.length,
+      terms: newTerms.length,
+      sentences: newSentences.length,
+      changed,
+    }
   })
 }

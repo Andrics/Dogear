@@ -70,7 +70,8 @@ export function App() {
 
 function TopBar({ view }: { view: string }) {
   const { lang } = useSettings()
-  const due = dueCards(useVocabulary().all.values()).length
+  const { all, sentences } = useVocabulary()
+  const due = dueCards([...all.values(), ...sentences.values()]).length
   return (
     <header className="topbar">
       <a className="logo" href="#/library" aria-label="Dogear, go to the library">
