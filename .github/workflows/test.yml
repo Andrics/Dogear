@@ -186,6 +186,20 @@ jobs:
           retention-days: 30
       - name: Install, use, update, move and remove it
         run: npm run test:desktop -- release/Dogear-Setup.exe
+      - name: Move the published version
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/Andrics/Dogear/releases/latest/download/Dogear-Setup.exe -OutFile old.exe
+          Start-Process ./old.exe /S -Wait
+          $k = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/*'
+          Get-ItemProperty $k | ? DisplayName -like 'Dogear*' | fl DisplayName, UninstallString
+          $words = (Get-ChildItem $env:APPDATA/Dogear -Recurse -File).Count
+          mkdir 'D:/taken/Dogear'; 'x' > 'D:/taken/Dogear/x.txt'
+          powershell -ExecutionPolicy Bypass -File tests/desktop/choose-folder.ps1 -Installer (Resolve-Path release/Dogear-Setup.exe) -Refused 'D:\taken' -Folder 'D:\Programs' -Shots (Resolve-Path test-results/desktop)
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ItemProperty $k | ? DisplayName -like 'Dogear*' | fl DisplayName, UninstallString
+          "Data files: $words before, $((Get-ChildItem $env:APPDATA/Dogear -Recurse -File).Count) after"
+          "Old: $(Test-Path $env:LOCALAPPDATA/Programs/Dogear) New: $(Test-Path D:/Programs/Dogear/Dogear.exe) Copy kept: $(Test-Path $env:LOCALAPPDATA/dogear-updater)"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
