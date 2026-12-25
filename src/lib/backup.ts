@@ -1,4 +1,5 @@
 import type { AppDatabase, Lesson, Tombstone } from '../db'
+import { isMemory } from './memory'
 import type { Activity } from './progress'
 import { isStatus, type Term, termId } from './terms'
 
@@ -56,6 +57,7 @@ function isTerm(v: Partial<Term> | null): v is Term {
     [v.id, v.lang, v.text, v.meaning, v.note, v.context].every(text) &&
     [v.createdAt, v.updatedAt, v.due].every(number) &&
     isStatus(v.status) &&
+    (v.memory === undefined || isMemory(v.memory)) &&
     strings(v.parts) &&
     v.parts.length > 0 &&
     v.id === termId(v.lang as string, v.parts)

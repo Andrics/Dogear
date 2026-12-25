@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { setBackHandler } from '../back'
+import { HeadMenu } from '../components/HeadMenu'
 import { Icon } from '../components/Icon'
 import {
   type Selection,
@@ -9,12 +10,14 @@ import {
   setStage,
   WordArea,
 } from '../components/LessonText'
+import { ReaderOptions } from '../components/ReaderOptions'
 import { Recorder, type RecorderHandle } from '../components/Recorder'
 import { toast, toastError } from '../components/Toast'
 import { WithLesson } from '../components/WithLesson'
 import { type Selected, WordPanel } from '../components/WordPanel'
 import { db, type Lesson } from '../db'
 import { language } from '../lib/languages'
+import { countWords, type WordCounts } from '../lib/lesson'
 import type { Status } from '../lib/terms'
 import { pageOf, paginate, parseText } from '../lib/text'
 import { go } from '../router'
@@ -26,7 +29,6 @@ import {
   markOpened,
   undoMarkKnown,
   updateLesson,
-  updateSettings,
   useSettings,
   type Vocabulary,
 } from '../store'
@@ -53,6 +55,8 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
   )
 
   const [selection, setSelection] = useState<Selection | null>(null)
+  const [menu, setMenu] = useState<'options' | null>(null)
+  const showOptions = useCallback((open: boolean) => setMenu(open ? 'options' : null), [])
   const [reading, setReading] = useState<number | null>(null)
   const [recordingPlays, setRecordingPlays] = useState(false)
   const recorder = useRef<RecorderHandle>(null)
@@ -74,6 +78,17 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
     markOpened(lesson.id).catch(toastError)
     return stopSpeaking
   }, [lesson.id])
+
+  const norms = useMemo(
+    () =>
+      new Set(
+        paragraphs.flatMap((p) =>
+          p.sentences.flatMap((s) => s.tokens.flatMap((t) => (t.norm ? [t.norm] : []))),
+        ),
+      ),
+    [paragraphs],
+  )
+  const counts = useMemo(() => countWords(norms, vocabulary.words), [norms, vocabulary])
 
   const newWords = useMemo(() => {
     const found = new Set<string>()
@@ -210,12 +225,13 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
 
   useEffect(() => {
     setBackHandler(() => {
-      if (!selection) return false
-      setSelection(null)
+      if (menu) setMenu(null)
+      else if (selection) setSelection(null)
+      else return false
       return true
     })
     return () => setBackHandler(null)
-  }, [selection])
+  }, [menu, selection])
 
   // Rebuilt on every render on purpose, so it always sees the current page and selection.
   useEffect(() => {
@@ -238,6 +254,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
       } else if (key === 'p') toggleReading()
       else if (key === '[') void showPage(pageIndex - 1)
       else if (key === ']') turnPage(false).catch(toastError)
+      else if (key === 'escape' && menu) setMenu(null)
       else if (key === 'escape') setSelection(null)
       else return
       e.preventDefault()
@@ -299,22 +316,14 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
               Watch
             </a>
           )}
-          <button
-            type="button"
-            className="round quiet small-a"
-            aria-label="Smaller text"
-            onClick={() => updateSettings({ textSize: Math.max(15, settings.textSize - 2) })}
+          <HeadMenu
+            label="Reader options"
+            button={<span className="options-a">Aa</span>}
+            open={menu === 'options'}
+            onOpen={showOptions}
           >
-            A
-          </button>
-          <button
-            type="button"
-            className="round quiet large-a"
-            aria-label="Larger text"
-            onClick={() => updateSettings({ textSize: Math.min(39, settings.textSize + 2) })}
-          >
-            A
-          </button>
+            <ReaderOptions />
+          </HeadMenu>
           {!hasRecording && (
             <button type="button" className="listen" onClick={toggleReading}>
               <Icon name={playing ? 'pause' : 'play'} />
@@ -327,6 +336,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
       <div className="reader-body">
         <article className="sheet">
           <span className="fold" aria-hidden="true" />
+          <Counts counts={counts} />
           <WordArea
             sentences={sentences}
             lang={lang}
@@ -408,6 +418,26 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
         />
       )}
     </main>
+  )
+}
+
+/** The different words of the whole lesson, by how well they are known. */
+function Counts({ counts }: { counts: WordCounts }) {
+  return (
+    <dl className="counts" aria-label="Words in this lesson">
+      <div className="count-known">
+        <dt>Known</dt>
+        <dd>{counts.known.toLocaleString()}</dd>
+      </div>
+      <div className="count-seen" title="Saved, and not known yet">
+        <dt>Seen</dt>
+        <dd>{counts.seen.toLocaleString()}</dd>
+      </div>
+      <div className="count-unknown" title="Never saved">
+        <dt>Unknown</dt>
+        <dd>{counts.unknown.toLocaleString()}</dd>
+      </div>
+    </dl>
   )
 }
 
