@@ -22,11 +22,13 @@ There are 30 languages, including ones written without spaces such as Chinese an
 
 ## Windows
 
-[**Download Dogear for Windows**](https://github.com/Andrics/Dogear/releases/latest/download/Dogear-Setup.exe) and open the file. It installs without any questions, starts, and adds Dogear to the Start menu.
+[**Download Dogear for Windows**](https://github.com/Andrics/Dogear/releases/latest/download/Dogear-Setup.exe) and open the file. Choose a folder, or keep the suggested one, and press **Install**. It adds Dogear to the Start menu.
 
 Windows may say it doesn't recognize the app, because the installer isn't signed with a paid certificate. If you downloaded it from the link above, choose **More info**, then **Run anyway**.
 
-To update, download and open the newer installer. Your lessons and words stay, even if you uninstall Dogear in between.
+To update, download and open the newer installer. Choosing a different folder then moves Dogear there. Your lessons and words stay, even if you uninstall Dogear in between.
+
+The folder is for the program. Your lessons, words and downloaded dictionaries are kept in your Windows profile, in `%APPDATA%\Dogear`, whichever folder you choose.
 
 If you've been using Dogear in a browser, its words don't move over on their own. Connect both to [the same Dropbox](#sync-between-devices), or choose **Save a backup** in Settings in the browser, then **Open a backup** in Settings in the Windows app.
 

@@ -184,7 +184,7 @@ jobs:
           name: dogear-windows
           path: release/Dogear-Setup.exe
           retention-days: 30
-      - name: Install, use, update and remove it
+      - name: Install, use, update, move and remove it
         run: npm run test:desktop -- release/Dogear-Setup.exe
       - uses: actions/upload-artifact@v7
         if: always()

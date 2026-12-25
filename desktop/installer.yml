@@ -18,10 +18,11 @@ win:
   target:
     - target: nsis
       arch: x64
-# Installs for the current user without asking for an administrator, then opens Dogear.
-# Uninstalling leaves the lessons and words, so installing again brings them back.
+# Installs for the current user without asking for an administrator, in a folder they can
+# choose. Uninstalling leaves the lessons and words, so installing again brings them back.
 nsis:
-  oneClick: true
+  oneClick: false
+  include: desktop/installer.nsh
   perMachine: false
   deleteAppDataOnUninstall: false
   # The download link in the readme and the release both depend on this name.

@@ -2,14 +2,22 @@
 // that it starts from its own files, keeps its data, and opens links outside.
 //
 //   npm run test:desktop                        the program from this folder, after a build
-//   npm run test:desktop -- Dogear-Setup.exe    on Windows: installs it, updates it, removes it
+//   npm run test:desktop -- Dogear-Setup.exe    on Windows: installs, updates, moves and removes it
 //
 // With an installer it replaces an installed Dogear and its data, so use it on a test machine.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, parse, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { _electron as electron, type Page } from '@playwright/test'
 
@@ -18,19 +26,58 @@ const shots = 'test-results/desktop'
 mkdirSync(shots, { recursive: true })
 
 const programs = join(process.env.LOCALAPPDATA ?? '', 'Programs')
-const folder = join(programs, 'dogear')
-const program = join(folder, 'Dogear.exe')
+const usual = join(programs, 'Dogear')
+let folder = usual
+let program = join(folder, 'Dogear.exe')
 const shortcut = join(process.env.APPDATA ?? '', 'Microsoft/Windows/Start Menu/Programs/Dogear.lnk')
 
 const data = installer
   ? join(process.env.APPDATA ?? '', 'Dogear')
   : mkdtempSync(join(tmpdir(), 'dogear-'))
 
-function install() {
+const powershell = (...args: string[]) =>
+  execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', ...args], {
+    encoding: 'utf8',
+    timeout: 300_000,
+  }).trim()
+
+/** Checks that Dogear is in this folder and that the Start menu opens it from there. */
+function installedIn(where: string) {
+  folder = where
+  program = join(folder, 'Dogear.exe')
+  assert(existsSync(program), `Not installed in ${folder}. Programs has: ${readdirSync(programs)}`)
+  assert(existsSync(shortcut), 'No Start menu shortcut')
+  const opens = powershell(
+    '-Command',
+    `(New-Object -ComObject WScript.Shell).CreateShortcut('${shortcut}').TargetPath`,
+  )
+  assert.equal(opens.toLowerCase(), program.toLowerCase())
+}
+
+function install(where = folder) {
   assert(installer)
   execFileSync(installer, ['/S'], { timeout: 180_000 })
-  assert(existsSync(program), `Not installed. Programs has: ${readdirSync(programs)}`)
-  assert(existsSync(shortcut), 'No Start menu shortcut')
+  installedIn(where)
+}
+
+/** Installs again through the installer's window, in a folder on the drive this runs from. */
+function move() {
+  assert(installer)
+  const root = join(parse(process.cwd()).root, 'Dogear test')
+  const taken = join(root, 'taken')
+  rmSync(root, { recursive: true, force: true })
+  mkdirSync(join(taken, 'Dogear'), { recursive: true })
+  const notes = join(taken, 'Dogear', 'notes.txt')
+  writeFileSync(notes, 'Not part of the program')
+
+  const old = program
+  const chosen = join(root, 'My programs')
+  const script = ['-File', 'tests/desktop/choose-folder.ps1', '-Installer', resolve(installer)]
+  console.log(powershell(...script, '-Refused', taken, '-Folder', chosen, '-Shots', resolve(shots)))
+  installedIn(join(chosen, 'Dogear'))
+  assert(!existsSync(old), 'The program is still in the old folder')
+  assert(existsSync(notes), "A file that isn't Dogear's is gone")
+  assert.deepEqual(readdirSync(join(taken, 'Dogear')), ['notes.txt'])
 }
 
 async function open() {
@@ -235,6 +282,12 @@ if (installer) {
   install()
   await wordIsThere('an update')
 
+  move()
+  await wordIsThere('moving to another folder')
+  // An update stays in the folder that was chosen.
+  install()
+  await wordIsThere('an update there')
+
   execFileSync(join(folder, 'Uninstall Dogear.exe'), ['/S'])
   // The uninstaller hands over to a copy of itself, so it is still working when it returns.
   for (let i = 0; i < 60 && (existsSync(program) || existsSync(shortcut)); i++) await wait(1000)
@@ -242,7 +295,7 @@ if (installer) {
   assert(!existsSync(shortcut), 'The shortcut is still there after uninstalling')
   console.log('Uninstalled')
 
-  install()
+  install(usual)
   await wordIsThere('installing again')
 } else {
   rmSync(data, { recursive: true, force: true })
