@@ -1,7 +1,8 @@
 # Dogear
 
 [![Latest version](https://img.shields.io/github/v/release/Andrics/Dogear?style=for-the-badge&label=latest&color=2f6fbb)](https://github.com/Andrics/Dogear/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/Andrics/Dogear/total?style=for-the-badge&color=7a4fb5)](https://github.com/Andrics/Dogear/releases)
+[![Windows downloads](https://img.shields.io/github/downloads/Andrics/Dogear/Dogear-Setup.exe?displayAssetName=false&style=for-the-badge&label=Windows%20downloads&color=7a4fb5)](https://github.com/Andrics/Dogear/releases)
+[![Android downloads](https://img.shields.io/github/downloads/Andrics/Dogear/Dogear.apk?displayAssetName=false&style=for-the-badge&label=Android%20downloads&color=7a4fb5)](https://github.com/Andrics/Dogear/releases)
 [![Tests](https://img.shields.io/github/actions/workflow/status/Andrics/Dogear/release.yml?branch=main&style=for-the-badge&logo=github&label=tests)](https://github.com/Andrics/Dogear/actions/workflows/release.yml)
 [![License](https://img.shields.io/github/license/Andrics/Dogear?style=for-the-badge&color=d4a72c)](LICENSE)
 
