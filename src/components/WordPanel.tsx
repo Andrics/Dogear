@@ -196,8 +196,9 @@ function TextField(props: {
   )
 }
 
-function Definitions(props: {
-  selected: Selected
+/** What the dictionaries say about a word. */
+export function Definitions(props: {
+  selected: Pick<Selected, 'text' | 'parts' | 'lang' | 'after'>
   auto: boolean
   translateTo: string
   onUse: (meaning: string) => void

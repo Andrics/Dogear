@@ -11,6 +11,7 @@ const PATHS = {
   small: 'M9 4.5V9H4.5M19.5 9H15V4.5M15 19.5V15h4.5M4.5 15H9v4.5',
   captions: 'M4 6h16v12H4zM7.5 14.5h4M14.5 14.5h2',
   replay: 'M5 5v5h5M5.5 10a7.5 7.5 0 112 7.5',
+  bookmark: 'M7 4.5h10v15l-5-4-5 4z',
   library: 'M5 4.5h4v15H5zM9 4.5h4v15H9zM14.5 6l3.4-1 3.6 13.6-3.4 1z',
   review: 'M4.5 7.5h11v12h-11zM8.5 7.5v-3h11v12h-4',
   words: 'M4 6h16M4 12h11M4 18h14',
