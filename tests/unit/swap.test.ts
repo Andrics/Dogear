@@ -9,7 +9,7 @@ import { newTerm } from '../../src/lib/terms'
 import { syncOnce } from '../../src/sync/engine'
 // The sync of versions that don't know about swaps, built from their own source.
 import * as v5 from '../fixtures/older/sync-0.5.0.js'
-import * as before from '../fixtures/older/sync-before-swaps.js'
+import * as v6 from '../fixtures/older/sync-0.6.0.js'
 import { MemoryRemote } from './memoryremote'
 
 vi.hoisted(() => {
@@ -28,10 +28,10 @@ const cues = [
 class Device {
   static count = 0
   readonly db: AppDatabase
-  private older: typeof before | null
+  private older: typeof v6 | null
   constructor(
     readonly name: string,
-    older: typeof before | null = null,
+    older: typeof v6 | null = null,
   ) {
     this.older = older
     const Database = older?.AppDatabase ?? AppDatabase
@@ -59,7 +59,7 @@ class Device {
 let remote: MemoryRemote
 let devices: Device[]
 const device = (name: string, older?: unknown) => {
-  const made = new Device(name, older as typeof before)
+  const made = new Device(name, older as typeof v6)
   devices.push(made)
   return made
 }
@@ -255,7 +255,7 @@ describe('an interrupted sync', () => {
 
 describe.each([
   ['0.5.0', v5],
-  ['the version before swaps', before],
+  ['0.6.0', v6],
 ])('next to %s', (_, app) => {
   it('gets its swap across, even when the older one keeps turning pages', async () => {
     const [pc, old] = [device('pc'), device('old', app)]
@@ -329,7 +329,7 @@ it('ends the same for any mix of swaps, reading and syncing, and loses no text',
   }
   for (let run = 0; run < 40; run++) {
     remote = new MemoryRemote()
-    const all = [device('pc'), device('phone'), device('old', run % 2 ? before : v5)]
+    const all = [device('pc'), device('phone'), device('old', run % 2 ? v6 : v5)]
     await share(...all)
     const [pc, phone] = all as [Device, Device]
     /** Texts that nobody replaced on purpose. */

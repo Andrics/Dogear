@@ -1,5 +1,5 @@
 // @ts-nocheck
-// Built with Rolldown from src/db.ts and src/sync/engine.ts of the last commit before swaps (d234b95). Not to be edited: it shows
+// Built with Rolldown from src/db.ts and src/sync/engine.ts of version 0.6.0. Not to be edited: it shows
 // how the app that people already have treats what newer versions write.
 import Dexie from "dexie";
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from "fflate";
@@ -21,6 +21,10 @@ var AppDatabase = class extends Dexie {
 	/** Downloaded dictionaries. They stay out of backups and sync, since each device can get its own. */
 	dictionaries;
 	dictionaryBlocks;
+	/** These stay out of backups and sync too. */
+	splitters;
+	splitterData;
+	splitLessons;
 	meta;
 	constructor(name = "dogear") {
 		super(name);
@@ -43,6 +47,11 @@ var AppDatabase = class extends Dexie {
 		});
 		this.version(4).stores({ sentences: "id, lang" });
 		this.version(5).stores({ videoParts: "[copy+n], copy" });
+		this.version(6).stores({
+			splitters: "lang",
+			splitterData: "lang",
+			splitLessons: "lessonId"
+		});
 	}
 };
 new AppDatabase();
@@ -301,7 +310,12 @@ const ELISION = {
 	it: /^\p{L}+['’](?=\p{L})/u,
 	ca: /^(?:[dlmnst])['’](?=\p{L})/iu
 };
+/** Japanese sentences that were split properly, which takes too long to do on the spot. */
+const prepared = /* @__PURE__ */ new Map();
 function tokenize(text, lang) {
+	return lang === "ja" && prepared.get(text) || splitRoughly(text, lang);
+}
+function splitRoughly(text, lang) {
 	const tokens = [];
 	const push = (part) => {
 		tokens.push({
@@ -1119,7 +1133,7 @@ function parseState(data) {
 	};
 }
 async function outline(lesson) {
-	const { text: _t, cues: _c, translations: _r, vocab: _v, words: _w, sentences: _s, ...rest } = lesson;
+	const { text: _t, cues: _c, translations: _r, vocab: _v, words: _w, sentences: _s, split: _p, ...rest } = lesson;
 	return {
 		...rest,
 		hash: await hashOf(lesson)
