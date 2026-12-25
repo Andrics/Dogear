@@ -10,7 +10,7 @@ export const RELEASES = 'https://github.com/Andrics/Dogear/releases/'
 /** Without anything arriving for this long, a download has failed. */
 const PATIENCE = 60_000
 
-/** @typedef {{ version: string, file: string, size: number, sha256: string }} Offer */
+/** @typedef {{ version: string, changelog: unknown, file: string, size: number, sha256: string }} Offer */
 /** @typedef {(url: string, init?: RequestInit) => Promise<Response>} Fetch */
 
 export class DamagedError extends Error {}
@@ -31,7 +31,8 @@ export function isNewer(version, than) {
  * @returns {Offer}
  */
 export function readOffer(described) {
-  const { version, windows } = described
+  // The page checks what the changelog says before it shows it.
+  const { version, changelog, windows } = described
   const { file, size, sha256 } = windows
   const sound =
     /^\d+\.\d+\.\d+$/.test(version) &&
@@ -40,7 +41,7 @@ export function readOffer(described) {
     size > 0 &&
     /^[0-9a-f]{64}$/.test(sha256)
   if (!sound) throw new Error('This update.json makes no sense')
-  return { version, file, size, sha256 }
+  return { version, changelog, file, size, sha256 }
 }
 
 /** The latest version, or null when this one is. @param {string} current @param {Fetch} fetch */

@@ -35,7 +35,7 @@ const actions = {
       if (found?.sha256 !== offer?.sha256) installer = ''
       offer = found
     }
-    return offer && { version: offer.version, size: offer.size }
+    return offer && { version: offer.version, size: offer.size, changelog: offer.changelog }
   },
   async download(page) {
     if (!offer || running) return { problem: 'cancelled' }

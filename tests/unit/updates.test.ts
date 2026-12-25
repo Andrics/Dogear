@@ -14,8 +14,10 @@ import {
   readOffer,
   tidy,
 } from '../../desktop/update-file.js'
-import { describeRelease } from '../../updates/describe'
+import { version } from '../../package.json'
+import { describeRelease, readChangelog } from '../../updates/describe'
 
+const news = [{ version: '1.10.0', changes: ['Something new'] }]
 let released: string
 let folder: string
 let offer: Offer
@@ -25,7 +27,7 @@ beforeEach(() => {
   folder = join(released, 'downloaded')
   writeFileSync(join(released, 'Dogear-Setup.exe'), 'the installer')
   writeFileSync(join(released, 'Dogear.apk'), 'the app')
-  offer = readOffer(describeRelease('1.10.0', released))
+  offer = readOffer(describeRelease('1.10.0', released, news))
 })
 afterEach(() => rmSync(released, { recursive: true, force: true }))
 
@@ -45,9 +47,10 @@ describe('finding an update', () => {
   })
 
   it('reads what a release says about itself', async () => {
-    const fetch = answering(JSON.stringify(describeRelease('1.10.0', released)))
+    const fetch = answering(JSON.stringify(describeRelease('1.10.0', released, news)))
     expect(await findUpdate('1.9.0', fetch)).toEqual({
       version: '1.10.0',
+      changelog: news,
       file: 'Dogear-Setup.exe',
       size: 13,
       sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
@@ -58,7 +61,7 @@ describe('finding an update', () => {
   })
 
   it('refuses anything odd', async () => {
-    const good = describeRelease('1.10.0', released)
+    const good = describeRelease('1.10.0', released, news)
     const odd = [
       {},
       { ...good, version: '1.10.0/../..' },
@@ -112,5 +115,19 @@ describe('downloading an update', () => {
     await tidy(folder, '1.10.0')
     expect(readdirSync(folder)).toEqual([])
     await tidy(join(folder, 'missing'), '1.10.0')
+  })
+})
+
+describe('what is new', () => {
+  const changelog = readFileSync('CHANGELOG.md', 'utf8')
+
+  it('is written for this version', () => {
+    expect(readChangelog(changelog).map((entry) => entry.version)).toContain(version)
+  })
+
+  it('refuses a release without it', () => {
+    expect(() => describeRelease('1.11.0', released, news)).toThrow('what is new in 1.11.0')
+    expect(() => readChangelog('# Title\n\n## 1.0.0\n\n## 0.9.0\n\n- Something')).toThrow()
+    expect(() => readChangelog('# Title\n\n## 1.0.0\n\nSomething')).toThrow()
   })
 })

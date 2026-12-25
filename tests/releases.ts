@@ -10,7 +10,9 @@ export const LATER = '99.0.0'
 
 /** Serves the apps in a folder. While `damaged` is on, their last byte is wrong. */
 export async function serveReleases(folder: string, port = 0) {
-  const update = JSON.stringify(describeRelease(LATER, folder))
+  const update = JSON.stringify(
+    describeRelease(LATER, folder, [{ version: LATER, changes: ['A made-up change'] }]),
+  )
   const state = { damaged: false }
   const server = createServer((request, response) => {
     const url = request.url ?? ''

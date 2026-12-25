@@ -24,6 +24,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -40,6 +41,7 @@ public class UpdatesPlugin extends Plugin {
     private static class Offer {
 
         final String version;
+        final JSONArray changelog;
         final String file;
         final long size;
         final String sha256;
@@ -48,6 +50,8 @@ public class UpdatesPlugin extends Plugin {
         Offer(JSONObject described) throws JSONException {
             JSONObject android = described.getJSONObject("android");
             version = described.getString("version");
+            // The page checks what it says before it shows it.
+            changelog = described.optJSONArray("changelog");
             file = android.getString("file");
             size = android.getLong("size");
             sha256 = android.getString("sha256");
@@ -107,6 +111,7 @@ public class UpdatesPlugin extends Plugin {
                 if (offer != null) {
                     answer.put("version", found.version);
                     answer.put("size", found.size);
+                    answer.put("changelog", found.changelog);
                 }
             } catch (IOException | JSONException | RuntimeException e) {
                 answer.put("problem", "unreachable");

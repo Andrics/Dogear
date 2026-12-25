@@ -13,9 +13,9 @@ export function UpdateSettings() {
       {offer ? (
         <>
           <p>
-            You have Dogear {current}, and {offer.version} is out. Your words and lessons stay.{' '}
-            <WhatsNew version={offer.version} />
+            You have Dogear {current}, and {offer.version} is out. Your words and lessons stay.
           </p>
+          <WhatsNew />
           <div className="panel-row">
             <UpdateSteps />
           </div>

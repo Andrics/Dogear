@@ -458,6 +458,28 @@ input[type="checkbox"] {
   gap: 0.625rem;
 }
 
+.whats-new {
+  max-width: 40rem;
+}
+
+.whats-new summary {
+  width: fit-content;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.whats-new h3 {
+  margin-top: 0.75rem;
+  font-size: 1rem;
+}
+
+.whats-new ul {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.5rem 0 0.75rem;
+  padding-left: 1.25rem;
+}
+
 .lang-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));

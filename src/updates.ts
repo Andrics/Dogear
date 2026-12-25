@@ -8,7 +8,7 @@ import { createStore, getSettings } from './store'
 type Problem = 'unreachable' | 'damaged' | 'space' | 'refused' | 'cancelled'
 type Answer = { problem?: Problem }
 /** Without a version, this one is the latest. */
-type Found = Answer & { version?: string; size?: number }
+type Found = Answer & { version?: string; size?: number; changelog?: unknown }
 
 interface Updater {
   /** The version that is running. Null when it can't be updated from here. */
@@ -55,11 +55,16 @@ function findUpdater(): Updater | null {
 
 const updater = findUpdater()
 
+export interface Changes {
+  version: string
+  changes: string[]
+}
+
 export interface Updates {
   /** Empty when Dogear can't be updated from here, as in a browser. */
   current: string
   checking: boolean
-  offer: { version: string; size: number } | null
+  offer: { version: string; size: number; news: Changes[] } | null
   /** `installing` only shows on Windows, until Dogear closes. */
   stage: 'offered' | 'downloading' | 'ready' | 'installing'
   received: number
@@ -83,6 +88,19 @@ const MESSAGES: Record<Problem, string> = {
   cancelled: 'The download was cancelled.',
 }
 
+/** What the versions after this one brought, newest first. The list comes from the internet. */
+export function newSince(current: string, changelog: unknown): Changes[] {
+  if (!Array.isArray(changelog)) return []
+  const sound = changelog.filter(
+    (entry): entry is Changes =>
+      typeof entry?.version === 'string' &&
+      Array.isArray(entry.changes) &&
+      entry.changes.every((change: unknown) => typeof change === 'string'),
+  )
+  const own = sound.findIndex((entry) => entry.version === current)
+  return own < 0 ? sound : sound.slice(0, own)
+}
+
 const RECHECK = 12 * 60 * 60_000
 let checkedAt = 0
 
@@ -97,10 +115,10 @@ export async function checkForUpdates(): Promise<boolean> {
   try {
     const found = (await updater.check()) ?? {}
     if (found.problem) throw new Error(MESSAGES[found.problem])
-    const { version, size = 0 } = found
+    const { version, size = 0, changelog } = found
     const same = version === store.get().offer?.version
     update({
-      offer: version ? { version, size } : null,
+      offer: version ? { version, size, news: newSince(store.get().current, changelog) } : null,
       ...(!same && { stage: 'offered' as const }),
     })
     return version !== undefined

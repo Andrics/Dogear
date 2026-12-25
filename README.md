@@ -32,7 +32,7 @@ There are 30 languages, including ones written without spaces such as Chinese an
 
 Windows may say it doesn't recognize the app, because the installer isn't signed with a paid certificate. If you downloaded it from the link above, choose **More info**, then **Run anyway**.
 
-When a newer version is out, Dogear says so in the library and in **Settings**. Press **Download**, then **Restart and update**. It stays in the folder you chose, and your lessons and words stay too, even if you uninstall Dogear in between.
+When a newer version is out, Dogear says so in the library and in **Settings**. Open **What's new** to see what it brings. Press **Download**, then **Restart and update**. It stays in the folder you chose, and your lessons and words stay too, even if you uninstall Dogear in between.
 
 Version 0.5.0 and older can't do this yet, so download and open the newer installer once. Doing that later, and choosing a different folder, moves Dogear there.
 
@@ -44,7 +44,7 @@ If you've been using Dogear in a browser, its words don't move over on their own
 
 [**Download Dogear for Android**](https://github.com/Andrics/Dogear/releases/latest/download/Dogear.apk) on your phone and open the file. Your phone may ask you to allow installing apps from your browser. The app works on its own and doesn't need your computer.
 
-When a newer version is out, Dogear says so in the library and in **Settings**. Press **Download**, then **Install**. Your phone asks you to confirm, and the first time also to allow installing from Dogear. Your lessons and words stay. Version 0.5.0 and older can't do this yet, so download and open the newer file once.
+When a newer version is out, Dogear says so in the library and in **Settings**. Open **What's new** to see what it brings. Press **Download**, then **Install**. Your phone asks you to confirm, and the first time also to allow installing from Dogear. Your lessons and words stay. Version 0.5.0 and older can't do this yet, so download and open the newer file once.
 
 Uninstalling Dogear from your phone erases them there, so sync or save a backup first.
 
@@ -99,7 +99,7 @@ The Windows app is the same app in a window of its own, made with [Electron](htt
 
 ## Publishing a new version
 
-Run `npm version minor --no-git-tag-version` in a pull request. Merging it builds and tests both apps, then publishes them together as one release. Its `update.json` tells the installed apps about the new version, and how to check that what they downloaded is the released file.
+Run `npm version minor --no-git-tag-version` in a pull request, and write what is new at the top of [CHANGELOG.md](CHANGELOG.md), as a list in plain words. The apps show it under **What's new** when they offer the update, and the release's page has it too. A test fails when it's missing. Merging it builds and tests both apps, then publishes them together as one release. The release's `update.json` tells the installed apps about the new version, and how to check that what they downloaded is the released file.
 
 ## What leaves your device
 

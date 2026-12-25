@@ -47,15 +47,31 @@ export function UpdateSteps() {
   )
 }
 
-export function WhatsNew({ version }: { version: string }) {
+/** What the person gets, folded away. Includes the versions they skipped. */
+export function WhatsNew() {
+  const { offer } = useUpdates()
+  if (!offer) return null
   return (
-    <a
-      href={`https://github.com/Andrics/Dogear/releases/tag/v${version}`}
-      target="_blank"
-      rel="noreferrer"
-    >
-      See what's new
-    </a>
+    <details className="whats-new">
+      <summary>What's new</summary>
+      {offer.news.map(({ version, changes }) => (
+        <section key={version} aria-label={`Version ${version}`}>
+          {offer.news.length > 1 && <h3>Version {version}</h3>}
+          <ul>
+            {changes.map((change) => (
+              <li key={change}>{change}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <a
+        href={`https://github.com/Andrics/Dogear/releases/tag/v${offer.version}`}
+        target="_blank"
+        rel="noreferrer"
+      >
+        This version on GitHub
+      </a>
+    </details>
   )
 }
 
@@ -67,9 +83,9 @@ export function UpdateNotice() {
   return (
     <aside className="update-notice" aria-label="Update">
       <p>
-        <strong>Dogear {offer.version} is out.</strong> Your words and lessons stay.{' '}
-        <WhatsNew version={offer.version} />
+        <strong>Dogear {offer.version} is out.</strong> Your words and lessons stay.
       </p>
+      <WhatsNew />
       <div className="panel-row">
         <UpdateSteps />
         {(stage === 'offered' || stage === 'ready') && (

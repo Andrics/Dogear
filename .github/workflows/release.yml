@@ -70,7 +70,7 @@ jobs:
           node-version: 24
       # The download links in the readme depend on these names.
       - run: mv release/app-debug.apk release/Dogear.apk
-      # The apps that are already installed read this to find and check the new version.
+      # The apps that are already installed read update.json to find and check the new version.
       - run: node updates/describe.ts "${TAG#v}" release
         env:
           TAG: ${{ needs.version.outputs.tag }}
@@ -80,7 +80,7 @@ jobs:
           LASTING_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         run: |
           notes="$RUNNER_TEMP/notes.md"
-          cat .github/release-notes/install.md > "$notes"
+          cat release/whats-new.md .github/release-notes/install.md > "$notes"
           echo >> "$notes"
           if [ "$LASTING_KEY" = true ]; then
             cat .github/release-notes/android-lasting-key.md >> "$notes"

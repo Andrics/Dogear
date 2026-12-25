@@ -101,11 +101,14 @@ async function updateFromInside() {
     },
     [RELEASES, address],
   )
+  // It looks for a newer version by itself when it starts, so it starts over.
   await page.evaluate(() => {
     location.hash = '#/settings'
+    location.reload()
   })
   const updates = page.getByRole('region', { name: 'Updates' })
-  await updates.getByRole('button', { name: 'Check for updates' }).click()
+  await updates.getByText("What's new").click()
+  await updates.getByText('A made-up change').waitFor()
   state.damaged = true
   const download = updates.getByRole('button', { name: /^Download/ })
   await download.click()

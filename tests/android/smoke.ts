@@ -188,6 +188,8 @@ try {
   page = await open()
   const notice = page.getByRole('complementary', { name: 'Update' })
   await notice.getByText(`Dogear ${LATER} is out`).waitFor()
+  await notice.getByText("What's new").click()
+  await notice.getByText('A made-up change').waitFor()
   state.damaged = true
   await notice.getByRole('button', { name: /^Download/ }).click()
   await page.getByText("The download didn't arrive in one piece").waitFor()

@@ -15,7 +15,17 @@ async function installedApp(page: Page, version: string | null) {
         current: async () => '0.6.0',
         check: async () => {
           calls.push('check')
-          return version && { version, size: 113e6 }
+          return (
+            version && {
+              version,
+              size: 113e6,
+              changelog: [
+                { version, changes: ['Newest change', 'Another change'] },
+                { version: '0.6.5', changes: ['A change in a skipped version'] },
+                { version: '0.6.0', changes: ['Something they already have'] },
+              ],
+            }
+          )
         },
         download: (onProgress: typeof progress) => {
           calls.push('download')
@@ -70,7 +80,14 @@ test('a newer version is offered, downloaded and installed, each only when asked
   await begin(page)
   const notice = page.getByRole('complementary', { name: 'Update' })
   await expect(notice).toContainText('Dogear 0.7.0 is out')
-  await expect(notice.getByRole('link', { name: "See what's new" })).toHaveAttribute(
+  await expect(notice.getByText('Newest change')).toBeHidden()
+  await notice.getByText("What's new").click()
+  await expect(notice.getByRole('listitem')).toHaveText([
+    'Newest change',
+    'Another change',
+    'A change in a skipped version',
+  ])
+  await expect(notice.getByRole('link', { name: 'This version on GitHub' })).toHaveAttribute(
     'href',
     'https://github.com/Andrics/Dogear/releases/tag/v0.7.0',
   )
