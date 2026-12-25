@@ -80,7 +80,8 @@ public class VideosPlugin extends Plugin {
     @PluginMethod
     public void read(PluginCall call) {
         Uri uri = Uri.parse(call.getString("uri", ""));
-        long start = call.getLong("start", 0L);
+        // Not call.getLong, which misses numbers that are small enough for an int.
+        long start = call.getData().optLong("start");
         byte[] part = new byte[call.getInt("length", 0)];
         try (InputStream file = getContext().getContentResolver().openInputStream(uri)) {
             if (file == null) throw new IOException("No file");
