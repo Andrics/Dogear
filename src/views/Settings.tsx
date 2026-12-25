@@ -9,6 +9,7 @@ import { accept, saveFile } from '../platform'
 import { loadVocabulary, updateSettings, useSettings } from '../store'
 import { DeepLSettings } from './DeepLSettings'
 import { DictionarySettings } from './DictionarySettings'
+import { JapaneseSettings } from './JapaneseSettings'
 import { SyncSettings } from './SyncSettings'
 
 export function Settings() {
@@ -106,6 +107,8 @@ export function Settings() {
 
       <DictionarySettings />
 
+      {settings.lang === 'ja' && <JapaneseSettings />}
+
       <DeepLSettings />
 
       <SyncSettings />
@@ -175,7 +178,10 @@ export function Settings() {
           <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">JMdict</a>{' '}
           by the <a href="https://www.edrdg.org/edrdg/licence.html">EDRDG</a> for Japanese, and from{' '}
           <a href="https://cc-cedict.org">CC-CEDICT</a> for Chinese. All are shared under{' '}
-          <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Translations
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. The Japanese
+          word splitter is <a href="https://github.com/lindera/lindera">Lindera</a>, with the IPADIC
+          dictionary by the Nara Institute of Science and Technology (
+          <a href="https://andrics.github.io/Dogear/ipadic-notice.txt">its notice</a>). Translations
           come from <a href="https://mymemory.translated.net">MyMemory</a>, or from DeepL with your
           own key.
         </p>

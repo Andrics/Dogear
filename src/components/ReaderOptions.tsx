@@ -1,8 +1,9 @@
-import { updateSettings, useSettings } from '../store'
+import { type Settings, updateSettings, useSettings } from '../store'
+import { SplitterDownload } from './SplitterDownload'
 
 /** How the reader looks and behaves. Each option is one row. */
-export function ReaderOptions() {
-  const { autoLevel, textSize } = useSettings()
+export function ReaderOptions({ lang }: { lang: string }) {
+  const { autoLevel, readings, textSize } = useSettings()
   return (
     <>
       <div className="setting">
@@ -28,6 +29,22 @@ export function ReaderOptions() {
           </button>
         </span>
       </div>
+      {lang === 'ja' && (
+        <>
+          <label className="setting">
+            <span>Readings above words</span>
+            <select
+              value={readings}
+              onChange={(e) => updateSettings({ readings: e.target.value as Settings['readings'] })}
+            >
+              <option value="none">None</option>
+              <option value="furigana">Furigana</option>
+              <option value="romaji">Romaji</option>
+            </select>
+          </label>
+          {readings !== 'none' && <SplitterDownload />}
+        </>
+      )}
       <label className="setting">
         <span>
           Start new words at 1

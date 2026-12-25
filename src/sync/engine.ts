@@ -26,7 +26,10 @@ interface Text {
 }
 
 /** A lesson without what can be worked out from its text. */
-type Outline = Omit<Lesson, 'text' | 'cues' | 'translations' | 'vocab' | 'words' | 'sentences'> & {
+type Outline = Omit<
+  Lesson,
+  'text' | 'cues' | 'translations' | 'vocab' | 'words' | 'sentences' | 'split'
+> & {
   hash: string
 }
 
@@ -113,6 +116,7 @@ async function outline(lesson: Lesson): Promise<Outline> {
     vocab: _v,
     words: _w,
     sentences: _s,
+    split: _p,
     ...rest
   } = lesson
   return { ...rest, hash: await hashOf(lesson) }

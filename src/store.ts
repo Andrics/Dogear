@@ -4,8 +4,10 @@ import { db, type Lesson, type Recording, type Video } from './db'
 import { mergeBookmarks, moveBookmarks } from './lib/bookmarks'
 import { type Lookup, lookUp } from './lib/dictionary'
 import { type Activity, type Count, localDate, type Study } from './lib/progress'
+import { JapaneseRuns, SavedJapanese } from './lib/saved'
 import { isSentence, newSentence, type SentenceCard, sentenceId } from './lib/sentences'
 import { KNOWN, newTerm, type Term } from './lib/terms'
+import type { Phrases } from './lib/text'
 
 export interface Settings {
   /** Empty until the person picks one. */
@@ -21,6 +23,8 @@ export interface Settings {
   autoLookup: boolean
   /** Save a new word at stage 1 as soon as it is tapped. */
   autoLevel: boolean
+  /** What to show above Japanese words. */
+  readings: 'none' | 'furigana' | 'romaji'
   reviewMode: 'flip' | 'type'
   videoRate: number
   videoVolume: number
@@ -40,6 +44,7 @@ const DEFAULTS: Settings = {
   dailyGoal: 500,
   autoLookup: true,
   autoLevel: true,
+  readings: 'none',
   reviewMode: 'flip',
   videoRate: 1,
   videoVolume: 1,
@@ -87,16 +92,26 @@ export interface Vocabulary {
   /** Single words by their stored form. */
   words: Map<string, Term>
   /** Phrases by their first word. */
-  phrases: Map<string, Term[]>
+  phrases: Phrases<Term>
   all: Map<string, Term>
   sentences: Map<string, SentenceCard>
 }
 
 function buildVocabulary(
   lang: string,
-  terms: Iterable<Term>,
+  saved: Iterable<Term>,
   sentences: Map<string, SentenceCard>,
 ): Vocabulary {
+  const terms = [...saved]
+  if (lang === 'ja') {
+    return {
+      lang,
+      words: new SavedJapanese(terms),
+      phrases: new JapaneseRuns(terms),
+      all: new Map(terms.map((term) => [term.id, term])),
+      sentences,
+    }
+  }
   const words = new Map<string, Term>()
   const phrases = new Map<string, Term[]>()
   const all = new Map<string, Term>()

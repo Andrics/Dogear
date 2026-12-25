@@ -33,6 +33,60 @@ const playsVideo = async (page: Page) => {
   await page.getByRole('button', { name: 'Pause' }).click()
 }
 
+/** What the page and everything it runs take up, in MB. */
+const memory = async () => {
+  const running = String(await device.shell('ps -A -o RSS,NAME'))
+  const pages = running.split('\n').filter((line) => /webview.*sandboxed/.test(line))
+  return Math.round(pages.reduce((n, line) => n + Number.parseInt(line, 10), 0) / 1024)
+}
+
+/** Downloads the real word splitter from where it's published, and opens a lesson with it. */
+const readsJapanese = async (page: Page) => {
+  const goTo = (hash: string) =>
+    page.evaluate((to) => {
+      location.hash = to
+    }, hash)
+  await goTo('#/library')
+  await page.getByLabel("Language you're learning").selectOption('ja')
+  await page.getByRole('link', { name: '折られたページ' }).click()
+  await page.getByRole('button', { name: 'Reader options' }).click()
+  await page.getByLabel('Readings above words').selectOption('furigana')
+  const before = await memory()
+  let most = before
+  const start = Date.now()
+  await page.getByRole('button', { name: 'Download the Japanese word splitter' }).click()
+  const shown = page.locator('.text rt').first().waitFor({ timeout: 120_000 })
+  let waiting = true
+  shown
+    .finally(() => {
+      waiting = false
+    })
+    .catch(() => {})
+  while (waiting) most = Math.max(most, await memory())
+  await shown
+  await page.locator('.word').filter({ hasText: 'きます' }).first().waitFor()
+  await device.screenshot({ path: `${shots}/furigana.png` })
+  console.log(`Downloaded the word splitter and split a lesson in ${Date.now() - start} ms`)
+
+  // A long text, once the memory of the first time was given back.
+  await page.waitForTimeout(25_000)
+  const after = await memory()
+  await goTo('#/import')
+  await page.getByRole('textbox', { name: 'Title' }).fill('長い')
+  const text = Array.from({ length: 100 }, (_, i) => `私は友達と${i}回寿司を食べました。`)
+  await page.getByRole('textbox', { name: /^Text/ }).fill(text.join('\n'))
+  const again = Date.now()
+  await page.getByRole('button', { name: 'Add and read' }).click()
+  await page.locator('.text rt').first().waitFor()
+  console.log(
+    `Started it again and split ${text.join('').length} characters in ${Date.now() - again} ms`,
+  )
+  most = Math.max(most, await memory())
+  console.log(`Memory of the page: ${before} MB before, at most ${most} MB, ${after} MB after`)
+  await goTo('#/library')
+  await page.getByLabel("Language you're learning").selectOption('es')
+}
+
 /** Finds a text or label anywhere on the screen, in other apps too, and gives its middle. */
 const onScreen = async (text: RegExp, seconds = 30) => {
   let seen: string[] = []
@@ -183,6 +237,7 @@ try {
   await page.getByLabel('DeepL API key').waitFor()
   const log = await device.shell('logcat -d')
   assert(!log.includes(key), "The key is in the phone's log")
+  await readsJapanese(page)
   await page.evaluate(() => {
     location.hash = '#/library'
   })

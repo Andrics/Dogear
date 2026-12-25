@@ -3,6 +3,19 @@ import type { Imported } from './importers'
 import { IGNORED, KNOWN, type Term } from './terms'
 import { cleanText, parseText } from './text'
 
+/** What the library shows about a text. It depends on how the text is split into words. */
+export function measure(text: string, lang: string): Pick<Lesson, 'vocab' | 'words'> {
+  const vocab = new Set<string>()
+  let words = 0
+  for (const { sentences } of parseText(text, lang)) {
+    for (const sentence of sentences) {
+      words += sentence.words
+      for (const token of sentence.tokens) if (token.norm) vocab.add(token.norm)
+    }
+  }
+  return { vocab: [...vocab], words }
+}
+
 export function buildLesson(
   source: Imported & { translations?: string[] },
   lang: string,

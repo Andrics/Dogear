@@ -1,10 +1,14 @@
 import { language } from './languages.ts'
+import type { Ruby, Word } from './morphemes.ts'
 import { joinQuotes } from './quotes.ts'
 
 export interface Token {
   text: string
   /** Lookup form of a word, or null for spaces, punctuation and numbers. */
   norm: string | null
+  /** Kana above the kanji, for Japanese that was split by the downloaded splitter. */
+  ruby?: Ruby[]
+  romaji?: string
 }
 
 export interface Sentence {
@@ -74,7 +78,38 @@ const ELISION: Record<string, RegExp> = {
   ca: /^(?:[dlmnst])['’](?=\p{L})/iu,
 }
 
+/** Japanese sentences that were split properly, which takes too long to do on the spot. */
+const prepared = new Map<string, Token[]>()
+const MOST_PREPARED = 5000
+
+export function remember(sentences: [text: string, tokens: Token[]][]) {
+  if (prepared.size + sentences.length > MOST_PREPARED) prepared.clear()
+  for (const [text, tokens] of sentences) prepared.set(text, tokens)
+}
+
+export const forgetPrepared = () => prepared.clear()
+
+/** Tokens from the words of the Japanese splitter. */
+export function tokensOf(words: Word[], lang: string): Token[] {
+  const tokens: Token[] = []
+  for (const word of words) {
+    const last = tokens.at(-1)
+    if (/\p{L}/u.test(word.text)) tokens.push({ ...word, norm: normalizeWord(word.text, lang) })
+    else if (last && last.norm === null) last.text += word.text
+    else tokens.push({ text: word.text, norm: null })
+  }
+  return tokens
+}
+
 export function tokenize(text: string, lang: string): Token[] {
+  return (lang === 'ja' && prepared.get(text)) || splitRoughly(text, lang)
+}
+
+/** Words as the browser finds them, whatever was downloaded. */
+export const roughWords = (text: string, lang: string) =>
+  splitRoughly(text, lang).flatMap((t) => (t.norm ? [t.norm] : []))
+
+function splitRoughly(text: string, lang: string): Token[] {
   const tokens: Token[] = []
   const push = (part: string) => {
     tokens.push({ text: part, norm: /\p{L}/u.test(part) ? normalizeWord(part, lang) : null })
@@ -126,6 +161,17 @@ export function cleanText(text: string): string {
     .replace(/ ?\n ?/g, '\n')
     .replace(/\n{2,}/g, '\n')
     .trim()
+}
+
+/** The sentences of a lesson, each once, exactly as `parseText` hands them to `tokenize`. */
+export function sentencesOf(text: string, lang: string): string[] {
+  return [
+    ...new Set(
+      cleanText(text)
+        .split('\n')
+        .flatMap((line) => splitSentences(line, lang)),
+    ),
+  ]
 }
 
 /** Splits lesson text into paragraphs, sentences and tokens. Each line is a paragraph. */
@@ -217,6 +263,9 @@ export function pageOf(pages: Page[], sentence: number): number {
   return found === -1 ? Math.max(0, pages.length - 1) : found
 }
 
+/** Phrases by their first word, or something that finds them in its own way. */
+export type Phrases<T> = Map<string, T[]> | { find: (tokens: Token[]) => PhraseMatch<T>[] }
+
 export interface PhraseMatch<T> {
   /** Token range, end exclusive. */
   start: number
@@ -230,8 +279,9 @@ export interface PhraseMatch<T> {
  */
 export function findPhrases<T extends { parts: string[] }>(
   tokens: Token[],
-  phrases: Map<string, T[]>,
+  phrases: Phrases<T>,
 ): PhraseMatch<T>[] {
+  if (!(phrases instanceof Map)) return phrases.find(tokens)
   if (phrases.size === 0) return []
   const matches: PhraseMatch<T>[] = []
   let i = 0

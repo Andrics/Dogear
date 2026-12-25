@@ -41,7 +41,7 @@ export function Watch({ id }: { id: string }) {
   const video = useLiveQuery(async () => (await db.videos.get(id)) ?? null, [id])
   if (video === undefined) return null
   return (
-    <WithLesson id={id}>
+    <WithLesson id={id} split>
       {(lesson, vocabulary) => (
         <Player
           key={`${id} ${video?.copy}`}
