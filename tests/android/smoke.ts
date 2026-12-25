@@ -229,9 +229,20 @@ try {
   await device.screenshot({ path: `${shots}/update-allow.png` })
   await tapOnScreen(/^Settings$/)
   await tapOnScreen(/^Allow from this source$/)
-  await wait(1000)
-  await device.shell('input keyevent KEYCODE_BACK')
-  await onScreen(/want to update this app/)
+  for (let i = 0; i < 20; i++) {
+    const allowed = await device.shell(`appops get ${pkg} REQUEST_INSTALL_PACKAGES`)
+    if (String(allowed).includes('allow')) break
+    assert(i < 19, `Android still doesn't allow it: ${allowed}`)
+    await wait(500)
+  }
+  await device.screenshot({ path: `${shots}/update-allowed.png` })
+  // The first press can get lost while the switch is still being drawn.
+  const confirm = /want to update this app/
+  for (let i = 0; i < 3; i++) {
+    await device.shell('input keyevent KEYCODE_BACK')
+    if (await onScreen(confirm, 10).catch(() => null)) break
+  }
+  await onScreen(confirm)
   await device.screenshot({ path: `${shots}/update-confirm.png` })
   await tapOnScreen(/^Update$/)
   await tapOnScreen(/^Open$/, 120)
