@@ -2,6 +2,7 @@ import Dexie, { type Table } from 'dexie'
 import type { Lookup } from './lib/dictionary'
 import type { Cue } from './lib/importers'
 import type { Activity } from './lib/progress'
+import type { SentenceCard } from './lib/sentences'
 import type { Term } from './lib/terms'
 
 export interface Lesson {
@@ -76,7 +77,7 @@ export interface VideoPart {
 }
 
 export interface Tombstone {
-  /** `lesson:<id>` or `term:<id>` */
+  /** `lesson:<id>`, `term:<id>` or `sentence:<id>` */
   id: string
   at: number
 }
@@ -113,6 +114,7 @@ export class AppDatabase extends Dexie {
   videoHandles!: Table<VideoHandle, string>
   videoParts!: Table<VideoPart, [string, number]>
   terms!: Table<Term, string>
+  sentences!: Table<SentenceCard, string>
   activity!: Table<Activity, string>
   /** What was deleted, so a merge doesn't bring it back. */
   tombstones!: Table<Tombstone, string>
@@ -135,7 +137,8 @@ export class AppDatabase extends Dexie {
     })
     this.version(2).stores({ dictionaries: 'lang', dictionaryBlocks: '[lang+n], lang' })
     this.version(3).stores({ videos: 'lessonId', videoHandles: 'lessonId' })
-    this.version(4).stores({ videoParts: '[copy+n], copy' })
+    this.version(4).stores({ sentences: 'id, lang' })
+    this.version(5).stores({ videoParts: '[copy+n], copy' })
   }
 }
 

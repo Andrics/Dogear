@@ -4,6 +4,7 @@ import { db } from '../db'
 import { lookUpOnDevice } from '../dictionaries'
 import { dictionaryLinks, type Entry } from '../lib/dictionary'
 import { language } from '../lib/languages'
+import { sentenceId } from '../lib/sentences'
 import { newTerm, STATUS_NAMES, type Status, type Term, termId, withStatus } from '../lib/terms'
 import type { Sentence } from '../lib/text'
 import { speak } from '../speech'
@@ -11,6 +12,7 @@ import {
   cachedLookup,
   getVocabulary,
   removeTerms,
+  saveSentence,
   saveTerm,
   useSettings,
   useVocabulary,
@@ -18,6 +20,7 @@ import {
 import { translate } from '../translate'
 import { DictionaryDownload } from './DictionaryDownload'
 import { Icon } from './Icon'
+import { SaveSentence } from './SaveSentence'
 import { StatusPicker } from './StatusPicker'
 import { toastError } from './Toast'
 
@@ -302,12 +305,13 @@ function Senses(props: Entry & { lang: string; onUse: (meaning: string) => void 
   )
 }
 
-function Translation(props: {
+export function Translation(props: {
   text: string
   lang: string
   to: string
   label?: string
   onUse?: (meaning: string) => void
+  onResult?: (translation: string) => void
 }) {
   const [result, setResult] = useState('')
   const [busy, setBusy] = useState(false)
@@ -326,7 +330,10 @@ function Translation(props: {
       onClick={() => {
         setBusy(true)
         translate(props.text, props.lang, props.to)
-          .then(setResult, toastError)
+          .then((found) => {
+            setResult(found)
+            props.onResult?.(found)
+          }, toastError)
           .finally(() => setBusy(false))
       }}
     >
@@ -343,6 +350,8 @@ function SentenceTools(props: {
   rate: number
 }) {
   const [shown, setShown] = useState(false)
+  const [translated, setTranslated] = useState('')
+  const card = useVocabulary().sentences.get(sentenceId(props.lang, props.text.trim()))
   const ready = props.translateTo === 'en' ? props.ready : undefined
   return (
     <section className="sentence-tools" aria-label="Sentence">
@@ -360,6 +369,7 @@ function SentenceTools(props: {
             lang={props.lang}
             to={props.translateTo}
             label="Translate sentence"
+            onResult={setTranslated}
           />
         )}
         <button
@@ -368,7 +378,18 @@ function SentenceTools(props: {
         >
           Hear sentence
         </button>
+        <SaveSentence lang={props.lang} text={props.text} meaning={ready ?? translated} />
       </div>
+      {card && (
+        <TextField
+          label="What the sentence means"
+          placeholder="Write it, or translate the sentence"
+          value={card.meaning}
+          onSave={(meaning) =>
+            saveSentence({ ...card, meaning, updatedAt: Date.now() }).catch(toastError)
+          }
+        />
+      )}
     </section>
   )
 }

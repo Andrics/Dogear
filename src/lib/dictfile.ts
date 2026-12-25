@@ -2,6 +2,7 @@
 // blocks, so a dictionary takes no more room on the device than its download did, and looking
 // a word up only unpacks the block it is in. `dictionaries/build.ts` writes these files.
 import { deflateSync, inflateSync } from 'fflate'
+import type { PackEntry } from './splitpack.ts'
 
 export const FORMAT = 1
 
@@ -43,6 +44,8 @@ export interface CatalogEntry {
 export interface Catalog {
   format: number
   dictionaries: CatalogEntry[]
+  /** What splits a language into words, for the ones that need it. */
+  splitters?: PackEntry[]
 }
 
 const BLOCK_CHARACTERS = 48_000

@@ -6,7 +6,7 @@ import { buildLesson } from '../lib/lesson'
 import type { Remote } from './remote'
 
 // What is kept remotely:
-//   /state.json.gz          every word, the activity, what was deleted, and the details of
+//   /state.json.gz          every word and saved sentence, the activity, what was deleted, and the details of
 //                           each lesson except its text
 //   /texts/<hash>.json.gz   the text of a lesson, which never changes under the same name
 //
@@ -83,6 +83,7 @@ function fingerprint(state: State): string {
     sorted({
       lessons: byId(state.lessons),
       terms: byId(state.terms),
+      sentences: byId(state.sentences),
       activity: byId(state.activity),
       tombstones: byId(state.tombstones),
     }),
@@ -92,12 +93,16 @@ function fingerprint(state: State): string {
 function parseState(data: Uint8Array): State {
   const state = unpack(data) as State
   // Everything but the lessons looks like a backup, and is checked the same way.
-  const { terms, activity, tombstones } = parseBackup(JSON.stringify({ ...state, lessons: [] }))
+  const {
+    lessons: _,
+    exportedAt: __,
+    ...rest
+  } = parseBackup(JSON.stringify({ ...state, lessons: [] }))
   const valid =
     Array.isArray(state.lessons) &&
     state.lessons.every((l) => typeof l?.id === 'string' && /^[0-9a-f]{64}$/.test(l.hash))
   if (!valid) throw new Error('The synced copy is damaged, so nothing on this device was changed.')
-  return { app: 'dogear', version: 1, lessons: state.lessons, terms, activity, tombstones }
+  return { ...rest, lessons: state.lessons }
 }
 
 async function outline(lesson: Lesson): Promise<Outline> {
