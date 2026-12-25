@@ -164,6 +164,32 @@ describe('syncOnce', () => {
     expect(await pc.lessons.get('a')).toMatchObject({ furthest: 1, videoSync: { on: true } })
   })
 
+  it('keeps bookmarks from both devices, and removed ones stay away', async () => {
+    const marks = async (db: AppDatabase) =>
+      (await db.lessons.get('a'))?.bookmarks?.filter((b) => !b.removed).map((b) => b.sentence)
+    await pc.lessons.add(lesson('a', 'Uno. Dos. Tres.'))
+    await syncOnce(pc, remote)
+    await syncOnce(phone, remote)
+    await pc.lessons.update('a', { bookmarks: [{ sentence: 0, at: 2000 }], updatedAt: 2000 })
+    await phone.lessons.update('a', { bookmarks: [{ sentence: 2, at: 3000 }], updatedAt: 3000 })
+    await syncOnce(pc, remote)
+    await syncOnce(phone, remote)
+    await syncOnce(pc, remote)
+    await expectSame()
+    expect(await marks(pc)).toEqual([0, 2])
+    await pc.lessons.update('a', {
+      bookmarks: [
+        { sentence: 0, at: 4000, removed: true },
+        { sentence: 2, at: 3000 },
+      ],
+      updatedAt: 4000,
+    })
+    await syncOnce(pc, remote)
+    await syncOnce(phone, remote)
+    await expectSame()
+    expect(await marks(phone)).toEqual([2])
+  })
+
   it('passes on an edited text', async () => {
     await pc.lessons.add(lesson('a', 'Uno.'))
     await syncOnce(pc, remote)

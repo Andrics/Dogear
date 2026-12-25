@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import type { Bookmark } from './lib/bookmarks'
 import type { Lookup } from './lib/dictionary'
 import type { Cue } from './lib/importers'
 import type { Activity } from './lib/progress'
@@ -35,6 +36,7 @@ export interface Lesson {
    * that setting again. It has its own time, so reading elsewhere never undoes it.
    */
   videoSync?: { on: boolean | null; at: number }
+  bookmarks?: Bookmark[]
 }
 
 export interface Recording {

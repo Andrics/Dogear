@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { starterLessons } from './data/starters'
 import { db, type Lesson, type Recording, type Video } from './db'
+import { mergeBookmarks, moveBookmarks } from './lib/bookmarks'
 import { type Lookup, lookUp } from './lib/dictionary'
 import { type Activity, type Count, localDate, type Study } from './lib/progress'
 import { isSentence, newSentence, type SentenceCard, sentenceId } from './lib/sentences'
@@ -271,12 +272,17 @@ export async function importTerms(terms: Term[]): Promise<number> {
 
 export async function addLessons(lessons: Lesson[], recording?: File) {
   await db.transaction('rw', db.lessons, db.recordings, async () => {
-    // A changed text makes a new lesson out of an old one, whose video still syncs or doesn't.
+    // Editing the text of a lesson puts a new one in its place.
     const before = await db.lessons.bulkGet(lessons.map((l) => l.id))
     await db.lessons.bulkPut(
       lessons.map((lesson, i) => {
-        const videoSync = lesson.videoSync ?? before[i]?.videoSync
-        return videoSync ? { ...lesson, videoSync } : lesson
+        const old = before[i]
+        const videoSync = lesson.videoSync ?? old?.videoSync
+        return {
+          ...lesson,
+          ...(old?.bookmarks && { bookmarks: moveBookmarks(old, lesson) }),
+          ...(videoSync && { videoSync }),
+        }
       }),
     )
     const first = lessons[0]
@@ -288,6 +294,17 @@ export async function addLessons(lessons: Lesson[], recording?: File) {
 
 export async function updateLesson(id: string, change: Partial<Lesson>) {
   await db.lessons.update(id, { ...change, updatedAt: Date.now() })
+}
+
+/** Adds a bookmark at a sentence, or removes it. */
+export async function setBookmark(id: string, sentence: number, on: boolean) {
+  await db.transaction('rw', db.lessons, async () => {
+    const lesson = await db.lessons.get(id)
+    if (!lesson) return
+    const mark = { sentence, at: Date.now(), ...(!on && { removed: true as const }) }
+    const others = lesson.bookmarks?.filter((b) => b.sentence !== sentence)
+    await updateLesson(id, { bookmarks: mergeBookmarks(others, [mark]) })
+  })
 }
 
 /** Remembers that a lesson was opened. Not an edit, so it never outweighs reading elsewhere. */

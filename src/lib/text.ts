@@ -1,4 +1,5 @@
 import { language } from './languages.ts'
+import { joinQuotes } from './quotes.ts'
 
 export interface Token {
   text: string
@@ -115,7 +116,7 @@ function splitSentences(paragraph: string, lang: string): string[] {
       out.push(segment)
     }
   }
-  return out
+  return lang === 'ja' ? joinQuotes(out) : out
 }
 
 export function cleanText(text: string): string {
@@ -147,29 +148,66 @@ export function parseText(text: string, lang: string): Paragraph[] {
   return paragraphs
 }
 
-/** Groups sentences into pages of about `target` words. Sentences are never split. */
+const ENDED = /[\p{Sentence_Terminal}…‥][\p{Pe}\p{Pf}\p{Pi}"'\s]*$/u
+
+/**
+ * Whether a sentence runs on into the next one. Text copied from a PDF or subtitles often
+ * has a line break in the middle of a sentence, and each line is read as its own.
+ */
+export function runsOn(sentence: Sentence | undefined): boolean {
+  return !!sentence && !ENDED.test(sentence.text)
+}
+
+/** Several sentences in a row as one. */
+export function joinSentences(sentences: Sentence[], lang: string): Sentence {
+  const [first, ...rest] = sentences as [Sentence, ...Sentence[]]
+  return rest.reduce((whole, next) => {
+    const spaced = language(lang).unspaced || /\s$/.test(whole.tokens.at(-1)?.text ?? '')
+    const gap = spaced ? [] : [{ text: ' ', norm: null }]
+    return {
+      index: whole.index,
+      text: `${whole.text}${language(lang).unspaced ? '' : ' '}${next.text}`,
+      tokens: [...whole.tokens, ...gap, ...next.tokens],
+      words: whole.words + next.words,
+    }
+  }, first)
+}
+
+/**
+ * Groups sentences into pages of about `target` words. Sentences are never split, and one
+ * that was spread over several lines is kept together unless that would empty half a page.
+ */
 export function paginate(paragraphs: Paragraph[], target = 160): Page[] {
+  const all = paragraphs.flatMap((p) =>
+    p.sentences.map((sentence) => ({ paragraph: p.index, sentence })),
+  )
   const pages: Page[] = []
-  let page: Page | null = null
-  for (const paragraph of paragraphs) {
-    let open: Paragraph | null = null
-    for (const sentence of paragraph.sentences) {
-      if (page && page.words > 0 && page.words + sentence.words > target) {
-        page = null
-        open = null
-      }
-      if (!page) {
-        page = { paragraphs: [], start: sentence.index, end: sentence.index, words: 0 }
-        pages.push(page)
-      }
-      if (!open) {
-        open = { index: paragraph.index, sentences: [] }
+  let start = 0
+  while (start < all.length) {
+    let end = start
+    let words = 0
+    /** The last place where a sentence really ends, with enough on the page before it. */
+    let good = 0
+    for (let next = all[end]; next; next = all[end]) {
+      if (words > 0 && words + next.sentence.words > target) break
+      words += next.sentence.words
+      end++
+      if (words >= target / 2 && !runsOn(next.sentence)) good = end
+    }
+    if (end < all.length && good > 0) end = good
+
+    const page: Page = { paragraphs: [], start, end, words: 0 }
+    for (const { paragraph, sentence } of all.slice(start, end)) {
+      let open = page.paragraphs.at(-1)
+      if (open?.index !== paragraph) {
+        open = { index: paragraph, sentences: [] }
         page.paragraphs.push(open)
       }
       open.sentences.push(sentence)
-      page.end = sentence.index + 1
       page.words += sentence.words
     }
+    pages.push(page)
+    start = end
   }
   return pages
 }

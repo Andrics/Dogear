@@ -1,5 +1,10 @@
 # Dogear
 
+[![Latest version](https://img.shields.io/github/v/release/Andrics/Dogear?style=for-the-badge&label=latest&color=2f6fbb)](https://github.com/Andrics/Dogear/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Andrics/Dogear/total?style=for-the-badge&color=7a4fb5)](https://github.com/Andrics/Dogear/releases)
+[![Tests](https://img.shields.io/github/actions/workflow/status/Andrics/Dogear/release.yml?branch=main&style=for-the-badge&logo=github&label=tests)](https://github.com/Andrics/Dogear/actions/workflows/release.yml)
+[![License](https://img.shields.io/github/license/Andrics/Dogear?style=for-the-badge&color=d4a72c)](LICENSE)
+
 Learn a language by reading and listening to things you actually like. Tap a word to see what it means, and Dogear remembers which words you know, so every page gets easier.
 
 Dogear is free and open source. There is no Dogear account, no subscription and no server. Your lessons and words stay on your own device, and in your own Dropbox if you choose to sync.
@@ -94,7 +99,7 @@ Run `npm version minor --no-git-tag-version` in a pull request. Merging it build
 
 ## What leaves your device
 
-- The word you tap is sent to Wiktionary, unless a dictionary you downloaded has it. You can turn this off in Settings, and then it's only sent when you ask.
+- The word you tap, or see in a review without a saved meaning, is sent to Wiktionary, unless a dictionary you downloaded has it. You can turn this off in Settings, and then it's only sent when you ask.
 - Opening Settings checks GitHub for dictionaries, and that is where they are downloaded from.
 - A sentence is sent to MyMemory only when you press Translate, or drag over words while watching a video. With a DeepL key of your own, it goes to DeepL instead, and to MyMemory only for languages DeepL doesn't have.
 - Some voices, depending on your device, read text aloud through the maker's servers.
