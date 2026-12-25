@@ -2,7 +2,9 @@
 // that it starts from its own files, keeps its data, and opens links outside.
 //
 //   npm run test:desktop                        the program from this folder, after a build
-//   npm run test:desktop -- Dogear-Setup.exe    on Windows: installs, updates, moves and removes it
+//   npm run test:desktop -- Dogear-Setup.exe newer/Dogear-Setup.exe
+//                                               on Windows: installs, updates, moves and removes it.
+//                                               The newer one says it is version 99.0.0.
 //
 // With an installer it replaces an installed Dogear and its data, so use it on a test machine.
 import assert from 'node:assert/strict'
@@ -17,11 +19,14 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, parse, resolve } from 'node:path'
+import { dirname, join, parse, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { _electron as electron, type Page } from '@playwright/test'
+import { RELEASES } from '../../desktop/update-file.js'
+import { LATER, serveReleases } from '../releases.ts'
 
-const installer = process.argv[2]
+const [installer, newer] = process.argv.slice(2)
+assert(!installer === !newer, 'It takes both installers, or none')
 const shots = 'test-results/desktop'
 mkdirSync(shots, { recursive: true })
 
@@ -34,6 +39,8 @@ const shortcut = join(process.env.APPDATA ?? '', 'Microsoft/Windows/Start Menu/P
 const data = installer
   ? join(process.env.APPDATA ?? '', 'Dogear')
   : mkdtempSync(join(tmpdir(), 'dogear-'))
+
+const updateFolder = join(data, 'update')
 
 const powershell = (...args: string[]) =>
   execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', ...args], {
@@ -78,6 +85,64 @@ function move() {
   assert(!existsSync(old), 'The program is still in the old folder')
   assert(existsSync(notes), "A file that isn't Dogear's is gone")
   assert.deepEqual(readdirSync(join(taken, 'Dogear')), ['notes.txt'])
+}
+
+/** Updates to the later version from inside the program, which has to come back by itself. */
+async function updateFromInside() {
+  assert(newer)
+  const releases = dirname(resolve(newer))
+  writeFileSync(join(releases, 'Dogear.apk'), 'Not needed here')
+  const { state, address, close } = await serveReleases(releases)
+  const { app, page } = await open()
+  await app.evaluate(
+    ({ net }, [from, to]) => {
+      const real = net.fetch
+      net.fetch = (url, init) => real(String(url).replace(from as string, to as string), init)
+    },
+    [RELEASES, address],
+  )
+  // It looks for a newer version by itself when it starts, so it starts over.
+  await page.evaluate(() => {
+    location.hash = '#/settings'
+    location.reload()
+  })
+  const updates = page.getByRole('region', { name: 'Updates' })
+  await updates.getByText("What's new").click()
+  await updates.getByText('A made-up change').waitFor()
+  state.damaged = true
+  const download = updates.getByRole('button', { name: /^Download/ })
+  await download.click()
+  await page.getByText("The download didn't arrive in one piece").waitFor()
+  assert.deepEqual(readdirSync(updateFolder), [], 'A damaged installer was kept')
+  state.damaged = false
+  await download.click()
+  const restart = updates.getByRole('button', { name: 'Restart and update' })
+  await restart.waitFor()
+  await page.screenshot({ path: `${shots}/update.png` })
+  const closed = app.waitForEvent('close')
+  await restart.click()
+  await closed
+  close()
+
+  // Windows only gives a program a main window once it shows one.
+  const running = `Get-Process Dogear -ErrorAction SilentlyContinue |
+    Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProductVersion -like '${LATER}*' }`
+  let where = ''
+  for (let i = 0; i < 60 && !where; i++) {
+    await wait(2000)
+    where = powershell('-Command', `(${running}).Path`)
+  }
+  assert.equal(where.toLowerCase(), program.toLowerCase(), 'The later version did not open')
+  installedIn(folder)
+  for (let i = 0; i < 60 && existsSync(updateFolder) && readdirSync(updateFolder).length; i++) {
+    await wait(1000)
+  }
+  const kept = readdirSync(updateFolder)
+  // If it can't be deleted from here either, this says why.
+  for (const name of kept) rmSync(join(updateFolder, name))
+  assert.deepEqual(kept, [], 'The downloaded installer was kept')
+  powershell('-Command', `$p = ${running}; [void]$p.CloseMainWindow(); $p.WaitForExit(30000)`)
+  console.log(`Updated to ${LATER} from inside the program, which opened again by itself`)
 }
 
 async function open() {
@@ -289,6 +354,8 @@ if (installer) {
   // An update stays in the folder that was chosen.
   install()
   await wordIsThere('an update there')
+  await updateFromInside()
+  await wordIsThere('an update from inside')
 
   execFileSync(join(folder, 'Uninstall Dogear.exe'), ['/S'])
   // The uninstaller hands over to a copy of itself, so it is still working when it returns.

@@ -1,12 +1,16 @@
 apply plugin: 'com.android.application'
 
 // The version is set in one place, package.json. 1.2.3 becomes version code 10203.
-def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+// The tests build a made-up later version too, to update to.
+def appVersion = System.getenv('DOGEAR_VERSION') ?: new groovy.json.JsonSlurper().parse(file('../../package.json')).version
 def appVersionParts = appVersion.tokenize('.')*.toInteger()
 
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+
+// Where the app looks for newer versions. The tests stand in for GitHub on the computer itself.
+def releases = System.getenv('DOGEAR_RELEASES') ?: 'https://github.com/Andrics/Dogear/releases/'
 
 android {
     namespace = "io.github.andrics.dogear"
@@ -16,6 +20,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode appVersionParts[0] * 10000 + appVersionParts[1] * 100 + appVersionParts[2]
         versionName appVersion
+        manifestPlaceholders = [releases: releases, cleartext: releases.startsWith('http:').toString()]
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61

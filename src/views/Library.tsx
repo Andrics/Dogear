@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Icon } from '../components/Icon'
 import { chooseAudio } from '../components/MediaField'
 import { toast, toastError } from '../components/Toast'
+import { UpdateNotice } from '../components/Update'
 import { useVideoFact, VideoSyncSwitch } from '../components/VideoSync'
 import { db, type Lesson } from '../db'
 import { language } from '../lib/languages'
@@ -60,6 +61,8 @@ export function Library() {
           </a>
         </div>
       </header>
+
+      <UpdateNotice />
 
       {started && (
         <a className="continue" href={open(started)}>

@@ -48,8 +48,8 @@
   FunctionEnd
 !macroend
 
-; electron-builder keeps a copy of the whole installer on the system drive for its own updater,
-; which Dogear doesn't have.
+; electron-builder keeps a copy of the whole installer on the system drive for its own updater.
+; Dogear has a smaller one, in updates.js, that doesn't need it.
 !macro customInstall
   Delete "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
   ${GetParent} "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}" $0
