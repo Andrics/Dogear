@@ -11,6 +11,7 @@ on:
       - "android/**"
       - "desktop/**"
       - "dictionaries/**"
+      - "updates/**"
       - "index.html"
       - "package.json"
       - "package-lock.json"
@@ -124,10 +125,16 @@ jobs:
           fi
           export DOGEAR_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
           unset KEYSTORE_BASE64
-          ./gradlew assembleDebug --no-daemon --no-configuration-cache
           apk=app/build/outputs/apk/debug/app-debug.apk
-          mkdir -p "$RUNNER_TEMP/tested"
+          mkdir -p "$RUNNER_TEMP/tested" "$RUNNER_TEMP/newer"
+          # For the tests: this version, and a made-up later one that it gets updated to. They look
+          # for updates on the computer that runs the tests.
+          export DOGEAR_RELEASES=http://localhost:8765/
+          DOGEAR_VERSION=99.0.0 ./gradlew assembleDebug --no-daemon --no-configuration-cache
+          mv "$apk" "$RUNNER_TEMP/newer/Dogear.apk"
+          ./gradlew assembleDebug --no-daemon --no-configuration-cache
           mv "$apk" "$RUNNER_TEMP/tested/app-debug.apk"
+          unset DOGEAR_RELEASES
           # The same app again, but closed to anyone who connects a computer. This one is published.
           DOGEAR_PUBLISH=true ./gradlew assembleDebug --no-daemon --no-configuration-cache
 
@@ -137,6 +144,10 @@ jobs:
           apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
           "$apksigner" verify --print-certs "$apk" | tee "$RUNNER_TEMP/signer.txt"
           grep -q "$expected" "$RUNNER_TEMP/signer.txt"
+          # And one that looks for updates anywhere else would never find them.
+          "$(dirname "$apksigner")/aapt2" dump xmltree --file AndroidManifest.xml "$apk" > "$RUNNER_TEMP/manifest.txt"
+          grep -q '"https://github.com/Andrics/Dogear/releases/"' "$RUNNER_TEMP/manifest.txt"
+          grep -q 'usesCleartextTraffic.*=false' "$RUNNER_TEMP/manifest.txt"
       - uses: actions/upload-artifact@v7
         with:
           name: dogear-android
@@ -157,8 +168,8 @@ jobs:
           disable-animations: true
           script: |
             adb install -r "$RUNNER_TEMP/tested/app-debug.apk"
-            npm run test:android
-            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            npm run test:android -- "$RUNNER_TEMP/newer"
+            adb install -r -d android/app/build/outputs/apk/debug/app-debug.apk
             npm run test:android -- published
       - uses: actions/upload-artifact@v7
         if: always()
@@ -184,8 +195,13 @@ jobs:
           name: dogear-windows
           path: release/Dogear-Setup.exe
           retention-days: 30
+      # A made-up later version, to update to from inside the program.
+      - name: Build a later version
+        # PowerShell would split the options at their dots.
+        shell: bash
+        run: npx electron-builder --win --config desktop/installer.yml -c.extraMetadata.version=99.0.0 -c.directories.output=release/newer
       - name: Install, use, update, move and remove it
-        run: npm run test:desktop -- release/Dogear-Setup.exe
+        run: npm run test:desktop -- release/Dogear-Setup.exe release/newer/Dogear-Setup.exe
       - uses: actions/upload-artifact@v7
         if: always()
         with:

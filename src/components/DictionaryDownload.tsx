@@ -1,5 +1,6 @@
 import { cancelDownload, downloadDictionary, megabytes, useDownload } from '../dictionaries'
 import { language } from '../lib/languages'
+import { DownloadProgress } from './DownloadProgress'
 import { toast, toastError } from './Toast'
 
 /** A button that turns into a progress bar while the download comes in. */
@@ -36,20 +37,14 @@ export function DownloadButton(props: {
       ? 'Starting'
       : `${megabytes(received)} of ${megabytes(total)}`
   return (
-    <div className="download">
-      <div className="download-status">
-        <span className="hint">
-          {(storing || total === 0) && <span className="spinner" aria-hidden="true" />}
-          {status}
-        </span>
-        {!storing && (
-          <button type="button" className="link" onClick={() => cancelDownload(id)}>
-            Cancel
-          </button>
-        )}
-      </div>
-      <progress aria-label={`Downloading ${what}`} max={total || 1} value={received} />
-    </div>
+    <DownloadProgress
+      label={`Downloading ${what}`}
+      status={status}
+      spinning={storing || total === 0}
+      received={received}
+      total={total}
+      onCancel={storing ? undefined : () => cancelDownload(id)}
+    />
   )
 }
 

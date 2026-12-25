@@ -3,6 +3,7 @@ import { isAbsolute, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { app, BrowserWindow, Menu, nativeTheme, net, protocol, session, shell } from 'electron'
 import { listenForDeepL } from './deepl.js'
+import { listenForUpdates } from './updates.js'
 
 const files = fileURLToPath(new URL('../dist/', import.meta.url))
 
@@ -102,6 +103,7 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setSpellCheckerEnabled(false)
     protocol.handle('app', serve)
     listenForDeepL(home)
+    listenForUpdates(home)
     createWindow()
   })
 }

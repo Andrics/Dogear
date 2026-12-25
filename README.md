@@ -1,7 +1,8 @@
 # Dogear
 
 [![Latest version](https://img.shields.io/github/v/release/Andrics/Dogear?style=for-the-badge&label=latest&color=2f6fbb)](https://github.com/Andrics/Dogear/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/Andrics/Dogear/total?style=for-the-badge&color=7a4fb5)](https://github.com/Andrics/Dogear/releases)
+[![Windows downloads](https://img.shields.io/github/downloads/Andrics/Dogear/Dogear-Setup.exe?displayAssetName=false&style=for-the-badge&label=Windows%20downloads&color=7a4fb5)](https://github.com/Andrics/Dogear/releases)
+[![Android downloads](https://img.shields.io/github/downloads/Andrics/Dogear/Dogear.apk?displayAssetName=false&style=for-the-badge&label=Android%20downloads&color=7a4fb5)](https://github.com/Andrics/Dogear/releases)
 [![Tests](https://img.shields.io/github/actions/workflow/status/Andrics/Dogear/release.yml?branch=main&style=for-the-badge&logo=github&label=tests)](https://github.com/Andrics/Dogear/actions/workflows/release.yml)
 [![License](https://img.shields.io/github/license/Andrics/Dogear?style=for-the-badge&color=d4a72c)](LICENSE)
 
@@ -33,7 +34,9 @@ There are 30 languages, including ones written without spaces such as Chinese an
 
 Windows may say it doesn't recognize the app, because the installer isn't signed with a paid certificate. If you downloaded it from the link above, choose **More info**, then **Run anyway**.
 
-To update, download and open the newer installer. Choosing a different folder then moves Dogear there. Your lessons and words stay, even if you uninstall Dogear in between.
+When a newer version is out, Dogear says so in the library and in **Settings**. Open **What's new** to see what it brings. Press **Download**, then **Restart and update**. It stays in the folder you chose, and your lessons and words stay too, even if you uninstall Dogear in between.
+
+Version 0.5.0 and older can't do this yet, so download and open the newer installer once. Doing that later, and choosing a different folder, moves Dogear there.
 
 The folder is for the program. Your lessons, words and downloaded dictionaries are kept in your Windows profile, in `%APPDATA%\Dogear`, whichever folder you choose.
 
@@ -43,7 +46,9 @@ If you've been using Dogear in a browser, its words don't move over on their own
 
 [**Download Dogear for Android**](https://github.com/Andrics/Dogear/releases/latest/download/Dogear.apk) on your phone and open the file. Your phone may ask you to allow installing apps from your browser. The app works on its own and doesn't need your computer.
 
-To update, download and open the newer file. Your lessons and words stay. Uninstalling Dogear from your phone erases them there, so sync or save a backup first.
+When a newer version is out, Dogear says so in the library and in **Settings**. Open **What's new** to see what it brings. Press **Download**, then **Install**. Your phone asks you to confirm, and the first time also to allow installing from Dogear. Your lessons and words stay. Version 0.5.0 and older can't do this yet, so download and open the newer file once.
+
+Uninstalling Dogear from your phone erases them there, so sync or save a backup first.
 
 ## Run it in your browser
 
@@ -98,12 +103,13 @@ The Windows app is the same app in a window of its own, made with [Electron](htt
 
 ## Publishing a new version
 
-Run `npm version minor --no-git-tag-version` in a pull request. Merging it builds and tests both apps, then publishes them together as one release.
+Run `npm version minor --no-git-tag-version` in a pull request, and write what is new at the top of [CHANGELOG.md](CHANGELOG.md), as a list in plain words. The apps show it under **What's new** when they offer the update, and the release's page has it too. A test fails when it's missing. Merging it builds and tests both apps, then publishes them together as one release. The release's `update.json` tells the installed apps about the new version, and how to check that what they downloaded is the released file.
 
 ## What leaves your device
 
 - The word you tap, or see in a review without a saved meaning, is sent to Wiktionary, unless a dictionary you downloaded has it. You can turn this off in Settings, and then it's only sent when you ask.
 - Opening Settings checks GitHub for dictionaries, and that is where they are downloaded from.
+- The Windows and Android apps ask GitHub whether there is a newer version when they start. You can turn this off in Settings. Updates are downloaded from GitHub too, only when you press Download.
 - A sentence is sent to MyMemory only when you press Translate, or drag over words while watching a video. With a DeepL key of your own, it goes to DeepL instead, and to MyMemory only for languages DeepL doesn't have.
 - Some voices, depending on your device, read text aloud through the maker's servers.
 - If you connect Dropbox to sync, your words, lessons and progress go to a folder in your own Dropbox. So do your videos, if you turn that on.
@@ -134,6 +140,8 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `dictionaries`                       | Makes the dictionary files from their original sources                                               |
 | `src/videos.ts`                      | Opening videos, from where they are or from a synced copy                                                                |
 | `src/platform.ts`, `src/speech.ts` | What differs between a browser and the apps                                                          |
+| `src/updates.ts`                     | Updating the apps from inside, with `desktop/updates.js` and `UpdatesPlugin.java`                    |
+| `updates`                            | Describes each release for the installed apps                                                       |
 | `desktop`                          | The window and installer for Windows                                                                 |
 | `src/data/starters.ts`             | The starter stories                                                                                  |
 

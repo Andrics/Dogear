@@ -11,6 +11,7 @@ import { isDesktop, isNative, listenForBack } from './platform'
 import { forgetSplitLessons } from './splitter'
 import { start } from './store'
 import { startSync } from './sync'
+import { startUpdates } from './updates'
 import { forgetVideos } from './videos'
 
 const root = createRoot(document.getElementById('root') as HTMLElement)
@@ -24,6 +25,7 @@ start().then(
     )
     void startSync()
     void startDeepL()
+    void startUpdates()
     void forgetVideos()
     void forgetSplitLessons()
   },

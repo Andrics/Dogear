@@ -1,10 +1,15 @@
 // Drives the installed Android app on a connected emulator or phone, to catch what a
 // desktop browser can't: that it starts, keeps its data, and handles the back button.
-// Run it with `npm run test:android` on a device where the app is freshly installed.
+// Run it with `npm run test:android -- <folder>` on a device where the app is freshly installed.
+// The folder has a Dogear.apk of version 99.0.0, and both have to be built with
+// DOGEAR_RELEASES=http://localhost:8765/
 import assert from 'node:assert/strict'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { _android as android, type Page } from '@playwright/test'
+import { LATER, serveReleases } from '../releases.ts'
 
 const pkg = 'io.github.andrics.dogear'
 const shots = 'test-results/android'
@@ -127,6 +132,10 @@ if (process.argv.includes('published')) {
   console.log('The published app starts, and is closed to a connected computer')
   process.exit()
 }
+
+const newer = process.argv[2]
+assert(newer, 'It takes the folder with the later version')
+writeFileSync(join(newer, 'Dogear-Setup.exe'), 'Not needed here')
 
 try {
   let page = await open()
@@ -252,6 +261,58 @@ try {
   await page.locator('.word.s1').first().waitFor()
   await device.screenshot({ path: `${shots}/reopened.png` })
   console.log('The word was still there after a restart')
+
+  // Updates to a later version. It notices that one by itself when it starts.
+  const { state, close } = await serveReleases(newer, 8765)
+  execFileSync('adb', ['reverse', 'tcp:8765', 'tcp:8765'])
+  await device.shell(`am force-stop ${pkg}`)
+  page = await open()
+  const notice = page.getByRole('complementary', { name: 'Update' })
+  await notice.getByText(`Dogear ${LATER} is out`).waitFor()
+  await notice.getByText("What's new").click()
+  await notice.getByText('A made-up change').waitFor()
+  state.damaged = true
+  await notice.getByRole('button', { name: /^Download/ }).click()
+  await page.getByText("The download didn't arrive in one piece").waitFor()
+  state.damaged = false
+  await notice.getByRole('button', { name: /^Download/ }).click()
+  await notice.getByRole('button', { name: 'Install' }).waitFor()
+  await device.screenshot({ path: `${shots}/update.png` })
+  await notice.getByRole('button', { name: 'Install' }).click()
+  // Android's own screens from here on. The first time, it wants Dogear to be allowed to do this.
+  await onScreen(/allowed to install unknown apps/)
+  await device.screenshot({ path: `${shots}/update-allow.png` })
+  await tapOnScreen(/^Settings$/)
+  await tapOnScreen(/^Allow from this source$/)
+  for (let i = 0; i < 20; i++) {
+    const allowed: string = String(await device.shell(`appops get ${pkg} REQUEST_INSTALL_PACKAGES`))
+    if (allowed.includes('allow')) break
+    assert(i < 19, `Android still doesn't allow it: ${allowed}`)
+    await wait(500)
+  }
+  await device.screenshot({ path: `${shots}/update-allowed.png` })
+  // The first press can get lost while the switch is still being drawn.
+  const confirm = /want to update this app/
+  for (let i = 0; i < 3; i++) {
+    await device.shell('input keyevent KEYCODE_BACK')
+    if (await onScreen(confirm, 10).catch(() => null)) break
+  }
+  await onScreen(confirm)
+  await device.screenshot({ path: `${shots}/update-confirm.png` })
+  await tapOnScreen(/^Update$/)
+  await tapOnScreen(/^Open$/, 120)
+  close()
+  const installed = String(await device.shell(`dumpsys package ${pkg} | grep versionName`))
+  assert.match(installed, new RegExp(LATER.replaceAll('.', '\\.')))
+  page = await open()
+  await page.getByRole('link', { name: 'La página doblada' }).click()
+  await page.locator('.word.s1').first().waitFor()
+  await page.evaluate(() => {
+    location.hash = '#/settings'
+  })
+  await page.getByText(`You have Dogear ${LATER}`).waitFor()
+  assert.equal(await device.shell(`run-as ${pkg} ls cache/updates`).then(String), '')
+  console.log(`Updated to ${LATER} from inside the app, and the word is still there`)
 } catch (error) {
   await device.screenshot({ path: `${shots}/failure.png` }).catch(() => {})
   throw error
