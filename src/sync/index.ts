@@ -5,6 +5,7 @@ import { createStore, getSettings, loadVocabulary } from '../store'
 import { readVideo } from '../videos'
 import { authorizeUrl, createVerifier, DropboxRemote, redeemCode } from './dropbox'
 import { cleanUp, remoteVersion, syncOnce } from './engine'
+import { cleanUpPictures, picturesVersion, syncPictures } from './pictures'
 import { DisconnectedError, type StoredVideo } from './remote'
 import { chooseVideoFor, newest, syncVideos, type Transfer } from './videos'
 
@@ -51,6 +52,8 @@ let remote: DropboxRemote | null = null
 /** Changes made here that haven't been sent. A fresh start can't know, so it assumes some. */
 let unsent = true
 let knownVersion = ''
+let unsentPictures = true
+let knownPictures = ''
 let timer: ReturnType<typeof setTimeout> | undefined
 
 const read = async <T>(key: string) => (await db.meta.get(key))?.value as T | undefined
@@ -69,13 +72,31 @@ async function run() {
   const connection = remote
   update({ busy: true, error: '' })
   try {
+    if (!(await runLessons(connection))) return
+    // After lessons and words are safe, so that a problem with a picture never holds them up.
+    await runPictures(connection)
+  } finally {
+    update({ busy: false })
+  }
+  // Not waited for, since videos can take hours and words shouldn't wait for them.
+  void runVideos()
+}
+
+async function due(key: string) {
+  return Date.now() - ((await read<number>(key)) ?? 0) > CLEAN_EVERY
+}
+
+/** Returns whether it worked. */
+async function runLessons(connection: DropboxRemote): Promise<boolean> {
+  try {
     if (unsent || (await remoteVersion(connection)) !== knownVersion) {
       unsent = false
       const result = await syncOnce(db, connection)
       knownVersion = result.version
+      // A lesson that just arrived may have a picture waiting for it.
+      unsentPictures = true
       if (result.received) await loadVocabulary(getSettings().lang)
-      const cleaned = (await read<number>('syncCleanedAt')) ?? 0
-      if (Date.now() - cleaned > CLEAN_EVERY) {
+      if (await due('syncCleanedAt')) {
         await cleanUp(connection)
         await db.meta.put({ key: 'syncCleanedAt', value: Date.now() })
       }
@@ -84,14 +105,26 @@ async function run() {
     await db.meta.put({ key: 'syncedAt', value: Date.now() })
   } catch (error) {
     unsent = true
-    if (connection !== remote) return
-    await explain(error)
-    return
-  } finally {
-    update({ busy: false })
+    if (connection === remote) await explain(error)
+    return false
   }
-  // Not waited for, since videos can take hours and words shouldn't wait for them.
-  void runVideos()
+  return true
+}
+
+async function runPictures(connection: DropboxRemote) {
+  if (connection !== remote) return
+  try {
+    if (!unsentPictures && (await picturesVersion(connection)) === knownPictures) return
+    unsentPictures = false
+    knownPictures = (await syncPictures(db, connection)).version
+    if (await due('picturesCleanedAt')) {
+      await cleanUpPictures(connection)
+      await db.meta.put({ key: 'picturesCleanedAt', value: Date.now() })
+    }
+  } catch (error) {
+    unsentPictures = true
+    if (connection === remote) await explain(error)
+  }
 }
 
 let videosRunning = false
@@ -159,6 +192,7 @@ export async function syncNow() {
 async function forget() {
   remote = null
   knownVersion = ''
+  knownPictures = ''
   await db.meta.delete('dropbox')
   videoStatus.set(NO_VIDEOS)
   update({ connected: false })
@@ -180,6 +214,7 @@ export async function connect(code: string) {
   await db.meta.delete('dropboxVerifier')
   remote = new DropboxRemote(APP_KEY, token)
   unsent = true
+  unsentPictures = true
   update({ connected: true, error: '' })
   await syncNow()
 }
@@ -197,14 +232,19 @@ const WATCHED = /\/(lessons|terms|sentences|activity|tombstones|videos)\//
 export async function startSync() {
   if (!APP_KEY) return
   Dexie.on('storagemutated', (parts: Record<string, unknown>) => {
-    if (!remote || !Object.keys(parts).some((part) => WATCHED.test(part))) return
-    unsent = true
+    if (!remote) return
+    const changed = Object.keys(parts)
+    const pictures = changed.some((part) => part.includes('/pictures/'))
+    const others = changed.some((part) => WATCHED.test(part))
+    if (!pictures && !others) return
+    unsentPictures ||= pictures
+    unsent ||= others
     clearTimeout(timer)
     timer = setTimeout(syncNow, SETTLE)
   })
   document.addEventListener('visibilitychange', () => {
     // Leaving is the last chance to send, and coming back the first to receive.
-    if (!document.hidden || unsent) void syncNow()
+    if (!document.hidden || unsent || unsentPictures) void syncNow()
   })
   window.addEventListener('online', () => void syncNow())
   setInterval(() => !document.hidden && void syncNow(), CHECK_EVERY)

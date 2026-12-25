@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
-import { begin, choose, wav, word } from './helpers'
+import { addPicture, begin, choose, STORY, wav, word } from './helpers'
 
 const clip = 'tests/fixtures/clip.webm'
 const srt = (...lines: string[]) =>
@@ -161,4 +161,28 @@ test('keeps both texts when a lesson was changed while it was being edited', asy
   await page.goto('/#/library')
   await page.getByRole('link', { name: 'Cuento', exact: true }).click()
   await expect(page.locator('.text')).toContainText('El sol sale.')
+})
+
+test('keeps the picture of a lesson whose audio and video are replaced', async ({ page }) => {
+  await page.addInitScript(() => Object.assign(window, { showOpenFilePicker: undefined }))
+  await begin(page)
+  await addPicture(page)
+  const picture = page.locator('.lesson', { hasText: STORY }).locator('.thumb img')
+  await expect(picture).toBeVisible()
+  for (const [audio, video] of [
+    ['Choose audio', 'Choose a video'],
+    ['Replace the audio', 'Replace the video'],
+  ] as const) {
+    await page.getByLabel(`Options for ${STORY}`).click()
+    await page.getByRole('button', { name: 'Edit or replace text' }).click()
+    await choose(page, audio, { name: 'a.wav', mimeType: 'audio/wav', buffer: wav(1) })
+    await choose(page, video, {
+      name: 'v.webm',
+      mimeType: 'video/webm',
+      buffer: readFileSync(clip),
+    })
+    await saveIt(page)
+    await expect(page.getByText(/with video/)).toBeVisible()
+    await expect(picture).toBeVisible()
+  }
 })

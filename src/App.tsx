@@ -10,6 +10,7 @@ import { updateSettings, useSettings, useVocabulary } from './store'
 import { Import } from './views/Import'
 import { Library } from './views/Library'
 import { NewSubtitles } from './views/NewSubtitles'
+import { PictureEditor } from './views/PictureEditor'
 import { Reader } from './views/Reader'
 import { Review } from './views/Review'
 import { Settings } from './views/Settings'
@@ -56,6 +57,8 @@ export function App() {
         ) : (
           <NewSubtitles key={lang} />
         )
+      ) : view === 'picture' ? (
+        <PictureEditor id={id} />
       ) : view === 'import' ? (
         <Import key={lang} />
       ) : view === 'review' ? (
@@ -109,7 +112,7 @@ function TopBar({ view, id }: { view: string; id: string }) {
         onChange={(e) => {
           const next = e.target.value
           // A lesson belongs to its language, so leave it first.
-          if (id && ['read', 'watch', 'subtitles'].includes(view))
+          if (id && ['read', 'watch', 'subtitles', 'picture'].includes(view))
             window.location.hash = '#/library'
           updateSettings({ lang: next }).catch(toastError)
         }}

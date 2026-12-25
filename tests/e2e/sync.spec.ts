@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { type Browser, expect, type Page, test } from '@playwright/test'
-import { begin, choose, openStory, putVideo, wav, word } from './helpers'
+import { addPicture, begin, choose, openStory, putVideo, STORY, wav, word } from './helpers'
 
 /** A small Dropbox that two devices share. */
 class FakeDropbox {
@@ -371,6 +371,72 @@ test('keeps both texts when two devices replaced the same one, and says which au
   await pc.screenshot({ path: info.outputPath('outdated.png') })
   await pc.getByRole('button', { name: 'It still fits' }).click()
   await expect(note).toHaveCount(0)
+  await pc.context().close()
+  await phone.context().close()
+})
+
+test('brings lesson pictures along, and a removed one stays away', async ({ browser }) => {
+  const dropbox = new FakeDropbox()
+  const pc = await device(browser, dropbox)
+  const phone = await device(browser, dropbox)
+  await connect(pc)
+  await connect(phone)
+  const own = (page: Page) => page.locator('.lesson', { hasText: STORY }).locator('.thumb img')
+  await pc.goto('/#/library')
+  await addPicture(pc)
+  await expect(own(pc)).toBeVisible()
+  await syncNow(pc)
+  // Reading elsewhere in the meantime doesn't get in the way.
+  await save(phone, 'mesa', 'table')
+  await syncNow(phone)
+  await phone.goto('/#/library')
+  await expect(own(phone)).toBeVisible()
+  await expect.poll(() => own(phone).evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1280)
+
+  // Another text in the lesson leaves the picture where it is, on both devices.
+  await phone.getByLabel(`Options for ${STORY}`).click()
+  await phone.getByRole('button', { name: 'Edit or replace text' }).click()
+  await phone.getByRole('textbox', { name: /^Text/ }).fill('La lluvia cae.')
+  await phone.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(phone.getByText('Lesson changed')).toBeVisible()
+  await expect(own(phone)).toBeVisible()
+  await syncNow(phone)
+  await syncNow(pc)
+  await pc.goto('/#/library')
+  await expect(own(pc)).toBeVisible()
+  await pc.getByRole('link', { name: STORY }).click()
+  await expect(pc.locator('.text')).toContainText('La lluvia cae.')
+  await phone.goto('/#/library')
+
+  await phone.getByLabel(`Options for ${STORY}`).click()
+  await phone.getByRole('button', { name: 'Change picture' }).click()
+  await phone.getByRole('button', { name: 'Remove picture' }).click()
+  await expect(phone.getByText('Picture removed')).toBeVisible()
+  await syncNow(phone)
+  await syncNow(pc)
+  await syncNow(phone)
+  for (const page of [pc, phone]) {
+    await page.goto('/#/library')
+    await expect(page.getByRole('link', { name: STORY })).toBeVisible()
+    await expect(own(page)).toHaveCount(0)
+  }
+  await pc.goto('/#/words')
+  await expect(pc.getByLabel('Meaning of mesa')).toHaveValue('table')
+  await pc.context().close()
+  await phone.context().close()
+})
+
+test('keeps syncing words when the synced pictures are damaged', async ({ browser }) => {
+  const dropbox = new FakeDropbox()
+  dropbox.files.set('/pictures.json.gz', { data: Buffer.from('no'), rev: 'bad' })
+  const pc = await device(browser, dropbox)
+  await save(pc, 'libro', 'book')
+  await connect(pc)
+  await expect(pc.getByRole('alert')).toHaveText(/pictures are damaged/)
+  const phone = await device(browser, dropbox)
+  await connect(phone)
+  await phone.goto('/#/words')
+  await expect(phone.getByLabel('Meaning of libro')).toHaveValue('book')
   await pc.context().close()
   await phone.context().close()
 })

@@ -3,6 +3,7 @@ import type { Bookmark } from './lib/bookmarks'
 import type { Lookup } from './lib/dictionary'
 import type { Edition } from './lib/edition'
 import type { Cue } from './lib/importers'
+import type { Picture } from './lib/pictures'
 import type { Activity } from './lib/progress'
 import type { SentenceCard } from './lib/sentences'
 import type { Term } from './lib/terms'
@@ -151,6 +152,8 @@ export class AppDatabase extends Dexie {
   videos!: Table<Video, string>
   videoHandles!: Table<VideoHandle, string>
   videoParts!: Table<VideoPart, [string, number]>
+  /** They sync apart from the lessons, so that older versions can't drop them. */
+  pictures!: Table<Picture, string>
   terms!: Table<Term, string>
   sentences!: Table<SentenceCard, string>
   activity!: Table<Activity, string>
@@ -182,6 +185,7 @@ export class AppDatabase extends Dexie {
     this.version(4).stores({ sentences: 'id, lang' })
     this.version(5).stores({ videoParts: '[copy+n], copy' })
     this.version(6).stores({ splitters: 'lang', splitterData: 'lang', splitLessons: 'lessonId' })
+    this.version(7).stores({ pictures: 'lessonId' })
   }
 }
 
