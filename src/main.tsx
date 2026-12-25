@@ -8,6 +8,7 @@ import { App } from './App'
 import { closeOnBack } from './back'
 import { startDeepL } from './deepl'
 import { isDesktop, isNative, listenForBack } from './platform'
+import { forgetSplitLessons } from './splitter'
 import { start } from './store'
 import { startSync } from './sync'
 import { forgetVideos } from './videos'
@@ -24,6 +25,7 @@ start().then(
     void startSync()
     void startDeepL()
     void forgetVideos()
+    void forgetSplitLessons()
   },
   () =>
     root.render(

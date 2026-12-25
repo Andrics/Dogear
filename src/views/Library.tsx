@@ -5,6 +5,7 @@ import { toast, toastError } from '../components/Toast'
 import { db, type Lesson } from '../db'
 import { language } from '../lib/languages'
 import { go } from '../router'
+import { useRecount } from '../splitter'
 import {
   removeLessons,
   restoreLessons,
@@ -19,6 +20,7 @@ export function Library() {
   const { lang } = useSettings()
   const vocabulary = useVocabulary()
   const lessons = useLiveQuery(() => db.lessons.where('lang').equals(lang).toArray(), [lang])
+  useRecount(lessons)
   const recorded = useLiveQuery(
     async () => new Set(await db.recordings.toCollection().primaryKeys()),
   )

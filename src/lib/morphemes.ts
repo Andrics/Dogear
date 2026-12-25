@@ -162,12 +162,9 @@ function spokenKana({ surface, details }: Morpheme): string {
     return KANA.test(surface) ? toKatakana(surface) : ''
   }
   if (reading.length !== spoken.length) return spoken
-  // 先生 is written sensei.
-  return [...spoken]
-    .map((c, i) => (c === 'ー' && reading[i] === 'イ' && i > 0 && isE(reading[i - 1]) ? 'イ' : c))
-    .join('')
+  // 先生 is written sensei, and 小さい chiisai.
+  return [...spoken].map((c, i) => (c === 'ー' && reading[i] === 'イ' ? 'イ' : c)).join('')
 }
-const isE = (kana = '') => /[エケゲセゼテデネヘベペメレェ]/.test(kana)
 
 function joined(pieces: Morpheme[]): Word {
   const text = pieces.map((p) => p.surface).join('')

@@ -843,6 +843,28 @@ input[type="checkbox"] {
   white-space: nowrap;
 }
 
+.text ruby {
+  ruby-align: center;
+}
+
+.text rt {
+  color: var(--muted);
+  font: 400 0.5em / 1.2 var(--ui, sans-serif);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.text .selected rt {
+  color: inherit;
+}
+
+.setting-more {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding-bottom: 0.875rem;
+}
+
 .word:hover {
   box-shadow: 0 0 0 0.1em var(--line);
 }

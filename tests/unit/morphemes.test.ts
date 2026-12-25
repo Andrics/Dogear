@@ -62,6 +62,8 @@ describe('wordsFrom', () => {
     expect(
       words('先生', '先生 名詞,一般,*,*,*,*,先生,センセイ,センセー').map((w) => w.romaji),
     ).toEqual(['sensei'])
+    const small = '小さな 連体詞,*,*,*,*,*,小さな,チイサナ,チーサナ'
+    expect(words('小さな', small).map((w) => w.romaji)).toEqual(['chiisana'])
     expect(
       words(
         'でしょう',

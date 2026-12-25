@@ -21,13 +21,13 @@ export interface Download {
 const downloads = createStore<ReadonlyMap<string, Download>>(new Map())
 const running = new Map<string, AbortController>()
 
-export const useDownload = (lang: string) =>
-  useSyncExternalStore(downloads.subscribe, () => downloads.get().get(lang))
+export const useDownload = (id: string) =>
+  useSyncExternalStore(downloads.subscribe, () => downloads.get().get(id))
 
-function show(lang: string, download: Download | null) {
+function show(id: string, download: Download | null) {
   const next = new Map(downloads.get())
-  if (download) next.set(lang, download)
-  else next.delete(lang)
+  if (download) next.set(id, download)
+  else next.delete(id)
   downloads.set(next)
 }
 
@@ -77,44 +77,23 @@ async function sha256(file: Uint8Array<ArrayBuffer>): Promise<string> {
   return [...hash].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-/** Downloads a dictionary and puts it in place of an older one. False when it was cancelled. */
-export async function downloadDictionary(lang: string): Promise<boolean> {
-  if (running.has(lang)) return false
+type Show = (download: Download) => void
+
+/**
+ * Runs one download under a name, with its progress for everyone to see. False when it was
+ * cancelled, or was already going on.
+ */
+export async function download(
+  id: string,
+  work: (signal: AbortSignal, show: Show) => Promise<void>,
+): Promise<boolean> {
+  if (running.has(id)) return false
   const controller = new AbortController()
   const { signal } = controller
-  running.set(lang, controller)
-  show(lang, { received: 0, total: 0, storing: false })
+  running.set(id, controller)
+  show(id, { received: 0, total: 0, storing: false })
   try {
-    const { dictionaries } = await getCatalog(signal)
-    const offer = dictionaries.find((d) => d.lang === lang)
-    if (!offer) throw new Error(`There is no ${language(lang).name} dictionary yet.`)
-    show(lang, { received: 0, total: offer.size, storing: false })
-
-    const response = await fetch(PLACE + offer.file, { signal })
-    if (!response.ok || !response.body) throw new Error(UNREACHABLE)
-    let shown = 0
-    const file = await receive(response, offer.size, (received) => {
-      // Small pieces arrive by the thousand, and drawing each one would slow the download down.
-      if (received < offer.size && received - shown < offer.size / 200) return
-      shown = received
-      show(lang, { received, total: offer.size, storing: false })
-    })
-
-    show(lang, { received: offer.size, total: offer.size, storing: true })
-    if ((await sha256(file)) !== offer.sha256) throw new Error(DAMAGED)
-    const { header, blocks } = openDictionary(file)
-    signal.throwIfAborted()
-    await db.transaction('rw', db.dictionaries, db.dictionaryBlocks, async () => {
-      await db.dictionaryBlocks.where('lang').equals(lang).delete()
-      await db.dictionaryBlocks.bulkAdd(blocks.map((data, n) => ({ lang, n, data })))
-      await db.dictionaries.put({
-        lang,
-        file: offer.file,
-        size: offer.size,
-        words: offer.words,
-        firstKeys: header.blocks.map(([key]) => key),
-      })
-    })
+    await work(signal, (now) => show(id, now))
     return true
   } catch (error) {
     if (signal.aborted) return false
@@ -126,13 +105,57 @@ export async function downloadDictionary(lang: string): Promise<boolean> {
     }
     throw error
   } finally {
-    running.delete(lang)
-    show(lang, null)
+    running.delete(id)
+    show(id, null)
   }
 }
 
-export function cancelDownload(lang: string) {
-  running.get(lang)?.abort()
+/** Gets a published file and makes sure that it arrived whole. */
+export async function fetchOffer(
+  offer: { file: string; size: number; sha256: string },
+  signal: AbortSignal,
+  show: Show,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const total = offer.size
+  show({ received: 0, total, storing: false })
+  const response = await fetch(PLACE + offer.file, { signal })
+  if (!response.ok || !response.body) throw new Error(UNREACHABLE)
+  let shown = 0
+  const file = await receive(response, total, (received) => {
+    // Small pieces arrive by the thousand, and drawing each one would slow the download down.
+    if (received < total && received - shown < total / 200) return
+    shown = received
+    show({ received, total, storing: false })
+  })
+  show({ received: total, total, storing: true })
+  if ((await sha256(file)) !== offer.sha256) throw new Error(DAMAGED)
+  signal.throwIfAborted()
+  return file
+}
+
+/** Downloads a dictionary and puts it in place of an older one. False when it was cancelled. */
+export function downloadDictionary(lang: string): Promise<boolean> {
+  return download(lang, async (signal, show) => {
+    const { dictionaries } = await getCatalog(signal)
+    const offer = dictionaries.find((d) => d.lang === lang)
+    if (!offer) throw new Error(`There is no ${language(lang).name} dictionary yet.`)
+    const { header, blocks } = openDictionary(await fetchOffer(offer, signal, show))
+    await db.transaction('rw', db.dictionaries, db.dictionaryBlocks, async () => {
+      await db.dictionaryBlocks.where('lang').equals(lang).delete()
+      await db.dictionaryBlocks.bulkAdd(blocks.map((data, n) => ({ lang, n, data })))
+      await db.dictionaries.put({
+        lang,
+        file: offer.file,
+        size: offer.size,
+        words: offer.words,
+        firstKeys: header.blocks.map(([key]) => key),
+      })
+    })
+  })
+}
+
+export function cancelDownload(id: string) {
+  running.get(id)?.abort()
 }
 
 export async function removeDictionary(lang: string) {

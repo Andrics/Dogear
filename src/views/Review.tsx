@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { toastError } from '../components/Toast'
 import { Definitions, Translation } from '../components/WordPanel'
+import { JapaneseRuns } from '../lib/saved'
 import { isSentence, type SentenceCard } from '../lib/sentences'
 import {
   dueCards,
@@ -14,7 +15,7 @@ import {
   type Term,
   waitLabel,
 } from '../lib/terms'
-import { findPhrases, tokenize, wordsOf } from '../lib/text'
+import { findPhrases, joinWords, type Token, tokenize, wordsOf } from '../lib/text'
 import { speak } from '../speech'
 import {
   count,
@@ -116,7 +117,8 @@ export function Review() {
   // Whole sentences are only ever recalled, since typing one tests spelling more than memory.
   // A word can't be typed without a meaning to go by.
   const typing = reviewMode === 'type' && !!term?.meaning
-  const right = term !== null && wordsOf(answer, lang).join(' ') === term.parts.join(' ')
+  const right =
+    term !== null && joinWords(wordsOf(answer, lang), lang) === joinWords(term.parts, lang)
 
   return (
     <main className="page narrow review">
@@ -260,11 +262,30 @@ function pick(vocabulary: Vocabulary): string[] {
     .map((c) => c.id)
 }
 
+/** Finds a word in the sentence it was met in. */
+function place(term: Term) {
+  const { context, lang, parts } = term
+  const tokens = tokenize(context, lang)
+  if (lang !== 'ja') {
+    return { tokens, match: findPhrases(tokens, new Map([[parts[0] as string, [term]]]))[0] }
+  }
+  const [match] = new JapaneseRuns([term]).find(tokens)
+  const word = parts.join('')
+  const at = context.toLowerCase().indexOf(word)
+  if (match || at < 0) return { tokens, match }
+  // It was saved before the words of this sentence were split differently.
+  const end = at + word.length
+  const cut = [context.slice(0, at), context.slice(at, end), context.slice(end)]
+  return {
+    tokens: cut.map((text): Token => ({ text, norm: null })),
+    match: { start: 1, end: 2, phrase: term },
+  }
+}
+
 /** The sentence a word was met in, with the word marked or left out. */
 function Context({ term, hide = false }: { term: Term; hide?: boolean }) {
   if (!term.context) return null
-  const tokens = tokenize(term.context, term.lang)
-  const [match] = findPhrases(tokens, new Map([[term.parts[0] as string, [term]]]))
+  const { tokens, match } = place(term)
   if (!match) return hide ? null : <p lang={term.lang}>{term.context}</p>
   const part = (from: number, to?: number) =>
     tokens

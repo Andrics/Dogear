@@ -5,6 +5,7 @@ import type { Cue } from './lib/importers'
 import type { Activity } from './lib/progress'
 import type { SentenceCard } from './lib/sentences'
 import type { Term } from './lib/terms'
+import type { Token } from './lib/text'
 
 export interface Lesson {
   id: string
@@ -27,6 +28,8 @@ export interface Lesson {
   vocab: string[]
   words: number
   sentences: number
+  /** What split the text when `vocab` and `words` were counted, when it wasn't the browser. */
+  split?: string
   /** Subtitle timing, one for each paragraph. */
   cues?: Cue[]
   /** Ready-made translations, one for each sentence. */
@@ -90,6 +93,28 @@ export interface DictionaryBlock {
   data: Uint8Array
 }
 
+/** What splits a language into words. The download itself is kept apart, since it is big. */
+export interface StoredSplitter {
+  lang: string
+  file: string
+  engine: string
+  size: number
+  /** Starts that never finished. After a few, the app stops trying by itself. */
+  tries: number
+}
+
+export interface SplitterData {
+  lang: string
+  data: Uint8Array<ArrayBuffer>
+}
+
+/** A lesson's sentences, split into words. It can always be made again. */
+export interface SplitLesson {
+  lessonId: string
+  version: string
+  sentences: [text: string, tokens: Token[]][]
+}
+
 export class AppDatabase extends Dexie {
   lessons!: Table<Lesson, string>
   recordings!: Table<Recording, string>
@@ -105,6 +130,10 @@ export class AppDatabase extends Dexie {
   /** Downloaded dictionaries. They stay out of backups and sync, since each device can get its own. */
   dictionaries!: Table<StoredDictionary, string>
   dictionaryBlocks!: Table<DictionaryBlock, [string, number]>
+  /** These stay out of backups and sync too. */
+  splitters!: Table<StoredSplitter, string>
+  splitterData!: Table<SplitterData, string>
+  splitLessons!: Table<SplitLesson, string>
   meta!: Table<{ key: string; value: unknown }, string>
 
   constructor(name = 'dogear') {
@@ -121,6 +150,7 @@ export class AppDatabase extends Dexie {
     this.version(2).stores({ dictionaries: 'lang', dictionaryBlocks: '[lang+n], lang' })
     this.version(3).stores({ videos: 'lessonId', videoHandles: 'lessonId' })
     this.version(4).stores({ sentences: 'id, lang' })
+    this.version(5).stores({ splitters: 'lang', splitterData: 'lang', splitLessons: 'lessonId' })
   }
 }
 
