@@ -196,6 +196,13 @@ export function Settings() {
           come from <a href="https://mymemory.translated.net">MyMemory</a>, or from DeepL with your
           own key.
         </p>
+        <p className="hint">
+          The easy stories come from{' '}
+          <a href="https://www.africanstorybook.org">African Storybook</a> and its translators in
+          the{' '}
+          <a href="https://github.com/global-asp/global-asp">Global African Storybook Project</a>,
+          under Creative Commons Attribution. The last page of each story names who made it.
+        </p>
       </section>
     </main>
   )

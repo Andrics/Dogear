@@ -17,6 +17,7 @@ import { Reader } from './views/Reader'
 import { Review } from './views/Review'
 import { Settings } from './views/Settings'
 import { Stats } from './views/Stats'
+import { Stories } from './views/Stories'
 import { Subtitles } from './views/Subtitles'
 import { Watch } from './views/Watch'
 import { Words } from './views/Words'
@@ -66,6 +67,8 @@ export function App() {
         <PictureEditor id={id} />
       ) : view === 'import' ? (
         <Import key={lang} />
+      ) : view === 'stories' ? (
+        <Stories key={lang} />
       ) : view === 'review' ? (
         <Review key={lang} />
       ) : view === 'words' ? (
@@ -166,7 +169,9 @@ function Welcome() {
         ))}
       </div>
       <h2>More languages</h2>
-      <p className="hint">These don't have a starter story yet, so you bring your own text.</p>
+      <p className="hint">
+        These don't come with a starter story, but most have easy ones you can download.
+      </p>
       <div className="lang-list">
         {others.map((l) => (
           <button key={l.code} type="button" onClick={() => pick(l.code)}>

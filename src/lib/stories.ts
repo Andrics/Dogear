@@ -1,0 +1,77 @@
+// Stories people can download inside the app. `stories/build.ts` publishes a list for each
+// language, a small file for each story, and one picture for each that all languages share.
+export const STORIES_FORMAT = 1
+
+/** Who made something, and under which license. It has to stay with it wherever it goes. */
+export interface Credit {
+  text: string
+  pictures?: string
+  translation?: string
+  adaptation?: string
+  /** Such as "CC BY 4.0". */
+  license: string
+  licenseUrl: string
+  /** Where it was published. */
+  project: string
+  url: string
+}
+
+export interface PublishedFile {
+  file: string
+  size: number
+  sha256: string
+}
+
+/** 1 has a few words with each picture, 3 has whole paragraphs. */
+export type Level = 1 | 2 | 3
+
+export interface StoryOffer extends PublishedFile {
+  /** The same in every language. */
+  id: string
+  title: string
+  /** The title in English, when that isn't the language of the story. */
+  english?: string
+  level: Level
+  /** Pages with a picture each in the original. */
+  pages: number
+  author: string
+  cover: PublishedFile & { width: number; height: number }
+}
+
+export interface StoryList {
+  format: number
+  stories: StoryOffer[]
+}
+
+export interface StoryFile {
+  title: string
+  pages: { text: string; english?: string }[]
+  credit: Credit
+}
+
+export const LEVELS: Record<Level, { name: string; about: string }> = {
+  1: { name: 'First stories', about: 'A few words or one short sentence at a time.' },
+  2: { name: 'Short stories', about: 'Two or three sentences at a time.' },
+  3: { name: 'Longer stories', about: 'Whole paragraphs, with more to follow.' },
+}
+
+/** The level for how many words come with each picture in English, so that languages compare. */
+export function levelOf(words: number, pages: number): Level {
+  const each = words / pages
+  return each <= 12 ? 1 : each <= 30 ? 2 : 3
+}
+
+/** Every device gives a story the same lesson, so that syncing doesn't double it. */
+export const storyLessonId = (lang: string, id: string) => `story-${lang}-${id}`
+
+const isLink = (v: unknown) => typeof v === 'string' && v.startsWith('https://')
+const isName = (v: unknown) => typeof v === 'string' && v !== ''
+
+export function isCredit(v: Partial<Credit> | null): v is Credit {
+  return (
+    !!v &&
+    [v.text, v.license, v.project].every(isName) &&
+    [v.licenseUrl, v.url].every(isLink) &&
+    [v.pictures, v.translation, v.adaptation].every((name) => name === undefined || isName(name))
+  )
+}

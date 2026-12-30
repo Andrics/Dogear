@@ -17,6 +17,7 @@ Dogear is free and open source. There is no Dogear account, no subscription and 
 - **Save words and sentences.** Any word, phrase or whole sentence can become a card to review, with its meaning.
 - **Look words up in place.** Definitions come from Wiktionary or a dictionary you download, sentence translations from MyMemory, or from DeepL with your own key.
 - **Download dictionaries.** Get one for each language you want, inside the app, and look words up without internet. Japanese comes with kana and Chinese with pinyin. No dictionary is included, so the app stays small, and removing one frees its space.
+- **Start with easy stories.** Download illustrated children's stories in 27 languages, sorted by how much text they have, one by one or all at once. Many sentences come with their English translation.
 - **Read Japanese.** One more download finds whole words in Japanese lessons and shows furigana or romaji above them.
 - **Listen.** Your device reads lessons aloud sentence by sentence. If you have a recording, add it. With subtitles, the text follows the audio.
 - **Watch.** Open a video from your device with its subtitles. They scroll along below it, or show as captions on the full screen. Tap a word to look it up, or drag over several to translate them. The video plays from where it is, so it takes no extra space, unless you choose to sync it.
@@ -120,7 +121,7 @@ Run `npm version minor --no-git-tag-version` in a pull request, and write what i
 ## What leaves your device
 
 - The word you tap, or see in a review without a saved meaning, is sent to Wiktionary, unless a dictionary you downloaded has it. You can turn this off in Settings, and then it's only sent when you ask.
-- Opening Settings checks GitHub for dictionaries, and that is where they are downloaded from.
+- Opening Settings checks GitHub for dictionaries, and opening Easy stories checks it for stories and shows their pictures. That is also where they are downloaded from.
 - The Windows and Android apps ask GitHub whether there is a newer version when they start. You can turn this off in Settings. If you turn on notifications about new versions, they also ask once a day while they're closed. Updates are downloaded from GitHub too, only when you press Download.
 - A sentence is sent to MyMemory only when you press Translate, or drag over words while watching a video. With a DeepL key of your own, it goes to DeepL instead, and to MyMemory only for languages DeepL doesn't have.
 - Some voices, depending on your device, read text aloud through the maker's servers.
@@ -150,6 +151,8 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `src/sync`                         | Keeping devices in step through a shared file store, and the Dropbox connection                      |
 | `src/dictionaries.ts`                | Downloading dictionaries, and looking words up in them                                               |
 | `dictionaries`                       | Makes the dictionary files from their original sources                                               |
+| `src/stories.ts`                     | Downloading stories as lessons                                                                       |
+| `stories`                            | Picks the stories that may be shared, and makes their files                                          |
 | `src/videos.ts`                      | Opening videos, from where they are or from a synced copy                                                                |
 | `src/platform.ts`, `src/speech.ts` | What differs between a browser and the apps                                                          |
 | `src/updates.ts`                     | Updating the apps from inside, with `desktop/updates.js` and `UpdatesPlugin.java`                    |
@@ -160,7 +163,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 
 The Dropbox app key in `src/sync/index.ts` isn't a secret. If you publish your own version, use your own key by setting `VITE_DROPBOX_APP_KEY` when you build: [create an app](https://www.dropbox.com/developers/apps/create) with access to its app folder only, and allow it to read and write files (`files.content.read`, `files.content.write`, `files.metadata.read`).
 
-The dictionaries are made by a [workflow](.github/workflows/dictionaries.yml), every month and whenever their code changes, and published on GitHub Pages. In your own copy, set Pages to use GitHub Actions in the repository settings, and build with `VITE_DICTIONARIES_URL` set to the address of your Pages, ending in a slash.
+The dictionaries and stories are made by a [workflow](.github/workflows/dictionaries.yml), every month and whenever their code changes, and published on GitHub Pages. In your own copy, set Pages to use GitHub Actions in the repository settings, and build with `VITE_DICTIONARIES_URL` set to the address of your Pages, ending in a slash.
 
 Bug reports and pull requests are welcome. A starter story in another language is a good first one.
 
@@ -169,5 +172,7 @@ Bug reports and pull requests are welcome. A starter story in another language i
 [AGPL-3.0](LICENSE). You can use, change and share Dogear, and if you offer a changed version to others, you share its code too. The starter stories were written for this project and fall under the same license.
 
 The dictionaries aren't part of the app and have their own license, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They are made from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), the property of the [Electronic Dictionary Research and Development Group](https://www.edrdg.org/) and used in conformance with the Group's [licence](https://www.edrdg.org/edrdg/licence.html), from [CC-CEDICT](https://cc-cedict.org), and from [Wiktionary](https://en.wiktionary.org).
+
+The easy stories aren't part of the app either. They come from [African Storybook](https://www.africanstorybook.org) and the translators of the [Global African Storybook Project](https://github.com/global-asp/global-asp), under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/). Only stories whose text and pictures both allow it are offered, and each one names who made it on its last page.
 
 Dogear is an independent project and isn't connected to any other language learning service.
