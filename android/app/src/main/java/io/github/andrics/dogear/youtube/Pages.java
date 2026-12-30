@@ -58,7 +58,7 @@ final class Pages extends Downloader {
     }
 
     /** Gets a small file. */
-    static byte[] get(String url) throws IOException {
+    static byte[] download(String url) throws IOException {
         HttpURLConnection connection = open(url);
         try {
             int status = connection.getResponseCode();

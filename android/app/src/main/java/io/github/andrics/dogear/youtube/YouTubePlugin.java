@@ -156,7 +156,7 @@ public class YouTubePlugin extends Plugin {
             seenTitle = info.getName();
             answer.put("video", describe(info));
             try {
-                byte[] picture = Pages.get("https://i.ytimg.com/vi/" + id + "/hqdefault.jpg");
+                byte[] picture = Pages.download("https://i.ytimg.com/vi/" + id + "/hqdefault.jpg");
                 answer.put("picture", Base64.encodeToString(picture, Base64.NO_WRAP));
             } catch (IOException e) {
                 // It's only for show.
@@ -256,7 +256,7 @@ public class YouTubePlugin extends Plugin {
         run(call, answer -> {
             String url = captions.get(call.getString("track", ""));
             if (url == null || !idIn(call).equals(seenId)) throw new Problem("failed");
-            answer.put("captions", new String(Pages.get(url), StandardCharsets.UTF_8));
+            answer.put("captions", new String(Pages.download(url), StandardCharsets.UTF_8));
         });
     }
 
