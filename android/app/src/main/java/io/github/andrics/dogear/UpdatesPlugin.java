@@ -2,7 +2,6 @@ package io.github.andrics.dogear;
 
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,7 +11,6 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -20,15 +18,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import org.json.JSONArray;
 import org.json.JSONException;
-import org.json.JSONObject;
 
 /**
  * Updates the app from inside it. The page can ask for each step, but not say what to download or
@@ -40,35 +34,9 @@ public class UpdatesPlugin extends Plugin {
 
     private static class DamagedException extends IOException {}
 
-    private static class Offer {
-
-        final String version;
-        final JSONArray changelog;
-        final String file;
-        final long size;
-        final String sha256;
-
-        /** Reads what updates/describe.ts wrote. Fails when anything about it is odd. */
-        Offer(JSONObject described) throws JSONException {
-            JSONObject android = described.getJSONObject("android");
-            version = described.getString("version");
-            // The page checks what it says before it shows it.
-            changelog = described.optJSONArray("changelog");
-            file = android.getString("file");
-            size = android.getLong("size");
-            sha256 = android.getString("sha256");
-            boolean sound =
-                version.matches("\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}") &&
-                file.matches("\\w[\\w.-]*\\.apk") &&
-                size > 0 &&
-                sha256.matches("[0-9a-f]{64}");
-            if (!sound) throw new JSONException("This update.json makes no sense");
-        }
-    }
-
     private final ExecutorService background = Executors.newSingleThreadExecutor();
     private volatile boolean cancelled;
-    private volatile Offer offer;
+    private volatile Releases.Offer offer;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable askAgain = this::askAgain;
     private volatile boolean firstTime;
@@ -81,7 +49,8 @@ public class UpdatesPlugin extends Plugin {
             if (files == null) return;
             for (File file : files) {
                 String version = file.getName().replaceFirst("\\.apk$", "");
-                if (!version.matches("\\d+\\.\\d+\\.\\d+") || !isNewer(version, current())) file.delete();
+                boolean sound = version.matches("\\d+\\.\\d+\\.\\d+");
+                if (!sound || !Releases.isNewer(version, Releases.current(getContext()))) file.delete();
             }
         });
     }
@@ -112,7 +81,7 @@ public class UpdatesPlugin extends Plugin {
         firstTime = false;
         if (!mayInstall()) return;
         background.execute(() -> {
-            Offer wanted = offer;
+            Releases.Offer wanted = offer;
             if (wanted != null && isIntact(wanted)) openInstaller(wanted);
         });
     }
@@ -124,7 +93,7 @@ public class UpdatesPlugin extends Plugin {
     @PluginMethod
     public void current(PluginCall call) {
         JSObject answer = new JSObject();
-        answer.put("version", current());
+        answer.put("version", Releases.current(getContext()));
         call.resolve(answer);
     }
 
@@ -132,25 +101,15 @@ public class UpdatesPlugin extends Plugin {
     public void check(PluginCall call) {
         background.execute(() -> {
             JSObject answer = new JSObject();
-            HttpURLConnection connection = null;
             try {
-                connection = open("latest/download/update.json", 15000);
-                ByteArrayOutputStream text = new ByteArrayOutputStream();
-                try (InputStream in = connection.getInputStream()) {
-                    byte[] part = new byte[8192];
-                    for (int n = in.read(part); n != -1; n = in.read(part)) text.write(part, 0, n);
-                }
-                Offer found = new Offer(new JSONObject(new String(text.toByteArray(), StandardCharsets.UTF_8)));
-                offer = isNewer(found.version, current()) ? found : null;
+                offer = Releases.findNewer(getContext());
                 if (offer != null) {
-                    answer.put("version", found.version);
-                    answer.put("size", found.size);
-                    answer.put("changelog", found.changelog);
+                    answer.put("version", offer.version);
+                    answer.put("size", offer.size);
+                    answer.put("changelog", offer.changelog);
                 }
             } catch (IOException | JSONException | RuntimeException e) {
                 answer.put("problem", "unreachable");
-            } finally {
-                if (connection != null) connection.disconnect();
             }
             call.resolve(answer);
         });
@@ -161,7 +120,7 @@ public class UpdatesPlugin extends Plugin {
         cancelled = false;
         background.execute(() -> {
             JSObject answer = new JSObject();
-            Offer wanted = offer;
+            Releases.Offer wanted = offer;
             try {
                 if (wanted == null) throw new IOException();
                 if (!isIntact(wanted)) fetch(wanted);
@@ -185,7 +144,7 @@ public class UpdatesPlugin extends Plugin {
     public void install(PluginCall call) {
         background.execute(() -> {
             JSObject answer = new JSObject();
-            Offer wanted = offer;
+            Releases.Offer wanted = offer;
             if (wanted == null || !isIntact(wanted)) {
                 answer.put("problem", "damaged");
                 call.resolve(answer);
@@ -200,7 +159,7 @@ public class UpdatesPlugin extends Plugin {
         });
     }
 
-    private boolean openInstaller(Offer wanted) {
+    private boolean openInstaller(Releases.Offer wanted) {
         try {
             Uri uri = FileProvider.getUriForFile(
                 getContext(),
@@ -221,56 +180,17 @@ public class UpdatesPlugin extends Plugin {
         return new File(getContext().getCacheDir(), "updates");
     }
 
-    private File place(Offer of) {
+    private File place(Releases.Offer of) {
         return new File(folder(), of.version + ".apk");
     }
 
-    private String current() {
-        try {
-            return getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0).versionName;
-        } catch (PackageManager.NameNotFoundException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    private static boolean isNewer(String version, String than) {
-        String[] a = version.split("\\.");
-        String[] b = than.split("\\.");
-        for (int i = 0; i < 3; i++) {
-            int difference = Integer.compare(Integer.parseInt(a[i]), Integer.parseInt(b[i]));
-            if (difference != 0) return difference > 0;
-        }
-        return false;
-    }
-
-    /** Opens an address below Dogear's releases, which the manifest has. */
-    private HttpURLConnection open(String path, int patience) throws IOException {
-        String releases;
-        try {
-            releases = getContext()
-                .getPackageManager()
-                .getApplicationInfo(getContext().getPackageName(), PackageManager.GET_META_DATA)
-                .metaData.getString("releases");
-        } catch (PackageManager.NameNotFoundException e) {
-            throw new IOException(e);
-        }
-        HttpURLConnection connection = (HttpURLConnection) new URL(releases + path).openConnection();
-        connection.setUseCaches(false);
-        connection.setConnectTimeout(patience);
-        connection.setReadTimeout(patience);
-        if (connection.getResponseCode() != 200) {
-            connection.disconnect();
-            throw new IOException();
-        }
-        return connection;
-    }
-
-    private void fetch(Offer wanted) throws IOException {
+    private void fetch(Releases.Offer wanted) throws IOException {
         File[] old = folder().listFiles();
         if (old != null) for (File file : old) file.delete();
         if (!folder().isDirectory() && !folder().mkdirs()) throw new IOException();
         File part = new File(folder(), "part");
-        HttpURLConnection connection = open("download/v" + wanted.version + "/" + wanted.file, 60000);
+        String path = "download/v" + wanted.version + "/" + wanted.file;
+        HttpURLConnection connection = Releases.open(getContext(), path, 60000);
         try {
             MessageDigest hash = sha256();
             long received = 0;
@@ -298,7 +218,7 @@ public class UpdatesPlugin extends Plugin {
         }
     }
 
-    private boolean isIntact(Offer wanted) {
+    private boolean isIntact(Releases.Offer wanted) {
         MessageDigest hash = sha256();
         try (InputStream in = new FileInputStream(place(wanted))) {
             byte[] piece = new byte[65536];

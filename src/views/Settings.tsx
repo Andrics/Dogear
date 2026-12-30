@@ -11,6 +11,7 @@ import { loadVocabulary, updateSettings, useSettings } from '../store'
 import { DeepLSettings } from './DeepLSettings'
 import { DictionarySettings } from './DictionarySettings'
 import { JapaneseSettings } from './JapaneseSettings'
+import { NotificationSettings } from './NotificationSettings'
 import { SyncSettings } from './SyncSettings'
 import { UpdateSettings } from './UpdateSettings'
 
@@ -78,6 +79,8 @@ export function Settings() {
           </select>
         </label>
       </section>
+
+      <NotificationSettings />
 
       <section className="settings">
         <h2>Looking things up</h2>

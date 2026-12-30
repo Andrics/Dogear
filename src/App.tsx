@@ -5,6 +5,7 @@ import { Toaster, toastError } from './components/Toast'
 import { STARTER_LANGUAGES } from './data/starters'
 import { LANGUAGES, language } from './lib/languages'
 import { dueCards } from './lib/terms'
+import { useNotifications } from './notifications'
 import { useRoute } from './router'
 import { updateSettings, useSettings, useVocabulary } from './store'
 import { Import } from './views/Import'
@@ -29,6 +30,7 @@ const TABS = [
 export function App() {
   const [view = 'library', id = ''] = useRoute()
   const { theme, lang } = useSettings()
+  useNotifications()
 
   useEffect(() => {
     if (theme === 'auto') delete document.documentElement.dataset.theme
