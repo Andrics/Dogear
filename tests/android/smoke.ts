@@ -127,6 +127,87 @@ const goBackFrom = async (text: RegExp) => {
   await device.shell('input keyevent KEYCODE_BACK')
 }
 
+/** Every Dogear notification that Android holds. */
+const notifications = async () =>
+  String(await device.shell('dumpsys notification --noredact'))
+    .split('NotificationRecord(')
+    .filter((record) => record.startsWith('0x') && record.includes(`pkg=${pkg}`))
+    .join('\n')
+
+const untilNotified = async (text: string) => {
+  for (let i = 0; i < 30; i++) {
+    if ((await notifications()).includes(text)) return
+    await wait(1000)
+  }
+  throw new Error(`No notification says ${text}. There is: ${await notifications()}`)
+}
+
+/** Turns on both kinds, and lets the reminder's alarm go off while the app is in the background. */
+const reminds = async (page: Page) => {
+  await page.evaluate(() => {
+    location.hash = '#/settings'
+  })
+  const settings = page.getByRole('region', { name: 'Notifications' })
+  await settings.getByText('Remind me to study').click()
+  await tapOnScreen(/^Allow$/)
+  // A time that has always just passed.
+  await settings.getByLabel('At', { exact: true }).fill('00:00')
+  await settings.getByLabel('What it says').fill('Ahora mismo')
+  await settings.getByRole('button', { name: 'Show me one now' }).click()
+  await untilNotified('Ahora mismo')
+  await device.screenshot({ path: `${shots}/reminder-settings.png` })
+  await settings.getByText('Tell me about new versions').click()
+  await settings
+    .getByLabel(/Tell me about new versions/)
+    .and(page.locator(':checked'))
+    .waitFor()
+
+  // The device's own shell may not send this to the app, but its administrator may.
+  const goOff = () => device.shell(`su 0 am broadcast -a ${pkg}.REMIND -n ${pkg}/.ReminderReceiver`)
+  const alarms = async () =>
+    String(await device.shell('dumpsys alarm')).split(`tag=*walarm*:${pkg}.REMIND`).length - 1
+  assert((await alarms()) > 0, 'No alarm is set for the reminder')
+  const today = await page.evaluate(() =>
+    new Date().toLocaleDateString('en-US', { weekday: 'long' }),
+  )
+  await settings.getByLabel('What it says').fill('Hoy no')
+  await settings.getByRole('button', { name: today }).click()
+  await page.waitForTimeout(1000)
+  await goOff()
+  await wait(3000)
+  assert(!(await notifications()).includes('Hoy no'), 'The reminder came on a day that is off')
+  await settings.getByRole('button', { name: today }).click()
+  await settings.getByLabel('What it says').fill('Hora de leer')
+  await page.waitForTimeout(1000)
+  await device.shell('input keyevent KEYCODE_HOME')
+  await goOff()
+  await untilNotified('Hora de leer')
+  await device.shell('cmd statusbar expand-notifications')
+  await onScreen(/^Hora de leer$/)
+  await device.screenshot({ path: `${shots}/reminder.png` })
+  await tapOnScreen(/^Hora de leer$/)
+  await page.waitForFunction(() => !document.hidden)
+  console.log('A reminder came while the app was in the background, and opened it')
+}
+
+/** The daily look for updates finds the later version, and tapping the news leads to it. */
+const announces = async (page: Page) => {
+  await page.evaluate(() => {
+    location.hash = '#/library'
+  })
+  await device.shell('input keyevent KEYCODE_HOME')
+  await device.shell(`cmd jobscheduler run -f ${pkg} 1`)
+  const news = `Dogear ${LATER} is out`
+  await untilNotified(news)
+  await device.shell('cmd statusbar expand-notifications')
+  await onScreen(new RegExp(`^${news}$`))
+  await device.screenshot({ path: `${shots}/update-notification.png` })
+  await tapOnScreen(new RegExp(`^${news}$`))
+  await page.getByText(`${LATER} is out. Your words`).waitFor()
+  assert.match(page.url(), /#\/settings$/)
+  console.log('A later version was announced, and a tap led to it')
+}
+
 // The published app can't be driven from here, so this only sees that it starts with the same
 // words in it, and that it is closed to a connected computer.
 if (process.argv.includes('published')) {
@@ -268,9 +349,12 @@ try {
   await device.screenshot({ path: `${shots}/reopened.png` })
   console.log('The word was still there after a restart')
 
+  await reminds(page)
+
   // Updates to a later version. It notices that one by itself when it starts.
   const { state, close } = await serveReleases(newer, 8765)
   execFileSync('adb', ['reverse', 'tcp:8765', 'tcp:8765'])
+  await announces(page)
   await device.shell(`am force-stop ${pkg}`)
   page = await open()
   const notice = page.getByRole('complementary', { name: 'Update' })

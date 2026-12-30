@@ -48,6 +48,80 @@ const powershell = (...args: string[]) =>
     timeout: 300_000,
   }).trim()
 
+/** Every Dogear notification that Windows holds, with the kind it is of. */
+const notifications = () =>
+  powershell(
+    '-Command',
+    `[void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+    [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('io.github.andrics.dogear') |
+      ForEach-Object { $_.Tag + ' ' + $_.Content.GetXml() }`,
+  )
+const clearNotifications = () =>
+  powershell(
+    '-Command',
+    `[void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+    [Windows.UI.Notifications.ToastNotificationManager]::History.Clear('io.github.andrics.dogear')`,
+  )
+
+async function until(what: string, happened: () => boolean) {
+  for (let i = 0; i < 40; i++) {
+    if (happened()) return
+    await wait(1000)
+  }
+  throw new Error(`This never happened: ${what}. Notifications: ${notifications()}`)
+}
+
+/** Does what Windows does when a notification is clicked, which starts Dogear if it is closed. */
+const clickNotification = (kind: string) =>
+  powershell('-File', 'tests/desktop/click-notification.ps1', '-Kind', kind)
+
+const task = (kind: string) => `Dogear ${kind} (${process.env.USERNAME})`
+function hasTask(kind: string) {
+  try {
+    execFileSync('schtasks', ['/query', '/tn', task(kind)], { stdio: 'pipe' })
+    return true
+  } catch {
+    return false
+  }
+}
+const isRunning = () =>
+  powershell('-Command', '@(Get-Process Dogear -ErrorAction SilentlyContinue).Count') !== '0'
+
+/** Turns notifications on, with a reminder for a time that has always just passed. */
+async function turnNotificationsOn(page: Page) {
+  await page.evaluate(() => {
+    location.hash = '#/settings'
+  })
+  const settings = page.getByRole('region', { name: 'Notifications' })
+  await settings.getByLabel(/Remind me to study/).check()
+  await settings.getByLabel('At', { exact: true }).fill('00:00')
+  await settings.getByLabel('What it says').fill('¡A leer <ya>!')
+  await settings.getByLabel(/Tell me about new versions/).check()
+  await until('both tasks are made', () => hasTask('reminder') && hasTask('update'))
+  await settings.getByRole('button', { name: 'Show me one now' }).click()
+  await until('the example shows', () => notifications().startsWith('reminder '))
+  await settings.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${shots}/notifications.png` })
+  clearNotifications()
+  console.log('Turned notifications on, and saw an example')
+}
+
+/** The reminder comes while Dogear is closed, and clicking it opens Dogear. */
+async function remindsWhileClosed() {
+  await until('Dogear is closed', () => !isRunning())
+  execFileSync('schtasks', ['/run', '/tn', task('reminder')])
+  await until('the reminder comes', () => notifications().includes('¡A leer &lt;ya&gt;!'))
+  await until('Dogear closes again by itself', () => !isRunning())
+  assert(notifications().startsWith('reminder '), 'The reminder went away with Dogear')
+  clickNotification('reminder')
+  const windows = `Get-Process Dogear -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }`
+  await until('a click opens Dogear', () => powershell('-Command', `@(${windows}).Count`) === '1')
+  powershell('-Command', `$p = ${windows}; [void]$p.CloseMainWindow(); $p.WaitForExit(30000)`)
+  assert(existsSync(shortcut), 'The Start menu shortcut is gone')
+  clearNotifications()
+  console.log('A reminder came while Dogear was closed, and a click on it opened Dogear')
+}
+
 /** Checks that Dogear is in this folder and that the Start menu opens it from there. */
 function installedIn(where: string) {
   folder = where
@@ -101,6 +175,18 @@ async function updateFromInside() {
     },
     [RELEASES, address],
   )
+  // What Windows' scheduler does once a day, while Dogear is open.
+  await app.evaluate(({ app }) => {
+    app.emit('second-instance', {}, ['Dogear.exe', '--notify=update'])
+  })
+  await until('a newer version is announced', () =>
+    notifications().includes(`Dogear ${LATER} is out`),
+  )
+  assert(!page.url().includes('settings'))
+  clickNotification('update')
+  await page.getByText(`${LATER} is out. Your words`).waitFor()
+  assert.match(page.url(), /#\/settings$/)
+  console.log('Announced a later version, and a click led to it')
   // It looks for a newer version by itself when it starts, so it starts over.
   await page.evaluate(() => {
     location.hash = '#/settings'
@@ -323,6 +409,7 @@ try {
     assert(voices.length > 0, 'No voices for reading aloud')
     console.log(`Voices: ${voices.join(', ')}`)
   }
+  if (installer) await turnNotificationsOn(page)
 } catch (error) {
   await page.screenshot({ path: `${shots}/failure.png` }).catch(() => {})
   throw error
@@ -346,6 +433,7 @@ console.log('No file has the DeepL key in it')
 await wordIsThere('a restart')
 
 if (installer) {
+  await remindsWhileClosed()
   install()
   await wordIsThere('an update')
 
@@ -362,6 +450,7 @@ if (installer) {
   for (let i = 0; i < 60 && (existsSync(program) || existsSync(shortcut)); i++) await wait(1000)
   assert(!existsSync(program), 'The program is still there after uninstalling')
   assert(!existsSync(shortcut), 'The shortcut is still there after uninstalling')
+  assert(!hasTask('reminder') && !hasTask('update'), 'Windows would still start Dogear')
   console.log('Uninstalled')
 
   install(usual)

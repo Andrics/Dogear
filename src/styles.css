@@ -2458,6 +2458,45 @@ td {
   width: 7rem;
 }
 
+.reminder {
+  gap: 0.75rem;
+}
+
+.reminder label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.reminder input[type="time"] {
+  width: auto;
+}
+
+.reminder .reminder-text {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+}
+
+.days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.days button {
+  min-width: 2.5rem;
+  padding: 0.375rem;
+}
+
+.days button[aria-pressed="true"] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--on-brand);
+  font-weight: 600;
+  opacity: 1;
+}
+
 /* Small screens: tabs move to the bottom and the word panel becomes a sheet. */
 @media (max-width: 56rem) {
   .topbar nav {

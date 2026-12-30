@@ -55,3 +55,15 @@
   ${GetParent} "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}" $0
   RMDir "$0"
 !macroend
+
+; Takes back what notifications.js asked Windows for. An update keeps it.
+!macro customUnInstall
+  ${ifNot} ${isUpdated}
+    ReadEnvStr $0 USERNAME
+    nsExec::Exec '"$SYSDIR\schtasks.exe" /delete /tn "Dogear reminder ($0)" /f'
+    Pop $1
+    nsExec::Exec '"$SYSDIR\schtasks.exe" /delete /tn "Dogear update ($0)" /f'
+    Pop $1
+    DeleteRegKey HKCU "Software\Classes\CLSID\{6B3E0F0C-6A53-4F0B-9D0C-3C1E5B7A42D9}"
+  ${endIf}
+!macroend
