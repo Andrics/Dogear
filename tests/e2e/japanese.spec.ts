@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { expect, type Page, test } from '@playwright/test'
 import { ENGINE } from '../../src/lib/splitpack'
-import { begin, word } from './helpers'
+import { begin, counts, lessonInfo, row, word } from './helpers'
 
 const TEXT = '私は寿司を食べました。'
 const pack = Buffer.from('Stands in for the real splitter')
@@ -90,7 +90,10 @@ test('shows furigana or romaji, and keeps the color of saved words', async ({ pa
   await page.reload()
   await expect(above(page)).toHaveCount(5)
   await page.goto('/#/library')
-  await expect(page.locator('.lesson', { hasText: 'ご飯' })).toContainText('4 new words')
+  await expect.poll(() => counts(row(page, 'ご飯'))).toEqual([0, 1, 4])
+  await lessonInfo(page, 'ご飯')
+  await expect.poll(() => counts(page.locator('main'))).toEqual([0, 1, 4])
+  await page.goto('/#/library')
 
   // Without the download, the lesson is as it was, and so is the saved word.
   await page.goto('/#/settings')

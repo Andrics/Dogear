@@ -5,9 +5,11 @@ import { Toaster, toastError } from './components/Toast'
 import { STARTER_LANGUAGES } from './data/starters'
 import { LANGUAGES, language } from './lib/languages'
 import { dueCards } from './lib/terms'
+import { useNotifications } from './notifications'
 import { useRoute } from './router'
 import { updateSettings, useSettings, useVocabulary } from './store'
 import { Import } from './views/Import'
+import { LessonInfo } from './views/LessonInfo'
 import { Library } from './views/Library'
 import { NewSubtitles } from './views/NewSubtitles'
 import { PictureEditor } from './views/PictureEditor'
@@ -30,6 +32,7 @@ const TABS = [
 export function App() {
   const [view = 'library', id = ''] = useRoute()
   const { theme, lang } = useSettings()
+  useNotifications()
 
   useEffect(() => {
     if (theme === 'auto') delete document.documentElement.dataset.theme
@@ -58,6 +61,8 @@ export function App() {
         ) : (
           <NewSubtitles key={lang} />
         )
+      ) : view === 'lesson' ? (
+        <LessonInfo id={id} />
       ) : view === 'picture' ? (
         <PictureEditor id={id} />
       ) : view === 'import' ? (
@@ -115,7 +120,7 @@ function TopBar({ view, id }: { view: string; id: string }) {
         onChange={(e) => {
           const next = e.target.value
           // A lesson belongs to its language, so leave it first.
-          if (id && ['read', 'watch', 'subtitles', 'picture'].includes(view))
+          if (id && ['read', 'watch', 'subtitles', 'picture', 'lesson'].includes(view))
             window.location.hash = '#/library'
           updateSettings({ lang: next }).catch(toastError)
         }}

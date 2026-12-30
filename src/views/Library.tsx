@@ -5,8 +5,10 @@ import { Thumbnail } from '../components/Thumbnail'
 import { toast, toastError } from '../components/Toast'
 import { UpdateNotice } from '../components/Update'
 import { useVideoFact, VideoSyncSwitch } from '../components/VideoSync'
+import { WordCounts } from '../components/WordCounts'
 import { db, type Lesson } from '../db'
 import { language } from '../lib/languages'
+import { lessonPath, progressOf } from '../lib/lesson'
 import type { Picture } from '../lib/pictures'
 import { go } from '../router'
 import { useRecount } from '../splitter'
@@ -34,9 +36,7 @@ export function Library() {
   )
   if (!lessons) return null
 
-  // Without text there is nothing to read, so its video may still have to come from elsewhere.
-  const open = (lesson: Lesson) =>
-    `#/${filmed?.has(lesson.id) || !lesson.text ? 'watch' : 'read'}/${lesson.id}`
+  const open = (lesson: Lesson) => `#/${lessonPath(lesson, filmed?.has(lesson.id) ?? false)}`
   const started = lessons
     .filter((l) => l.furthest > 0 && !l.finishedAt)
     .sort((a, b) => b.openedAt - a.openedAt)[0]
@@ -158,18 +158,6 @@ function LessonRow(props: {
 }) {
   const { lesson, vocabulary } = props
   const video = useVideoFact(lesson.id, props.filmed)
-  const unknown = lesson.vocab.filter((w) => !vocabulary.words.has(w)).length
-  const learning = lesson.vocab.filter((w) => {
-    const status = vocabulary.words.get(w)?.status ?? 0
-    return status >= 1 && status <= 4
-  }).length
-  const total = lesson.vocab.length || 1
-  const share = Math.round((unknown / total) * 100)
-  const read = lesson.finishedAt
-    ? 'Finished'
-    : lesson.furthest > 0
-      ? `${Math.round((lesson.furthest / Math.max(1, lesson.sentences)) * 100)}% read`
-      : `${lesson.words.toLocaleString()} words`
 
   return (
     <li className="lesson">
@@ -178,24 +166,18 @@ function LessonRow(props: {
         {lesson.title}
       </a>
       <span className="lesson-facts">
-        {read}
+        {progressOf(lesson) ?? `${lesson.words.toLocaleString()} words`}
         {video || (props.recorded && ', with audio')}
       </span>
-      <span
-        className="mix"
-        role="img"
-        aria-label={`${share}% new words, ${Math.round((learning / total) * 100)}% learning`}
-      >
-        <i className="mix-new" style={{ flexGrow: unknown }} />
-        <i className="mix-learning" style={{ flexGrow: learning }} />
-        <i className="mix-known" style={{ flexGrow: total - unknown - learning }} />
-      </span>
-      <span className="lesson-new">{unknown === 0 ? 'No new words' : `${unknown} new words`}</span>
+      <WordCounts lesson={lesson} vocabulary={vocabulary} />
       <details className="menu">
         <summary className="round quiet" aria-label={`Options for ${lesson.title}`}>
           <Icon name="more" />
         </summary>
         <div className="menu-items">
+          <button type="button" onClick={() => go(`lesson/${lesson.id}`)}>
+            Lesson info
+          </button>
           <button type="button" onClick={() => go(`import/${lesson.id}`)}>
             Edit or replace text
           </button>

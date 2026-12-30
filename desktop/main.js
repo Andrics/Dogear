@@ -1,8 +1,11 @@
 // The desktop program: a window that shows the built app from the files that came with it.
 import { isAbsolute, join, relative } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { app, BrowserWindow, Menu, nativeTheme, net, protocol, session, shell } from 'electron'
 import { listenForDeepL } from './deepl.js'
+import { listenForNotifications, notify } from './notifications.js'
+import { startedFor } from './reminders.js'
 import { listenForUpdates } from './updates.js'
 
 const files = fileURLToPath(new URL('../dist/', import.meta.url))
@@ -31,6 +34,12 @@ function serve(request) {
     return new Response('Not found', { status: 404 })
   }
   return net.fetch(pathToFileURL(file).href).catch(() => new Response('Not found', { status: 404 }))
+}
+
+function showWindow() {
+  if (!window) return createWindow()
+  if (window.isMinimized()) window.restore()
+  window.focus()
 }
 
 function createWindow() {
@@ -78,9 +87,11 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.setAppUserModelId('io.github.andrics.dogear')
-  app.on('second-instance', () => {
-    if (window?.isMinimized()) window.restore()
-    window?.focus()
+  app.on('second-instance', (_event, argv) => {
+    const kind = startedFor(argv)
+    if (kind) void notify(kind)
+    // It may be here without a window, for a notification.
+    else void app.whenReady().then(showWindow)
   })
   app.on('window-all-closed', () => app.quit())
   void app.whenReady().then(() => {
@@ -104,6 +115,15 @@ if (!app.requestSingleInstanceLock()) {
     protocol.handle('app', serve)
     listenForDeepL(home)
     listenForUpdates(home)
-    createWindow()
+    listenForNotifications(home, {
+      show: showWindow,
+      tell: () => window?.webContents.send('notifications:click'),
+    })
+    const kind = startedFor(process.argv)
+    if (!kind) return showWindow()
+    // Windows starts Dogear again when the notification is clicked later on.
+    void notify(kind)
+      .then(() => wait(10_000))
+      .finally(() => window || app.quit())
   })
 }

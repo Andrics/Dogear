@@ -129,3 +129,29 @@ export function countWords(norms: Iterable<string>, saved: Map<string, Term>): W
   }
   return counts
 }
+
+/** How far someone got, or null when they haven't started. */
+export function progressOf(lesson: Lesson): string | null {
+  if (lesson.finishedAt) return 'Finished'
+  if (lesson.furthest === 0) return null
+  return `${Math.round((lesson.furthest / Math.max(1, lesson.sentences)) * 100)}% read`
+}
+
+/** Where a lesson opens. Without text there is nothing to read, so its video may still have to come from elsewhere. */
+export const lessonPath = (lesson: Lesson, filmed: boolean) =>
+  `${filmed || !lesson.text ? 'watch' : 'read'}/${lesson.id}`
+
+/** The start of a text, cut between words where the language has spaces. */
+export function previewOf(text: string, most = 400): string {
+  // Only the start is looked at, since a text can be a whole book.
+  const start = cleanText(text.slice(0, most * 4))
+  if (start.length <= most) return start
+  // Whole characters, so that none is cut in half.
+  let cut = ''
+  for (const character of start) {
+    if (cut.length + character.length > most) break
+    cut += character
+  }
+  const space = Math.max(cut.lastIndexOf(' '), cut.lastIndexOf('\n'))
+  return `${(space > most / 2 ? cut.slice(0, space) : cut).trimEnd()}…`
+}

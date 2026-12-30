@@ -24,3 +24,12 @@ contextBridge.exposeInMainWorld('dogearUpdates', {
   cancel: () => ipcRenderer.invoke('updates:cancel'),
   install: () => ipcRenderer.invoke('updates:install'),
 })
+
+contextBridge.exposeInMainWorld('dogearNotifications', {
+  set: (/** @type {object} */ plan) => ipcRenderer.invoke('notifications:set', plan),
+  example: () => ipcRenderer.invoke('notifications:example'),
+  clicked: () => ipcRenderer.invoke('notifications:clicked'),
+  onClick(/** @type {() => void} */ listener) {
+    ipcRenderer.on('notifications:click', () => listener())
+  },
+})

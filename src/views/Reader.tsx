@@ -23,7 +23,6 @@ import { type Selected, WordPanel } from '../components/WordPanel'
 import { db, type Lesson } from '../db'
 import { bookmarksOf } from '../lib/bookmarks'
 import { language } from '../lib/languages'
-import { countWords, type WordCounts } from '../lib/lesson'
 import type { Status } from '../lib/terms'
 import { joinSentences, pageOf, paginate, parseText, runsOn } from '../lib/text'
 import { go } from '../router'
@@ -124,17 +123,6 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
       })
       .catch(toastError)
   }, [all, lesson, text])
-
-  const norms = useMemo(
-    () =>
-      new Set(
-        paragraphs.flatMap((p) =>
-          p.sentences.flatMap((s) => s.tokens.flatMap((t) => (t.norm ? [t.norm] : []))),
-        ),
-      ),
-    [paragraphs],
-  )
-  const counts = useMemo(() => countWords(norms, vocabulary.words), [norms, vocabulary])
 
   const newWords = useMemo(() => {
     const found = new Set<string>()
@@ -517,7 +505,6 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
       <div className="reader-body">
         <article className="sheet">
           <span className="fold" aria-hidden="true" />
-          <Counts counts={counts} />
           {offer && latest !== undefined && (
             <button type="button" className="to-bookmark" onClick={() => openBookmark(latest)}>
               <Icon name="bookmark" />
@@ -617,26 +604,6 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
         />
       )}
     </main>
-  )
-}
-
-/** The different words of the whole lesson, by how well they are known. */
-function Counts({ counts }: { counts: WordCounts }) {
-  return (
-    <dl className="counts" aria-label="Words in this lesson">
-      <div className="count-known">
-        <dt>Known</dt>
-        <dd>{counts.known.toLocaleString()}</dd>
-      </div>
-      <div className="count-seen" title="Saved, and not known yet">
-        <dt>Seen</dt>
-        <dd>{counts.seen.toLocaleString()}</dd>
-      </div>
-      <div className="count-unknown" title="Never saved">
-        <dt>Unknown</dt>
-        <dd>{counts.unknown.toLocaleString()}</dd>
-      </div>
-    </dl>
   )
 }
 

@@ -36,6 +36,14 @@ export interface Settings {
   findUpdates: boolean
   /** The version whose notice in the library was closed. */
   skippedVersion: string
+  /** Show a notification when there is a newer version, even while the app is closed. */
+  notifyUpdates: boolean
+  /** Show a notification to study, at this time on these days. Sunday is day 0. */
+  reminder: boolean
+  reminderTime: string
+  reminderDays: number[]
+  /** In the person's own words. Empty for the usual ones. */
+  reminderText: string
   /** Send this device's videos to Dropbox and fetch the others, unless a lesson says otherwise. */
   syncVideos: boolean
   /** The shape picked last, so that the pictures in a library match without effort. */
@@ -59,6 +67,11 @@ const DEFAULTS: Settings = {
   followCaptions: true,
   findUpdates: true,
   skippedVersion: '',
+  notifyUpdates: false,
+  reminder: false,
+  reminderTime: '19:00',
+  reminderDays: [0, 1, 2, 3, 4, 5, 6],
+  reminderText: '',
   syncVideos: false,
   pictureShape: 'classic',
 }

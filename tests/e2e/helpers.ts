@@ -1,4 +1,4 @@
-import { expect, type FileChooser, type Page } from '@playwright/test'
+import { expect, type FileChooser, type Locator, type Page } from '@playwright/test'
 
 /** Stands in for the dictionary and translation services, so tests never use the network. */
 export async function mockServices(page: Page) {
@@ -33,11 +33,31 @@ export async function openStory(page: Page) {
   await expect(page.locator('.text')).toContainText('Todos los sábados')
 }
 
+/** How many words of a lesson are known, seen and unknown, in the library or on its own page. */
+export const counts = async (within: Locator) =>
+  (await within.getByLabel('Words in this lesson').locator('dd').allTextContents()).map((n) =>
+    Number(n.replace(/\D/g, '')),
+  )
+
+export const row = (page: Page, title: string) => page.locator('.lesson').filter({ hasText: title })
+
+export async function lessonInfo(page: Page, title: string) {
+  await page.getByLabel(`Options for ${title}`).click()
+  await page.getByRole('button', { name: 'Lesson info' }).click()
+  await expect(page.getByRole('heading', { name: title })).toBeVisible()
+}
+
 export const word = (page: Page, text: string) =>
   page
     .locator('.text [data-t]')
     .filter({ hasText: new RegExp(`^${text}$`) })
     .first()
+
+/** A row in the list of saved words, with its meaning in it. */
+export const savedWord = (page: Page, text: string) =>
+  page
+    .locator('.word-list li')
+    .filter({ has: page.locator('strong', { hasText: new RegExp(`^${text}$`) }) })
 
 /** A silent recording. */
 export function wav(seconds: number): Buffer {

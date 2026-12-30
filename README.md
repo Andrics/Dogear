@@ -13,7 +13,7 @@ Dogear is free and open source. There is no Dogear account, no subscription and 
 ## What it does
 
 - **Read anything.** Paste text, or open an e-book (EPUB), subtitles (SRT, VTT), a text file or a saved web page.
-- **See what you know.** New words, words you're learning and words you know look different on every page.
+- **See what you know.** New words, words you're learning and words you know look different on every page. The library counts how many words of each lesson are known, seen and unknown, and **Lesson info** in a lesson's menu adds a preview, so you can pick one that suits you.
 - **Save words and sentences.** Any word, phrase or whole sentence can become a card to review, with its meaning.
 - **Look words up in place.** Definitions come from Wiktionary or a dictionary you download, sentence translations from MyMemory, or from DeepL with your own key.
 - **Download dictionaries.** Get one for each language you want, inside the app, and look words up without internet. Japanese comes with kana and Chinese with pinyin. No dictionary is included, so the app stays small, and removing one frees its space.
@@ -26,6 +26,7 @@ Dogear is free and open source. There is no Dogear account, no subscription and 
 - **Give lessons a picture.** Choose one for any lesson from its menu in the library, pick a shape, and drag or zoom to the part that should show, or take the whole picture. Dogear keeps a small copy, usually 50 to 200 KB.
 - **Review.** Saved words and sentences come back just before you'd forget them, by recalling the meaning or typing the word. The timing comes from [FSRS](https://github.com/open-spaced-repetition/awesome-fsrs/wiki), which learns from your answers how hard each word is for you. Known words you gave a meaning come back for a check every few months, at most ten a day.
 - **Keep track.** The stats page shows the time you spent reading, listening, watching and reviewing, the words you read and learned, your daily goal and your days in a row.
+- **Get reminded.** In the Windows and Android apps, choose a time and days for a reminder to study, in your own words. It stays quiet on days when you already have. Dogear can also tell you about new versions this way. Both are off until you turn them on.
 - **Switch devices.** Connect your own Dropbox, and your words, lessons and progress follow you between computer and phone. Neither has to be on for the other to catch up.
 - **Keep your place.** Add bookmarks to a lesson, and go straight back to the latest one when you open it.
 - **Bring your words along.** Import a word list as CSV, export one for Anki or a spreadsheet, and save everything to a backup file.
@@ -81,6 +82,14 @@ Dogear then syncs by itself while it's open and online. If you use two devices a
 
 Videos only sync if you want them to, because they are large and a free Dropbox holds 2 GB. Turn on **Sync videos on this device** in Settings, on each device that should send and fetch them. For a single video, use **Sync this video** in the menu of its lesson in the library. That choice counts on all your devices and wins over the setting. Keep Dogear open while a video is on its way. If it's interrupted, it goes on from there next time.
 
+## Notifications
+
+In the Windows and Android apps, **Settings** has two kinds, each with its own switch: a reminder to study, and news of a new version. Both also come while Dogear is closed. They are set for each device separately.
+
+On Windows, nothing of Dogear keeps running for this. Windows' own Task Scheduler starts it for a few seconds, without a window. Turning the switch off, or uninstalling Dogear, removes that task again. If the computer was off at the time of a reminder, it comes later the same day.
+
+Android may show a reminder some minutes later than the time you chose, or up to an hour if the phone has been lying still, to save battery.
+
 ## Translating with DeepL
 
 In the Windows and Android apps, you can add your own [DeepL API key](https://www.deepl.com/pro-api) in **Settings**. The key is encrypted with the protection Windows or Android offers, and only the app itself can use it, to ask DeepL for a translation. The page that shows your lessons can't read it back. It stays out of sync, backups and logs, so add it on each device.
@@ -113,7 +122,7 @@ Run `npm version minor --no-git-tag-version` in a pull request, and write what i
 
 - The word you tap, or see in a review without a saved meaning, is sent to Wiktionary, unless a dictionary you downloaded has it. You can turn this off in Settings, and then it's only sent when you ask.
 - Opening Settings checks GitHub for dictionaries, and opening Easy stories checks it for stories and shows their pictures. That is also where they are downloaded from.
-- The Windows and Android apps ask GitHub whether there is a newer version when they start. You can turn this off in Settings. Updates are downloaded from GitHub too, only when you press Download.
+- The Windows and Android apps ask GitHub whether there is a newer version when they start. You can turn this off in Settings. If you turn on notifications about new versions, they also ask once a day while they're closed. Updates are downloaded from GitHub too, only when you press Download.
 - A sentence is sent to MyMemory only when you press Translate, or drag over words while watching a video. With a DeepL key of your own, it goes to DeepL instead, and to MyMemory only for languages DeepL doesn't have.
 - Some voices, depending on your device, read text aloud through the maker's servers.
 - If you connect Dropbox to sync, your words, lessons, their pictures and progress go to a folder in your own Dropbox. So do your videos, if you turn that on.
@@ -147,6 +156,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `src/videos.ts`                      | Opening videos, from where they are or from a synced copy                                                                |
 | `src/platform.ts`, `src/speech.ts` | What differs between a browser and the apps                                                          |
 | `src/updates.ts`                     | Updating the apps from inside, with `desktop/updates.js` and `UpdatesPlugin.java`                    |
+| `src/notifications.ts`               | What notifications the person wants. `desktop/notifications.js` and `Notices.java` show them         |
 | `updates`                            | Describes each release for the installed apps                                                       |
 | `desktop`                          | The window and installer for Windows                                                                 |
 | `src/data/starters.ts`             | The starter stories                                                                                  |
