@@ -4,6 +4,7 @@ import {
   DAY,
   dueCards,
   type Grade,
+  inOrder,
   KNOWN,
   MINUTE,
   newTerm,
@@ -171,5 +172,23 @@ describe('withStatus', () => {
   it('changes nothing when the stage is the same', () => {
     const same = term(2)
     expect(withStatus(same, 2, NOW + 1)).toBe(same)
+  })
+})
+
+describe('inOrder', () => {
+  const card = (text: string, status: Status, createdAt: number) =>
+    newTerm({ lang: 'es', text, parts: [text], status, createdAt }, NOW)
+  const cards = [card('zorro', 1, 1), card('árbol', 5, 2), card('nube', 0, 3), card('barco', 1, 4)]
+  const texts = (order: Parameters<typeof inOrder>[1]) =>
+    inOrder(cards, order, 'es').map((c) => c.text)
+
+  it('puts the newest first', () => {
+    expect(texts('newest')).toEqual(['barco', 'nube', 'árbol', 'zorro'])
+  })
+  it('goes from new to known, with ignored ones last', () => {
+    expect(texts('level')).toEqual(['barco', 'zorro', 'árbol', 'nube'])
+  })
+  it('sorts by the alphabet of the language, accents included', () => {
+    expect(texts('az')).toEqual(['árbol', 'barco', 'nube', 'zorro'])
   })
 })

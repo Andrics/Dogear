@@ -53,6 +53,12 @@ export const word = (page: Page, text: string) =>
     .filter({ hasText: new RegExp(`^${text}$`) })
     .first()
 
+/** A row in the list of saved words, with its meaning in it. */
+export const savedWord = (page: Page, text: string) =>
+  page
+    .locator('.word-list li')
+    .filter({ has: page.locator('strong', { hasText: new RegExp(`^${text}$`) }) })
+
 /** A silent recording. */
 export function wav(seconds: number): Buffer {
   const rate = 8000
