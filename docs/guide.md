@@ -53,6 +53,20 @@ Open a video from your device with its subtitles. They scroll along below it, or
 
 Press **Make subtitles** in the library or under **Add something**. If a video or a recording has none, paste its text and tap as each line starts, or type the lines as you listen. You can fix, split and move lines, and save them as an SRT file for any player.
 
+### Download from YouTube
+
+The Windows and Android apps can make a lesson of a YouTube video that you're allowed to download, such as your own or one with a Creative Commons license. Before the first download, Dogear explains what that means and asks you to agree. You are responsible for what you download.
+
+Choose **Add something**, then **Download from YouTube**, and paste the link. You can take the video or only its sound, in any quality YouTube has. The best one is chosen for you. Subtitles that a person made become the text of the lesson. If there are only automatic ones, Dogear warns you that they can be wrong, and asks before using them.
+
+A video goes into a Dogear folder among your own videos (**Videos** on Windows, **Movies** on Android), and stays there if you delete the lesson. Sound is kept inside Dogear. Only one video is downloaded at a time, and an interrupted download goes on from where it stopped.
+
+- **YouTube has blocked downloads for a while.** YouTube does this to an internet connection that downloads a lot. Dogear waits an hour before it asks again, and doesn't try to get around it.
+- Videos for members only, for signed-in viewers, with copy protection or still streaming can't be downloaded.
+- YouTube changes often, which can break downloads. On Windows, Dogear gets fixes by itself. On Android they come with a newer version of Dogear.
+
+On Windows, the work is done by [yt-dlp](https://github.com/yt-dlp/yt-dlp), a free program that Dogear downloads the first time (about 22 MB). It only runs if it has its makers' signature, and you can remove it on the same page. On Android, it's done by [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor), which is under the [GPL-3.0](https://github.com/TeamNewPipe/NewPipeExtractor/blob/dev/LICENSE) and comes with the app. The Windows app puts pictures and sound together with [Mediabunny](https://github.com/Vanilagy/mediabunny), under the [MPL-2.0](https://github.com/Vanilagy/mediabunny/blob/main/LICENSE). Dogear has no connection to YouTube or Google.
+
 ### Swap parts of a lesson
 
 Replace its text, audio or video, and undo it if that was a mistake. Your words and saved sentences stay. If two devices give one lesson different texts, both are kept.
@@ -169,6 +183,7 @@ The browser version can't use DeepL, because DeepL doesn't answer web pages.
 - Opening Settings checks GitHub for dictionaries, and opening Easy stories checks it for stories and shows their pictures. That is also where they are downloaded from.
 - The Windows and Android apps ask GitHub whether there is a newer version when they start. You can turn this off in Settings. If you turn on notifications about new versions, they also ask once a day while they're closed. Updates are downloaded from GitHub too, only when you press Download.
 - A sentence is sent to MyMemory only when you press Translate, or drag over words while watching a video. With a DeepL key of your own, it goes to DeepL instead, and to MyMemory only for languages DeepL doesn't have.
+- When you download from YouTube, YouTube sees your internet address and which video you ask for, like when you watch it there. Nothing is signed in, and no cookies are kept. On Windows, Dogear also asks GitHub for a newer yt-dlp, at most once a day and only when you use the downloader.
 - Some voices, depending on your device, read text aloud through the maker's servers.
 - If you connect Dropbox to sync, your words, lessons, their pictures and progress go to a folder in your own Dropbox. So do your videos, if you turn that on.
 

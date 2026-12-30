@@ -23,6 +23,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `src/stories.ts`                     | Downloading stories as lessons                                                                       |
 | `stories`                            | Picks the stories that may be shared, and makes their files                                          |
 | `src/videos.ts`                      | Opening videos, from where they are or from a synced copy                                                                |
+| `src/youtube`                        | Downloading from YouTube, with `desktop/youtube` and the Android app's `youtube` folder              |
 | `src/platform.ts`, `src/speech.ts` | What differs between a browser and the apps                                                          |
 | `src/updates.ts`                     | Updating the apps from inside, with `desktop/updates.js` and `UpdatesPlugin.java`                    |
 | `src/notifications.ts`               | What notifications the person wants. `desktop/notifications.js` and `Notices.java` show them         |
@@ -51,6 +52,19 @@ The app ends up in `android/app/build/outputs/apk/debug/`. Every pull request th
 ## Building the Windows app
 
 The Windows app is the same app in a window of its own, made with [Electron](https://www.electronjs.org). `npm run desktop` opens it on any computer. On Windows, `npm run desktop:installer` makes the installer in `release/`.
+
+## The YouTube downloader
+
+The Windows app downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp) when it's first needed, and only runs it with its makers' signature (`desktop/youtube/tool.js`). The Android app uses [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor). When YouTube changes something, raise its version in `android/app/build.gradle`.
+
+The automatic tests never ask YouTube for anything. To see whether downloading still works on Windows, run `npm run build:desktop` and `node tests/desktop/youtube.ts` on your own computer.
+
+It must not get around blocks, sign-in, age or payment limits, or copy protection.
+
+It is a part of its own, so it can be taken out:
+
+1. Delete `src/youtube`, `desktop/youtube`, `desktop/vite.config.ts`, `android/app/src/main/java/io/github/andrics/dogear/youtube`, `android/app/src/androidTest`, `tests/fixtures/youtube` and the tests with `youtube` in their name.
+2. Search for `youtube` (in any case) and `mux` in what is left, and remove those lines. Each place is a few lines long. Keep `uri` in `src/videos.ts` and the serving of `app://dogear/videos/` if videos that people already downloaded should still play.
 
 ## Publishing a new version
 
