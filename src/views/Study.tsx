@@ -12,9 +12,10 @@ import {
   drop,
   type Face,
   faceOf,
+  gradesFor,
   HARD_AFTER,
   type Session,
-  SUGGESTED,
+  suggest,
   type Verdict,
 } from '../lib/review'
 import { JapaneseRuns } from '../lib/saved'
@@ -47,12 +48,12 @@ import { useStudyTime } from '../studytime'
 
 type Saved = Term | SentenceCard
 
-const GRADES: [Grade, string][] = [
-  ['again', 'Forgot'],
-  ['hard', 'Hard'],
-  ['good', 'Knew it'],
-  ['easy', 'Easy'],
-]
+const NAMES: Record<Grade, string> = {
+  again: 'Forgot',
+  hard: 'Hard',
+  good: 'Knew it',
+  easy: 'Easy',
+}
 
 /** An answer that can still be undone. */
 export interface Step {
@@ -70,7 +71,8 @@ export function Study(props: {
 }) {
   const { onEnd } = props
   const { all, sentences } = useVocabulary()
-  const { lang, readings, reviewMode, reviewSound } = useSettings()
+  const { lang, readings, reviewFour, reviewMode, reviewSound } = useSettings()
+  const grades = gradesFor(reviewFour)
   const [session, setSession] = useState(props.start)
   const [past, setPast] = useState(props.past)
   /** The turn and card whose answer is shown. */
@@ -182,7 +184,7 @@ export function Study(props: {
   const typing = face === 'type'
   const verdict: Verdict | null =
     typing && shown && card && !isSentence(card) ? check(answer, card) : null
-  const suggested = verdict ? SUGGESTED[verdict] : 'good'
+  const suggested = suggest(verdict, reviewFour)
 
   // Rebuilt on every render on purpose, so it always sees the current card.
   useEffect(() => {
@@ -191,7 +193,7 @@ export function Study(props: {
       const target = e.target as HTMLElement
       if (target.closest('input, textarea, select')) return
       const key = e.key.toLowerCase()
-      const chosen = GRADES[Number(key) - 1]?.[0]
+      const chosen = grades[Number(key) - 1]
       if (e.ctrlKey || e.metaKey) {
         if (key !== 'z' || past.length === 0) return
         undo()
@@ -293,15 +295,15 @@ export function Study(props: {
       <footer className="study-actions">
         {shown ? (
           <div className="grades">
-            {GRADES.map(([value, name], i) => (
+            {grades.map((value, i) => (
               <button
                 key={value}
                 type="button"
                 className={`grade-${value}${value === suggested ? ' primary' : ''}`}
-                title={`${name} (${i + 1})`}
+                title={`${NAMES[value]} (${i + 1})`}
                 onClick={() => grade(value)}
               >
-                {name}
+                {NAMES[value]}
                 <small>{waitLabel(card, value)}</small>
               </button>
             ))}
@@ -318,8 +320,16 @@ export function Study(props: {
         <p className="hint keys">
           {shown ? (
             <>
-              <kbd>1</kbd> to <kbd>4</kbd> how well you knew it, <kbd>Space</kbd> takes the marked
-              one, <kbd>E</kbd> edit,
+              {reviewFour ? (
+                <>
+                  <kbd>1</kbd> to <kbd>4</kbd> how well you knew it,
+                </>
+              ) : (
+                <>
+                  <kbd>1</kbd> forgot, <kbd>2</kbd> knew it,
+                </>
+              )}{' '}
+              <kbd>Space</kbd> takes the marked one, <kbd>E</kbd> edit,
             </>
           ) : (
             <>

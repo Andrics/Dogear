@@ -8,9 +8,11 @@ import {
   countDue,
   drop,
   faceOf,
+  gradesFor,
   newSession,
   ofKind,
   pick,
+  suggest,
   upcoming,
 } from '../../src/lib/review'
 import { newSentence } from '../../src/lib/sentences'
@@ -124,6 +126,34 @@ describe('check', () => {
     expect(says('casa', 'cama')).toBe('wrong')
     expect(says('marcada', 'mercado')).toBe('wrong')
     expect(says('学校', '学生', 'ja')).toBe('wrong')
+  })
+})
+
+describe('suggest', () => {
+  it('only suggests an answer that can be chosen', () => {
+    for (const four of [true, false]) {
+      for (const verdict of ['right', 'close', 'wrong', null] as const) {
+        expect(gradesFor(four)).toContain(suggest(verdict, four))
+      }
+    }
+  })
+
+  it('takes a slip for hard, or for known when there is no Hard', () => {
+    expect(suggest('close', true)).toBe('hard')
+    expect(suggest('close', false)).toBe('good')
+    expect(suggest('wrong', false)).toBe('again')
+  })
+})
+
+describe('with only Forgot and Knew it', () => {
+  it('still gets a word known, and takes a missed known word back to learning', () => {
+    let word = term('gato')
+    for (let i = 0; i < 4; i++) word = review(word, 'good', word.due)
+    expect(word.status).toBe(KNOWN)
+    const checked = review(word, 'good', word.due)
+    expect(checked.status).toBe(KNOWN)
+    expect(checked.due - checked.updatedAt).toBeGreaterThan(60 * DAY)
+    expect(review(word, 'again', word.due).status).toBeLessThan(KNOWN)
   })
 })
 

@@ -101,7 +101,7 @@ interface Actions {
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 function Overview({ cards, due, ahead, onStart, onAhead }: Actions & { cards: Actions['due'] }) {
-  const { lang, reviewKind, reviewMode, reviewSize, reviewSound } = useSettings()
+  const { lang, reviewFour, reviewKind, reviewMode, reviewSize, reviewSound } = useSettings()
   const today = useLiveQuery(async () => {
     const days = await db.activity.where('lang').equals(lang).toArray()
     const date = localDate()
@@ -207,6 +207,20 @@ function Overview({ cards, due, ahead, onStart, onAhead }: Actions & { cards: Ac
               </option>
             ))}
           </select>
+        </label>
+        <label className="setting">
+          <span>
+            Show Hard and Easy
+            <small>
+              Forgot and Knew it are enough for good timing. These two fine-tune it, if you use them
+              with care. Hard still means you knew it.
+            </small>
+          </span>
+          <input
+            type="checkbox"
+            checked={reviewFour}
+            onChange={(e) => updateSettings({ reviewFour: e.target.checked })}
+          />
         </label>
         <label className="setting">
           <span>

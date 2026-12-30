@@ -131,4 +131,12 @@ export function check(answer: string, { parts, lang }: Pick<Term, 'parts' | 'lan
   return long && oneSlip(bare(given), bare(wanted)) ? 'close' : 'wrong'
 }
 
-export const SUGGESTED: Record<Verdict, Grade> = { right: 'good', close: 'hard', wrong: 'again' }
+/** The answers to choose from. Two are quicker, and FSRS does just as well with them. */
+export const gradesFor = (four: boolean): Grade[] =>
+  four ? ['again', 'hard', 'good', 'easy'] : ['again', 'good']
+
+/** The answer that fits what was typed. A slip isn't forgetting, so without Hard it's known. */
+export function suggest(verdict: Verdict | null, four: boolean): Grade {
+  if (verdict === 'wrong') return 'again'
+  return verdict === 'close' && four ? 'hard' : 'good'
+}

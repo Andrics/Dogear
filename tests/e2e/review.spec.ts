@@ -180,6 +180,14 @@ test('suggests an answer from what was typed', async ({ page }) => {
   await input.fill('arbol')
   await input.press('Enter')
   await expect(page.getByText('Almost. You wrote “arbol”')).toBeVisible()
+  await expect(page.locator('.grades .primary')).toContainText('Knew it')
+
+  await page.getByRole('button', { name: 'Stop reviewing' }).click()
+  await page.reload()
+  await page.getByLabel('Show Hard and Easy').check()
+  await page.getByRole('button', { name: /^(Start reviewing|Practise ahead)$/ }).click()
+  await input.fill('arbol')
+  await input.press('Enter')
   await expect(page.locator('.grades .primary')).toContainText('Hard')
 })
 
@@ -268,8 +276,22 @@ test('reviews from the keyboard', async ({ page, isMobile }) => {
   await page.keyboard.press('z')
   await expect(page.getByText('2 to go')).toBeVisible()
   await page.keyboard.press('Enter')
+  await expect(page.locator('.grades button')).toHaveText([/^Forgot\s*10 min$/, /^Knew it/])
   await page.keyboard.press('1')
   await expect(page.getByText('2 to go')).toBeVisible()
+  await page.keyboard.press('Space')
+  await page.keyboard.press('2')
+  await expect(page.getByText('1 to go')).toBeVisible()
+
+  // With all four, 2 is Hard, and 4 is Easy.
+  await page.getByRole('button', { name: 'Stop reviewing' }).click()
+  await page.reload()
+  await page.getByLabel('Show Hard and Easy').check()
+  await page.getByRole('button', { name: /^(Start reviewing|Practise ahead)$/ }).click()
+  await page.keyboard.press('Space')
+  await expect(page.locator('.grades button')).toHaveText([/^Forgot/, /^Hard/, /^Knew it/, /^Easy/])
+  await page.keyboard.press('4')
+  await expect(page.locator('.card-meaning')).toBeHidden()
 })
 
 test('keeps the answers in view on a phone, whatever is on the card', async ({
@@ -279,6 +301,7 @@ test('keeps the answers in view on a phone, whatever is on the card', async ({
   test.skip(!isMobile, 'computers have the room')
   await begin(page)
   await addWords(page, [`gato,${'a small animal that likes to sleep '.repeat(40)},1`])
+  await page.getByLabel('Show Hard and Easy').check()
   await start(page)
   await expect(page.getByRole('navigation')).toBeHidden()
   await expect(page.getByRole('button', { name: 'Show answer' })).toBeInViewport({ ratio: 1 })

@@ -31,6 +31,8 @@ export interface Settings {
   reviewKind: Kind
   /** Cards in one review session. 0 is all of them. */
   reviewSize: number
+  /** Offer Hard and Easy too, next to Forgot and Knew it. */
+  reviewFour: boolean
   /** Say each word or sentence in a review without being asked. */
   reviewSound: boolean
   videoRate: number
@@ -69,6 +71,7 @@ const DEFAULTS: Settings = {
   reviewMode: 'flip',
   reviewKind: 'all',
   reviewSize: 20,
+  reviewFour: false,
   reviewSound: true,
   videoRate: 1,
   videoVolume: 1,

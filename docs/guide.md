@@ -70,7 +70,7 @@ Saved words and sentences come back just before you'd forget them. The start pag
 - **Type the word.** See the meaning and write the word. A missing accent or one wrong letter counts as almost right.
 - **A mix that gets harder.** New words are shown, later you only hear them, and then you write them yourself.
 
-Each answer is read aloud. When the sentence comes from a lesson with timed audio or video on this device, you can play that original moment. A missed card comes back a few cards later, any answer can be undone, and the pencil opens a card's meaning, note and level. When nothing is ready, **Practise ahead** goes over what comes back next. On a computer, the space bar and <kbd>1</kbd> to <kbd>4</kbd> are all you need.
+Each answer is read aloud. When the sentence comes from a lesson with timed audio or video on this device, you can play that original moment. A missed card comes back a few cards later, any answer can be undone, and the pencil opens a card's meaning, note and level. You answer with **Forgot** or **Knew it**, and **Show Hard and Easy** adds two more for finer timing. When nothing is ready, **Practise ahead** goes over what comes back next. On a computer, the space bar, <kbd>1</kbd> and <kbd>2</kbd> are all you need.
 
 The timing comes from [FSRS](https://github.com/open-spaced-repetition/awesome-fsrs/wiki), which learns from your answers how hard each word is for you. Known words you gave a meaning come back for a check every few months, at most ten a day.
 
