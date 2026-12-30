@@ -189,15 +189,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Temporary check without administrator rights
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          node -e "import('./desktop/reminders.js').then(({taskXml}) => require('fs').writeFileSync('C:/Users/Public/t.xml', '\ufeff' + taskXml({kind:'reminder',program:'C:/Windows/System32/whoami.exe',start:'2030-01-01T19:00:00',days:[1]}), 'utf16le'))"
-          Set-Content C:/Users/Public/t.cmd "whoami /groups | findstr /i `"Label S-1-5-32-544`" > C:\Users\Public\out.txt 2>&1`r`nschtasks /create /tn `"Dogear reminder (%USERNAME%)`" /xml C:\Users\Public\t.xml /f >> C:\Users\Public\out.txt 2>&1`r`nschtasks /delete /tn `"Dogear reminder (%USERNAME%)`" /f >> C:\Users\Public\out.txt 2>&1"
-          runas /trustlevel:0x20000 "cmd /c C:\Users\Public\t.cmd"
-          Start-Sleep 8
-          Get-Content C:/Users/Public/out.txt
       - run: npm run desktop:installer
       - uses: actions/upload-artifact@v7
         with:
