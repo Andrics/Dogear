@@ -3045,3 +3045,73 @@ td {
   flex: 1 1 16rem;
   margin: 0;
 }
+
+/* Downloading from YouTube */
+
+.disclaimer,
+.youtube-problem {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: var(--sheet);
+}
+
+.disclaimer ul {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+.agree,
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.youtube legend {
+  margin-bottom: 0.375rem;
+  padding: 0;
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.youtube .panel-row + .hint {
+  margin-top: 0.5rem;
+}
+
+.youtube-problem {
+  border-left: 4px solid var(--coral);
+}
+
+.youtube-problem code {
+  overflow-wrap: anywhere;
+}
+
+.youtube-video {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.youtube-video img {
+  width: 9rem;
+  flex: none;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 0.5rem;
+}
+
+.youtube-video > div {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.youtube-working .download {
+  max-width: none;
+}

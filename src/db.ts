@@ -61,7 +61,7 @@ export interface Recording {
 export interface Video {
   lessonId: string
   name: string
-  /** In the Android app. */
+  /** In the Android app, and for a video that the Windows app downloaded. */
   uri?: string
   /** When the person chose this file. */
   chosenAt?: number

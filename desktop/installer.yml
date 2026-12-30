@@ -8,6 +8,8 @@ directories:
 files:
   - dist/**
   - desktop/*.{js,cjs}
+  - desktop/youtube/*.js
+  - desktop/built/*.js
   - package.json
   - LICENSE
   - "!node_modules"

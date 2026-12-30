@@ -14,6 +14,7 @@ import { go, useRoute } from '../router'
 import { addLessons, useSettings } from '../store'
 import { swap } from '../swap'
 import { attachVideo, type ChosenVideo, droppedVideo, isVideo } from '../videos'
+import { canDownload } from '../youtube/download'
 
 /** Adds lessons, or edits one when the address names it. */
 export function Import() {
@@ -177,6 +178,15 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
               <span className="hint">For audio or a video that has none</span>
             </span>
           </a>
+          {canDownload && (
+            <a href="#/youtube">
+              <Icon name="download" />
+              <span>
+                <strong>Download from YouTube</strong>
+                <span className="hint">A video or its sound, with its subtitles as the text</span>
+              </span>
+            </a>
+          )}
         </nav>
       )}
       <form

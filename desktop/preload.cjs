@@ -25,6 +25,25 @@ contextBridge.exposeInMainWorld('dogearUpdates', {
   install: () => ipcRenderer.invoke('updates:install'),
 })
 
+contextBridge.exposeInMainWorld('dogearYouTube', {
+  has: () => ipcRenderer.invoke('youtube:has'),
+  cancel: () => ipcRenderer.invoke('youtube:cancel'),
+  async run(
+    /** @type {string} */ action,
+    /** @type {object} */ what,
+    /** @type {(progress: object) => void} */ onProgress,
+  ) {
+    const listen = (/** @type {unknown} */ _event, /** @type {object} */ progress) =>
+      onProgress(progress)
+    ipcRenderer.on('youtube:progress', listen)
+    try {
+      return await ipcRenderer.invoke(`youtube:${action}`, what)
+    } finally {
+      ipcRenderer.off('youtube:progress', listen)
+    }
+  },
+})
+
 contextBridge.exposeInMainWorld('dogearNotifications', {
   set: (/** @type {object} */ plan) => ipcRenderer.invoke('notifications:set', plan),
   example: () => ipcRenderer.invoke('notifications:example'),

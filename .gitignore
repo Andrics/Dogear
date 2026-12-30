@@ -1,6 +1,7 @@
 node_modules/
 dist/
 release/
+desktop/built/
 coverage/
 test-results/
 playwright-report/
