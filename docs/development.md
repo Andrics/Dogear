@@ -1,0 +1,57 @@
+# Working on Dogear
+
+```sh
+npm run dev        # start with live reload
+npm test           # unit tests
+npm run e2e        # browser tests, on a computer and a phone screen
+npm run test:android  # the installed Android app, on a connected device
+npm run test:desktop  # the desktop app, after npm run build
+npm run lint       # style and common mistakes
+npm run typecheck
+```
+
+The browser tests need Chromium once: `npx playwright install chromium`.
+
+| Where                              | What                                                                                                 |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `src/lib`                          | The rules, with no screen or storage: splitting text, stages and reviews, importing, merging backups |
+| `src/db.ts`, `src/store.ts`        | What is stored on the device, and the only code that changes it                                      |
+| `src/views`, `src/components`      | The screens                                                                                          |
+| `src/sync`                         | Keeping devices in step through a shared file store, and the Dropbox connection                      |
+| `src/dictionaries.ts`                | Downloading dictionaries, and looking words up in them                                               |
+| `dictionaries`                       | Makes the dictionary files from their original sources                                               |
+| `src/stories.ts`                     | Downloading stories as lessons                                                                       |
+| `stories`                            | Picks the stories that may be shared, and makes their files                                          |
+| `src/videos.ts`                      | Opening videos, from where they are or from a synced copy                                                                |
+| `src/platform.ts`, `src/speech.ts` | What differs between a browser and the apps                                                          |
+| `src/updates.ts`                     | Updating the apps from inside, with `desktop/updates.js` and `UpdatesPlugin.java`                    |
+| `src/notifications.ts`               | What notifications the person wants. `desktop/notifications.js` and `Notices.java` show them         |
+| `updates`                            | Describes each release for the installed apps                                                       |
+| `desktop`                          | The window and installer for Windows                                                                 |
+| `src/data/starters.ts`             | The starter stories                                                                                  |
+
+The Dropbox app key in `src/sync/index.ts` isn't a secret. If you publish your own version, use your own key by setting `VITE_DROPBOX_APP_KEY` when you build: [create an app](https://www.dropbox.com/developers/apps/create) with access to its app folder only, and allow it to read and write files (`files.content.read`, `files.content.write`, `files.metadata.read`).
+
+The dictionaries and stories are made by a [workflow](../.github/workflows/dictionaries.yml), every month and whenever their code changes, and published on GitHub Pages. In your own copy, set Pages to use GitHub Actions in the repository settings, and build with `VITE_DICTIONARIES_URL` set to the address of your Pages, ending in a slash.
+
+Bug reports and pull requests are welcome. A starter story in another language is a good first one.
+
+## Building the Android app
+
+The Android app is the same app, wrapped with [Capacitor](https://capacitorjs.com). You need Android Studio, or a JDK 21 and the Android SDK:
+
+```sh
+npm install
+npm run android:sync
+cd android && ./gradlew assembleDebug
+```
+
+The app ends up in `android/app/build/outputs/apk/debug/`. Every pull request that changes the app also builds one, which you can download from that pull request's checks.
+
+## Building the Windows app
+
+The Windows app is the same app in a window of its own, made with [Electron](https://www.electronjs.org). `npm run desktop` opens it on any computer. On Windows, `npm run desktop:installer` makes the installer in `release/`.
+
+## Publishing a new version
+
+Run `npm version minor --no-git-tag-version` in a pull request, and write what is new at the top of [CHANGELOG.md](../CHANGELOG.md), as a list in plain words. The apps show it under **What's new** when they offer the update, and the release's page has it too. A test fails when it's missing. Merging it builds and tests both apps, then publishes them together as one release. The release's `update.json` tells the installed apps about the new version, and how to check that what they downloaded is the released file.
