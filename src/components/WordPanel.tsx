@@ -163,7 +163,7 @@ export function WordPanel({ selected, onClose, onExtend, canExtend }: Props) {
 }
 
 /** Saves when it loses focus, or when it goes away while still being edited. */
-function TextField(props: {
+export function TextField(props: {
   label: string
   placeholder: string
   value: string
@@ -343,7 +343,7 @@ export function Translation(props: {
   )
 }
 
-function SentenceTools(props: {
+export function SentenceTools(props: {
   lang: string
   text: string
   ready: string | undefined

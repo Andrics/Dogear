@@ -96,6 +96,32 @@ export function newTerm(
   }
 }
 
+/** Ways to put saved cards in order. Newer cards come first where the rest is equal. */
+export const ORDERS = {
+  newest: 'Newest first',
+  level: 'New to known',
+  az: 'A to Z',
+}
+export type Order = keyof typeof ORDERS
+
+export function inOrder<T extends Card & { text: string }>(
+  cards: T[],
+  order: Order,
+  lang: string,
+): T[] {
+  const { compare } = new Intl.Collator(lang)
+  const newest = (a: T, b: T) => b.createdAt - a.createdAt || compare(a.text, b.text)
+  // Ignored cards aren't on the way to being known, so they go last.
+  const stage = ({ status }: T) => (status === IGNORED ? KNOWN + 1 : status)
+  return [...cards].sort(
+    order === 'az'
+      ? (a, b) => compare(a.text, b.text)
+      : order === 'level'
+        ? (a, b) => stage(a) - stage(b) || newest(a, b)
+        : newest,
+  )
+}
+
 /** Sets a stage by hand, which also restarts the wait for the next review. */
 export function withStatus<T extends Card>(card: T, status: Status, now = Date.now()): T {
   if (card.status === status) return card

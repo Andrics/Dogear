@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { begin, choose, openStory, wav, word } from './helpers'
+import { begin, choose, openStory, savedWord, wav, word } from './helpers'
 
 test.beforeEach(({ page }) => {
   // Any uncaught error fails the test that caused it.
@@ -20,7 +20,7 @@ test('saves a word with a meaning and remembers it', async ({ page }) => {
   await page.reload()
   await expect(word(page, 'mercado')).toHaveClass(/s1/)
   await page.goto('/#/words')
-  await expect(page.getByLabel('Meaning of mercado')).toHaveValue('market')
+  await expect(savedWord(page, 'mercado')).toContainText('market')
 })
 
 test('turning the page marks the rest as known, and undo takes it back', async ({ page }) => {
@@ -112,7 +112,7 @@ test('reviews an imported word list until nothing is due', async ({ page }) => {
   }
   await expect(page.getByRole('heading', { name: '2 reviewed' })).toBeVisible()
   await page.goto('/#/words')
-  await expect(page.getByRole('button', { name: 'Known 1' })).toBeVisible()
+  await expect(page.getByLabel('Show')).toContainText('Known (1)')
 })
 
 test('looks a word up in a review when it was saved without a meaning', async ({ page }) => {
