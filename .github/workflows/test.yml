@@ -149,6 +149,9 @@ jobs:
           "$(dirname "$apksigner")/aapt2" dump xmltree --file AndroidManifest.xml "$apk" > "$RUNNER_TEMP/manifest.txt"
           grep -q '"https://github.com/Andrics/Dogear/releases/"' "$RUNNER_TEMP/manifest.txt"
           grep -q 'usesCleartextTraffic.*=false' "$RUNNER_TEMP/manifest.txt"
+          mkdir -p "$RUNNER_TEMP/published"
+          cp "$apk" "$RUNNER_TEMP/published/Dogear.apk"
+          ls -l "$apk"
       - uses: actions/upload-artifact@v7
         with:
           name: dogear-android
@@ -168,9 +171,11 @@ jobs:
           profile: pixel_7
           disable-animations: true
           script: |
+            cd android && DOGEAR_RELEASES=http://localhost:8765/ ./gradlew connectedDebugAndroidTest --no-daemon --no-configuration-cache
+            adb uninstall io.github.andrics.dogear || true
             adb install -r "$RUNNER_TEMP/tested/app-debug.apk"
             npm run test:android -- "$RUNNER_TEMP/newer"
-            adb install -r -d android/app/build/outputs/apk/debug/app-debug.apk
+            adb install -r -d "$RUNNER_TEMP/published/Dogear.apk"
             npm run test:android -- published
       - uses: actions/upload-artifact@v7
         if: always()

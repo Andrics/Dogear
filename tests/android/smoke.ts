@@ -349,6 +349,26 @@ try {
   await device.screenshot({ path: `${shots}/reopened.png` })
   console.log('The word was still there after a restart')
 
+  // Nothing is asked of YouTube here. The parts that do the work are tested by themselves.
+  const wrong = await page.evaluate(() =>
+    (
+      window as unknown as {
+        Capacitor: { nativePromise(plugin: string, method: string, what: object): Promise<object> }
+      }
+    ).Capacitor.nativePromise('YouTube', 'look', { id: '--x' }),
+  )
+  assert.equal((wrong as { problem: string }).problem, 'gone')
+  await page.evaluate(() => {
+    location.hash = '#/import'
+  })
+  await page.getByRole('link', { name: 'Download from YouTube' }).click()
+  await page.getByText('Before you download').waitFor()
+  await device.screenshot({ path: `${shots}/youtube.png` })
+  await page.evaluate(() => {
+    location.hash = '#/library'
+  })
+  console.log('Offered to download from YouTube')
+
   await reminds(page)
 
   // Updates to a later version. It notices that one by itself when it starts.

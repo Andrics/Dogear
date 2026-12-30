@@ -8,7 +8,7 @@
 //
 // With an installer it replaces an installed Dogear and its data, so use it on a test machine.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -21,7 +21,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join, parse, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
-import { _electron as electron, type Page } from '@playwright/test'
+import { type ElectronApplication, _electron as electron, type Page } from '@playwright/test'
 import { RELEASES } from '../../desktop/update-file.js'
 import { LATER, serveReleases } from '../releases.ts'
 
@@ -254,6 +254,65 @@ async function playsVideo(page: Page) {
   await page.getByRole('button', { name: 'Pause' }).click()
 }
 
+/** Everything about the YouTube downloader that works without asking YouTube for anything. */
+async function preparesDownloads(app: ElectronApplication, page: Page) {
+  const films = mkdtempSync(join(tmpdir(), 'dogear-films-'))
+  mkdirSync(join(films, 'Dogear'))
+  await app.evaluate(({ app }, to) => app.setPath('videos', to), films)
+  const parts = ['film.mp4', 'sound.mp4'].map((name) => resolve('tests/fixtures/youtube', name))
+  const code = await app.evaluate(
+    ({ app, utilityProcess }, message) =>
+      new Promise((done) => {
+        const child = utilityProcess.fork(`${app.getAppPath()}/desktop/built/mux.js`)
+        child.once('exit', done)
+        child.postMessage(message)
+      }),
+    { parts, target: join(films, 'Dogear', 'film [x].mp4') },
+  )
+  assert.equal(code, 0, 'The picture and sound were not put together')
+  const answers = await page.evaluate(async () => {
+    type Run = (action: string, what: object, onProgress: () => void) => Promise<object>
+    const { run } = (window as unknown as { dogearYouTube: { run: Run } }).dogearYouTube
+    const video = document.createElement('video')
+    video.src = 'app://dogear/videos/film%20%5Bx%5D.mp4'
+    await new Promise((done) => {
+      video.onloadeddata = done
+      video.onerror = done
+    })
+    video.currentTime = 2
+    await new Promise((done) => {
+      video.onseeked = done
+    })
+    const part = await fetch(video.src, { headers: { Range: 'bytes=4-7' } })
+    const outside = await fetch('app://dogear/videos/..%2F..%2Fpackage.json')
+    return {
+      time: video.currentTime,
+      part: [part.status, await part.text()],
+      outside: outside.status,
+      wrong: await run('look', { id: '--version' }, () => {}),
+      prepared: await run('prepare', {}, () => {}),
+    }
+  })
+  assert.deepEqual(answers, {
+    time: 2,
+    part: [206, 'ftyp'],
+    outside: 404,
+    wrong: { problem: 'gone', detail: '' },
+    prepared: {},
+  })
+  // The real yt-dlp, which solves YouTube's riddles with Dogear itself.
+  const tool = join(data, 'youtube', process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp_linux')
+  const runtime = await app.evaluate(() => process.execPath)
+  const { stderr } = spawnSync(
+    tool,
+    ['--ignore-config', '--no-js-runtimes', '--js-runtimes', `node:${runtime}`, '-v'],
+    { encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } },
+  )
+  assert.match(stderr, /JS runtimes: node-2\d/)
+  rmSync(films, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
+  console.log('Got yt-dlp, and put a picture and sound together')
+}
+
 async function wordIsThere(when: string) {
   const { app, page } = await open()
   await page.getByRole('link', { name: 'clip', exact: true }).click()
@@ -344,6 +403,8 @@ try {
   await page.screenshot({ path: `${shots}/video.png` })
   await page.getByRole('button', { name: 'Leave full screen' }).click()
   console.log('Played a video with captions, on the full screen')
+
+  await preparesDownloads(app, page)
 
   // DeepL is stood in for, so what matters here is where the key ends up.
   await page.evaluate(() => {

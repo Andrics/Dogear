@@ -1,0 +1,187 @@
+package io.github.andrics.dogear.youtube;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.os.ParcelFileDescriptor;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+/** Downloading in pieces and putting the parts together, without YouTube. */
+@RunWith(AndroidJUnit4.class)
+public class DownloadTest {
+
+    private final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+    private final byte[] content = new byte[2_500_000];
+    private final List<String> asked = new ArrayList<>();
+    private ServerSocket server;
+    /** What the server does with the request of this number: nothing, "break", "403" or "503". */
+    private volatile String[] behaviour = {};
+    private File file;
+
+    @Before
+    public void serve() throws IOException {
+        new Random(1).nextBytes(content);
+        file = new File(context.getCacheDir(), "piece-test");
+        file.delete();
+        server = new ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"));
+        new Thread(() -> {
+            while (!server.isClosed()) {
+                try (Socket socket = server.accept()) {
+                    answer(socket);
+                } catch (IOException e) {
+                    // Closed on purpose, by one side or the other.
+                }
+            }
+        }).start();
+    }
+
+    @After
+    public void stop() throws IOException {
+        server.close();
+        file.delete();
+    }
+
+    private void answer(Socket socket) throws IOException {
+        BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+        String range = "";
+        for (String line = in.readLine(); line != null && !line.isEmpty(); line = in.readLine()) {
+            if (line.toLowerCase().startsWith("range: bytes=")) range = line.substring(13);
+        }
+        String what = asked.size() < behaviour.length ? behaviour[asked.size()] : "";
+        asked.add(range);
+        OutputStream out = socket.getOutputStream();
+        if (what.equals("403") || what.equals("503")) {
+            out.write(("HTTP/1.1 " + what + " No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").getBytes());
+            return;
+        }
+        int start = Integer.parseInt(range.split("-")[0]);
+        int end = Math.min(Integer.parseInt(range.split("-")[1]), content.length - 1);
+        int length = end - start + 1;
+        String head = "HTTP/1.1 206 Partial\r\nConnection: close\r\nContent-Length: " + length;
+        head += "\r\nContent-Range: bytes " + start + "-" + end + "/" + content.length + "\r\n\r\n";
+        out.write(head.getBytes());
+        out.write(content, start, what.equals("break") ? length / 2 : length);
+        out.flush();
+    }
+
+    private void fetch() throws IOException {
+        String url = "http://127.0.0.1:" + server.getLocalPort() + "/";
+        Pieces.fetch(url, "Test", file, 1_000_000, new Pieces.Watcher() {
+            @Override
+            public void arrived(long bytes) {}
+
+            @Override
+            public boolean cancelled() {
+                return false;
+            }
+        });
+    }
+
+    @Test
+    public void comesInPieces() throws IOException {
+        fetch();
+        assertArrayEquals(content, Files.readAllBytes(file.toPath()));
+        assertEquals(List.of("0-999999", "1000000-1999999", "2000000-2999999"), asked);
+    }
+
+    @Test
+    public void goesOnAfterItBreaksOff() throws IOException {
+        behaviour = new String[] { "", "break", "503" };
+        fetch();
+        assertArrayEquals(content, Files.readAllBytes(file.toPath()));
+        assertEquals("1500000-2499999", asked.get(2));
+    }
+
+    @Test
+    public void goesOnFromWhatIsThere() throws IOException {
+        try (OutputStream out = new FileOutputStream(file)) {
+            out.write(content, 0, 1_200_000);
+        }
+        fetch();
+        assertArrayEquals(content, Files.readAllBytes(file.toPath()));
+        assertEquals("1200000-2199999", asked.get(0));
+    }
+
+    @Test
+    public void stopsAtOnceWhenItIsRefused() {
+        behaviour = new String[] { "", "403" };
+        Pieces.RefusedException error = assertThrows(Pieces.RefusedException.class, this::fetch);
+        assertEquals("refused", YouTubePlugin.problemIn(error));
+        assertEquals(2, asked.size());
+        assertEquals("blocked", YouTubePlugin.problemIn(new Pieces.RefusedException(429)));
+    }
+
+    private File asset(String name) throws IOException {
+        File copy = new File(context.getCacheDir(), name);
+        copy.delete();
+        Context tests = InstrumentationRegistry.getInstrumentation().getContext();
+        try (InputStream in = tests.getAssets().open(name)) {
+            Files.copy(in, copy.toPath());
+        }
+        return copy;
+    }
+
+    /** The time and size of every bit of pictures or sound. */
+    private static List<String> samples(File file, String kind) throws IOException {
+        MediaExtractor source = new MediaExtractor();
+        source.setDataSource(file.getPath());
+        List<String> list = new ArrayList<>();
+        for (int i = 0; i < source.getTrackCount(); i++) {
+            String mime = source.getTrackFormat(i).getString(MediaFormat.KEY_MIME);
+            if (mime != null && mime.startsWith(kind)) source.selectTrack(i);
+        }
+        ByteBuffer buffer = ByteBuffer.allocate(1 << 20);
+        while (source.getSampleTime() >= 0) {
+            int size = source.readSampleData(buffer, 0);
+            // Files count time in different steps.
+            list.add(Math.round(source.getSampleTime() / 10000.0) + " " + size);
+            source.advance();
+        }
+        source.release();
+        return list;
+    }
+
+    @Test
+    public void putsPictureAndSoundTogether() throws IOException {
+        for (String type : new String[] { "mp4", "webm" }) {
+            List<File> parts = List.of(asset("film." + type), asset("sound." + type));
+            File whole = new File(context.getCacheDir(), "whole." + type);
+            whole.delete();
+            int mode = ParcelFileDescriptor.MODE_READ_WRITE | ParcelFileDescriptor.MODE_CREATE;
+            try (ParcelFileDescriptor target = ParcelFileDescriptor.open(whole, mode)) {
+                Joiner.join(parts, type.equals("webm"), target.getFileDescriptor(), () -> false);
+            }
+            List<String> film = samples(whole, "video/");
+            assertEquals(type, 30, film.size());
+            assertEquals(type, samples(parts.get(0), "video/"), film);
+            // The start and end of a sound can be cut a little differently.
+            int before = samples(parts.get(1), "audio/").size();
+            assertTrue(type, Math.abs(samples(whole, "audio/").size() - before) <= 2);
+        }
+    }
+}
