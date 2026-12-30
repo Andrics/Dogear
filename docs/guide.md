@@ -51,7 +51,7 @@ Open a video from your device with its subtitles. They scroll along below it, or
 
 ### Make subtitles
 
-If a video or a recording has none, paste its text and tap as each line starts, or type the lines as you listen. You can fix, split and move lines, and save them as an SRT file for any player.
+Press **Make subtitles** in the library or under **Add something**. If a video or a recording has none, paste its text and tap as each line starts, or type the lines as you listen. You can fix, split and move lines, and save them as an SRT file for any player.
 
 ### Swap parts of a lesson
 

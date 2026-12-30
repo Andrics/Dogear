@@ -1791,6 +1791,30 @@ kbd {
   border-color: var(--brand);
 }
 
+.other-ways {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.other-ways a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  color: var(--ink);
+  text-decoration: none;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.other-ways a:hover {
+  border-color: var(--brand);
+}
+
+.other-ways a > span {
+  display: grid;
+}
+
 .media-field {
   margin: 0;
   padding: 0;

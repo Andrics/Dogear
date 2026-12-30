@@ -168,6 +168,17 @@ function ImportForm({ lesson }: { lesson: Lesson | null }) {
   return (
     <main className="page narrow">
       <h1>{lesson ? 'Edit lesson' : `Add something in ${name}`}</h1>
+      {!lesson && (
+        <nav className="other-ways" aria-label="Other ways to add something">
+          <a href="#/subtitles">
+            <Icon name="captions" />
+            <span>
+              <strong>Make subtitles</strong>
+              <span className="hint">For audio or a video that has none</span>
+            </span>
+          </a>
+        </nav>
+      )}
       <form
         className="form"
         onSubmit={(e) => {
