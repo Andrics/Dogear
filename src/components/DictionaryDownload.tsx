@@ -9,9 +9,11 @@ export function DownloadButton(props: {
   /** What it is, such as "the Spanish dictionary". */
   what: string
   label: string
+  /** What to say once it's here. */
+  ready?: string
   start: () => Promise<boolean>
 }) {
-  const { id, what, label, start } = props
+  const { id, what, label, ready = `T${what.slice(1)} is ready`, start } = props
   const download = useDownload(id)
 
   if (!download) {
@@ -21,7 +23,7 @@ export function DownloadButton(props: {
         aria-label={label === 'Download' ? `Download ${what}` : undefined}
         onClick={() =>
           start()
-            .then((done) => done && toast(`T${what.slice(1)} is ready`))
+            .then((done) => done && toast(ready))
             .catch(toastError)
         }
       >

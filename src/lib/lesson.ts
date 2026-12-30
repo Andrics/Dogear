@@ -1,6 +1,13 @@
 import type { Lesson } from '../db'
 import { moveBookmarks } from './bookmarks'
-import { type Content, findPlaces, markOf, moveTranslations, nextEdition } from './edition'
+import {
+  type Content,
+  findPlaces,
+  isEdited,
+  markOf,
+  moveTranslations,
+  nextEdition,
+} from './edition'
 import type { Imported } from './importers'
 import { IGNORED, KNOWN, type Term } from './terms'
 import { cleanText, parseText } from './text'
@@ -74,7 +81,7 @@ export function replaceContent(
   const built = buildLesson({ ...source, title: source.title ?? old.title }, old.lang, {}, now)
   const { title, text, vocab, words, sentences } = built
   // Without `split`, Japanese is counted again with the words of the new text.
-  const { cues: _c, translations: _t, split: _s, bookmarks, ...kept } = old
+  const { cues: _c, translations: _t, split: _s, bookmarks, credit, ...kept } = old
   const translations = source.translations ?? moveTranslations(old, built)
   const content: Content = {
     text,
@@ -95,6 +102,8 @@ export function replaceContent(
     position: places.at(old.position) ?? 0,
     furthest,
     finishedAt: old.text === text || (furthest > 0 && furthest >= sentences) ? old.finishedAt : 0,
+    // Another text altogether isn't by the same people.
+    ...(credit && isEdited(old, built) && { credit }),
     ...(bookmarks && { bookmarks: moveBookmarks(old, built) }),
     updatedAt: now,
     edition: nextEdition(old, content, device, now),

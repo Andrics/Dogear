@@ -8,7 +8,7 @@ import { lookUpOffline } from './lib/offline'
 import { createStore } from './store'
 
 /** Where the dictionaries are published. The address follows the name of the repository. */
-const PLACE = import.meta.env.VITE_DICTIONARIES_URL ?? 'https://andrics.github.io/Dogear/'
+export const PLACE = import.meta.env.VITE_DICTIONARIES_URL ?? 'https://andrics.github.io/Dogear/'
 
 export interface Download {
   received: number
@@ -31,19 +31,28 @@ function show(id: string, download: Download | null) {
   downloads.set(next)
 }
 
-const UNREACHABLE = "The dictionaries can't be reached right now."
+const unreachable = (what: string) => new Error(`The ${what} can't be reached right now.`)
 
-/** What can be downloaded. */
-export async function getCatalog(signal?: AbortSignal): Promise<Catalog> {
-  const response = await fetch(`${PLACE}catalog.json`, {
+/** Reads a published list of what can be downloaded. */
+export async function fetchPublished<T>(
+  file: string,
+  what: string,
+  signal?: AbortSignal,
+): Promise<T> {
+  const response = await fetch(PLACE + file, {
     cache: 'no-cache',
     ...(signal && { signal }),
   }).catch((error) => {
     if (signal?.aborted || navigator.onLine) throw error
     throw new Error("You're offline. Connect to the internet to download.")
   })
-  if (!response.ok) throw new Error(UNREACHABLE)
-  const catalog: Catalog = await response.json()
+  if (!response.ok) throw unreachable(what)
+  return response.json()
+}
+
+/** What can be downloaded, apart from stories. */
+export async function getCatalog(signal?: AbortSignal): Promise<Catalog> {
+  const catalog = await fetchPublished<Catalog>('catalog.json', 'dictionaries', signal)
   if (catalog.format !== FORMAT) {
     throw new Error('The dictionaries need a newer version of Dogear.')
   }
@@ -77,7 +86,7 @@ async function sha256(file: Uint8Array<ArrayBuffer>): Promise<string> {
   return [...hash].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-type Show = (download: Download) => void
+export type Show = (download: Download) => void
 
 /**
  * Runs one download under a name, with its progress for everyone to see. False when it was
@@ -115,11 +124,12 @@ export async function fetchOffer(
   offer: { file: string; size: number; sha256: string },
   signal: AbortSignal,
   show: Show,
+  what = 'dictionaries',
 ): Promise<Uint8Array<ArrayBuffer>> {
   const total = offer.size
   show({ received: 0, total, storing: false })
   const response = await fetch(PLACE + offer.file, { signal })
-  if (!response.ok || !response.body) throw new Error(UNREACHABLE)
+  if (!response.ok || !response.body) throw unreachable(what)
   let shown = 0
   const file = await receive(response, total, (received) => {
     // Small pieces arrive by the thousand, and drawing each one would slow the download down.

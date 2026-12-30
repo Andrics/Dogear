@@ -1,6 +1,7 @@
 name: Dictionaries
 
-# Makes the dictionaries people can download inside the app, and puts them on GitHub Pages.
+# Makes the dictionaries and stories people can download inside the app, and puts them on
+# GitHub Pages. They share a workflow because publishing replaces everything that is there.
 # A pull request only shows that they can still be made.
 on:
   schedule:
@@ -9,12 +10,14 @@ on:
     branches: [main]
     paths: &paths
       - "dictionaries/**"
+      - "stories/**"
       - "src/lib/dictfile.ts"
       - "src/lib/languages.ts"
       - "src/lib/text.ts"
       - "src/lib/analyser.ts"
       - "src/lib/morphemes.ts"
       - "src/lib/splitpack.ts"
+      - "src/lib/stories.ts"
       - ".github/workflows/dictionaries.yml"
   pull_request:
     paths: *paths
@@ -29,7 +32,7 @@ concurrency:
 
 jobs:
   build:
-    name: Make the dictionaries
+    name: Make the dictionaries and stories
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -39,6 +42,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
+      # These take seconds, so a problem with them shows before the long part.
+      - name: Make the stories
+        run: |
+          stories/get.sh story-originals
+          node stories/build.ts story-originals site/stories
       - name: Get the originals
         env:
           GH_TOKEN: ${{ github.token }}

@@ -6,6 +6,7 @@ import type { Cue } from './lib/importers'
 import type { Picture } from './lib/pictures'
 import type { Activity } from './lib/progress'
 import type { SentenceCard } from './lib/sentences'
+import type { Credit } from './lib/stories'
 import type { Term } from './lib/terms'
 import type { Token } from './lib/text'
 
@@ -44,6 +45,8 @@ export interface Lesson {
   bookmarks?: Bookmark[]
   /** Which changes of the text and its timing are in this copy. Missing until one is made. */
   edition?: Edition
+  /** Who made a downloaded story. It stays for as long as any of the story does. */
+  credit?: Credit
 }
 
 export interface Recording {

@@ -16,6 +16,7 @@ import {
 import { Outdated } from '../components/Outdated'
 import { ReaderOptions } from '../components/ReaderOptions'
 import { Recorder, type RecorderHandle } from '../components/Recorder'
+import { StoryCredit } from '../components/StoryCredit'
 import { toast, toastError } from '../components/Toast'
 import { WithLesson } from '../components/WithLesson'
 import { type Selected, WordPanel } from '../components/WordPanel'
@@ -558,6 +559,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
               </p>
             ))}
           </WordArea>
+          {isLast && lesson.credit && <StoryCredit credit={lesson.credit} />}
           <footer className="turn">
             <button
               type="button"

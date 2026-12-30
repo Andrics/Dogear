@@ -606,6 +606,47 @@ input[type="checkbox"] {
   font: 600 1.75rem / 1 var(--read);
 }
 
+.story {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.story .thumb-place {
+  grid-area: auto;
+}
+
+.story img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 0.25rem;
+  /* The drawings are made for white paper. */
+  background: #fff;
+}
+
+.story strong {
+  display: block;
+  font: 600 1.125rem / 1.4 var(--read);
+  overflow-wrap: anywhere;
+}
+
+.story .download {
+  width: 12rem;
+}
+
+.all-stories {
+  max-width: 24rem;
+}
+
+.story-credit {
+  margin-top: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
 .lesson-facts,
 .lesson-new {
   color: var(--muted);
@@ -1531,6 +1572,13 @@ kbd {
 
   .caption {
     bottom: calc(7.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 40rem) {
+  .story .download {
+    grid-column: 1 / -1;
+    width: auto;
   }
 }
 

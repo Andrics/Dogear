@@ -12,6 +12,7 @@ import {
 import { isMemory } from './memory'
 import type { Activity } from './progress'
 import { type SentenceCard, sentenceId } from './sentences'
+import { isCredit } from './stories'
 import { type Card, isStatus, type Term, termId } from './terms'
 
 export interface Backup {
@@ -78,7 +79,8 @@ function isLesson(v: Partial<Lesson> | null): v is Lesson {
       (Array.isArray(v.cues) && v.cues.every((c) => number(c?.start) && number(c?.end)))) &&
     (v.videoSync === undefined ||
       (number(v.videoSync?.at) && [true, false, null].includes(v.videoSync.on))) &&
-    (v.edition === undefined || isEdition(v.edition))
+    (v.edition === undefined || isEdition(v.edition)) &&
+    (v.credit === undefined || isCredit(v.credit))
   )
 }
 
@@ -186,14 +188,19 @@ function mergeLesson(mine: Lesson, theirs: Lesson): { merged: Lesson; lost?: Les
       merged.bookmarks = mergeBookmarks(mine.bookmarks, theirs.bookmarks)
     }
   }
+  // Older versions of the app drop it when they change the text, but it still has to be shown.
+  const other = latest === mine ? theirs : mine
+  if (!merged.credit && other.credit && isEdited(merged, other)) merged.credit = other.credit
   // Older versions of the app only take what has a later time than their own.
   merged.updatedAt = Math.max(mine.updatedAt, theirs.updatedAt)
   const outdone = [mine, theirs].some(
-    (l) => l.updatedAt === merged.updatedAt && !sameContent(l, merged),
+    (l) => l.updatedAt === merged.updatedAt && !(sameContent(l, merged) && sameCredit(l, merged)),
   )
   if (outdone) merged.updatedAt++
   return { merged, ...(lost?.text && { lost }) }
 }
+
+const sameCredit = (a: Lesson, b: Lesson) => !a.credit === !b.credit
 
 const sameContent = (a: Lesson, b: Lesson) =>
   sameEdition(a.edition, b.edition) && isSameContent(a, b)
@@ -206,6 +213,7 @@ function sameLesson(a: Lesson, b: Lesson): boolean {
     a.furthest === b.furthest &&
     a.finishedAt === b.finishedAt &&
     a.videoSync?.at === b.videoSync?.at &&
+    sameCredit(a, b) &&
     JSON.stringify(mergeBookmarks(a.bookmarks)) === JSON.stringify(mergeBookmarks(b.bookmarks)) &&
     sameContent(a, b)
   )

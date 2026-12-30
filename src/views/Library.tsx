@@ -56,6 +56,10 @@ export function Library() {
       <header className="page-head">
         <h1>{language(lang).name} library</h1>
         <div className="panel-row">
+          <a className="button" href="#/stories">
+            <Icon name="library" />
+            Easy stories
+          </a>
           <a className="button" href="#/subtitles">
             <Icon name="captions" />
             Make subtitles
@@ -84,7 +88,8 @@ export function Library() {
           <h2>Nothing here yet</h2>
           <p>
             Paste an article, or open an e-book, a video, a text file or subtitles from a show.
-            Anything in {language(lang).name} works.
+            Anything in {language(lang).name} works. Or start with{' '}
+            <a href="#/stories">an easy story</a>.
           </p>
         </div>
       )}
