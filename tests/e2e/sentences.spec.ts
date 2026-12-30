@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { begin, openStory, word } from './helpers'
+import { begin, openStory, savedWord, word } from './helpers'
 
 const SENTENCE = 'Todos los sábados, Clara va al mercado.'
 
@@ -65,16 +65,16 @@ test('lists saved sentences, and brings a removed one back', async ({ page }) =>
   await page.getByRole('button', { name: 'Save sentence' }).click()
   await expect(page.getByRole('button', { name: 'Remove sentence card' })).toBeVisible()
   await page.goto('/#/words')
-  await page.getByRole('button', { name: 'Sentences 1' }).click()
-  await expect(page.getByText(SENTENCE)).toBeVisible()
-  await page.getByRole('button', { name: `Remove ${SENTENCE}` }).click()
-  await expect(page.getByRole('button', { name: 'Sentences 0' })).toBeVisible()
+  await page.getByLabel('Show').selectOption('sentences')
+  await page.getByRole('button', { name: SENTENCE }).click()
+  await page.getByRole('button', { name: 'Remove sentence' }).click()
+  await expect(page.getByLabel('Show')).toContainText('Sentences (0)')
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(page.getByRole('button', { name: 'Sentences 1' })).toBeVisible()
+  await expect(page.getByLabel('Show')).toContainText('Sentences (1)')
   // The list changes a moment before the sentence is stored.
   await expect.poll(() => stored(page)).toBe(1)
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Sentences 1' })).toBeVisible()
+  await expect(page.getByLabel('Show')).toContainText('Sentences (1)')
 })
 
 test('translates a sentence that was saved without a meaning while reviewing', async ({ page }) => {
@@ -92,6 +92,6 @@ test('translates a sentence that was saved without a meaning while reviewing', a
   await page.getByRole('button', { name: 'Translate' }).click()
   await expect(page.locator('.card-meaning')).toHaveText('A translation')
   await page.goto('/#/words')
-  await page.getByRole('button', { name: 'Sentences 1' }).click()
-  await expect(page.getByLabel('Meaning of El gato duerme.')).toHaveValue('A translation')
+  await page.getByLabel('Show').selectOption('sentences')
+  await expect(savedWord(page, 'El gato duerme.')).toContainText('A translation')
 })
