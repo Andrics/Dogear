@@ -130,7 +130,7 @@ function History(props: Record<Range, Period[]>) {
     <section className="chart">
       <header className="page-head">
         <h2>What you did</h2>
-        <fieldset className="filters">
+        <fieldset className="ranges">
           <legend className="sr-only">How far back</legend>
           {(Object.keys(RANGES) as Range[]).map((r) => (
             <button key={r} type="button" aria-pressed={range === r} onClick={() => setRange(r)}>

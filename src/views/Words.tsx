@@ -149,7 +149,7 @@ export function Words() {
 
       <div className={open ? 'words has-details' : 'words'}>
         <div className="words-list">
-          <div className="filters">
+          <div className="word-filters">
             <input
               type="search"
               placeholder="Search words and meanings"

@@ -52,3 +52,26 @@ test('shows what was read, for each range and as a table', async ({ page }) => {
   )
   expect(spills).toBe(false)
 })
+
+test('puts the ranges next to each other, and marks the chosen one', async ({ page }) => {
+  await begin(page)
+  await stats(page)
+  const ranges = page.getByRole('group', { name: 'How far back' }).getByRole('button')
+  await expect(ranges).toHaveText(['7 days', '30 days', '12 months'])
+  const tops = await ranges.evaluateAll((all) => all.map((b) => b.getBoundingClientRect().top))
+  expect(new Set(tops).size).toBe(1)
+
+  for (const chosen of [2, 0]) {
+    await ranges.nth(chosen).click()
+    await expect(ranges.nth(chosen)).toHaveAttribute('aria-pressed', 'true')
+    const borders = await ranges.evaluateAll((all) =>
+      all.map((b) => getComputedStyle(b).borderColor),
+    )
+    // The pointer gives its button a border too, so the weight is compared as well.
+    const weights = await ranges.evaluateAll((all) =>
+      all.map((b) => getComputedStyle(b).fontWeight),
+    )
+    expect(borders[chosen]).not.toBe(borders[1])
+    expect(weights.map((w) => Number(w) >= 600)).toEqual([0, 1, 2].map((i) => i === chosen))
+  }
+})

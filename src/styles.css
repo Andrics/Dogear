@@ -1927,18 +1927,18 @@ kbd {
 }
 
 .words-list,
-.filters {
+.word-filters {
   display: grid;
   gap: 0.75rem;
 }
 
-.filters > div {
+.word-filters > div {
   display: flex;
   justify-content: space-between;
   gap: 0.5rem;
 }
 
-.filters select {
+.word-filters select {
   min-width: 0;
 }
 
@@ -2106,6 +2106,17 @@ kbd {
 }
 
 /* Stats */
+
+.ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ranges button[aria-pressed="true"] {
+  border-color: var(--brand);
+  font-weight: 600;
+}
 
 .hero {
   display: flex;
