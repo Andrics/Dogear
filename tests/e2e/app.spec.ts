@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { begin, choose, openStory, wav, word } from './helpers'
+import { begin, choose, counts, openStory, row, STORY, wav, word } from './helpers'
 
 test.beforeEach(({ page }) => {
   // Any uncaught error fails the test that caused it.
@@ -31,9 +31,9 @@ test('turning the page marks the rest as known, and undo takes it back', async (
   await page.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: /I know the other \d+/ }).click()
   await expect(page.getByRole('heading', { name: /library/ })).toBeVisible()
-  await expect(page.getByText('No new words')).toBeVisible()
+  await expect.poll(async () => (await counts(row(page, STORY)))[2]).toBe(0)
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(page.getByText(/\d+ new words/)).toBeVisible()
+  await expect.poll(async () => (await counts(row(page, STORY)))[2]).toBeGreaterThan(50)
   await expect(page.getByText('Finished')).toBeVisible()
 
   await page.goto('/#/stats')

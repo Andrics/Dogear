@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countWords } from '../../src/lib/lesson'
+import { countWords, previewOf } from '../../src/lib/lesson'
 import { newTerm, type Status } from '../../src/lib/terms'
 
 describe('countWords', () => {
@@ -15,5 +15,20 @@ describe('countWords', () => {
       seen: 2,
       unknown: 3,
     })
+  })
+})
+
+describe('previewOf', () => {
+  it('leaves a short text whole', () => {
+    expect(previewOf('Hola.\n\n¿Qué tal?')).toBe('Hola.\n¿Qué tal?')
+  })
+
+  it('cuts a long one between words', () => {
+    expect(previewOf('uno dos tres cuatro', 10)).toBe('uno dos…')
+  })
+
+  it('cuts where it has to without spaces, and never through a character', () => {
+    expect(previewOf('山'.repeat(30), 10)).toBe(`${'山'.repeat(10)}…`)
+    expect(previewOf(`山${'𠮷'.repeat(30)}`, 10)).toBe(`山${'𠮷'.repeat(4)}…`)
   })
 })

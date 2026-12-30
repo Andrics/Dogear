@@ -13,7 +13,7 @@ Dogear is free and open source. There is no Dogear account, no subscription and 
 ## What it does
 
 - **Read anything.** Paste text, or open an e-book (EPUB), subtitles (SRT, VTT), a text file or a saved web page.
-- **See what you know.** New words, words you're learning and words you know look different on every page.
+- **See what you know.** New words, words you're learning and words you know look different on every page. The library counts how many words of each lesson are known, seen and unknown, and **Lesson info** in a lesson's menu adds a preview, so you can pick one that suits you.
 - **Save words and sentences.** Any word, phrase or whole sentence can become a card to review, with its meaning.
 - **Look words up in place.** Definitions come from Wiktionary or a dictionary you download, sentence translations from MyMemory, or from DeepL with your own key.
 - **Download dictionaries.** Get one for each language you want, inside the app, and look words up without internet. Japanese comes with kana and Chinese with pinyin. No dictionary is included, so the app stays small, and removing one frees its space.
