@@ -236,3 +236,26 @@ test('works from the keyboard', async ({ page, isMobile }) => {
   await page.keyboard.press('p')
   await expect.poll(() => paused(page)).toBe(false)
 })
+
+test('shows the moment a word was met in when it is reviewed', async ({ page }) => {
+  await putVideo(page, 'serie.webm', clip)
+  await begin(page)
+  await addVideo(page)
+  await ready(page)
+  await word(page, 'libro').click()
+  await page.goto('/#/review')
+  await page.getByRole('button', { name: 'Practise ahead' }).click()
+  const moment = page.getByLabel('The moment in serie')
+  await expect(page.locator('.card h1')).toContainText('libro')
+  // It could give the answer away.
+  await expect(moment).toBeHidden()
+  await page.getByRole('button', { name: 'Show answer' }).click()
+  await expect(moment).toBeVisible()
+  await page.getByRole('button', { name: 'Hear the sentence' }).click()
+  const state = () =>
+    moment.evaluate((el: HTMLVideoElement) => ({ time: el.currentTime, paused: el.paused }))
+  await expect.poll(async () => (await state()).time).toBeGreaterThan(4.1)
+  await expect.poll(state).toMatchObject({ paused: true })
+  expect((await state()).time).toBeGreaterThanOrEqual(7)
+  expect((await state()).time).toBeLessThan(7.5)
+})

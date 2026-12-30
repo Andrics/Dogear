@@ -1,308 +1,322 @@
-import { useEffect, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
 import { Icon } from '../components/Icon'
 import { toastError } from '../components/Toast'
-import { Definitions, Translation } from '../components/WordPanel'
-import { JapaneseRuns } from '../lib/saved'
+import { db } from '../db'
+import { localDate } from '../lib/progress'
+import {
+  aheadCards,
+  countDue,
+  KINDS,
+  type Kind,
+  MODES,
+  type Mode,
+  newSession,
+  ofKind,
+  pick,
+  type Session,
+  SIZES,
+  upcoming,
+} from '../lib/review'
 import { isSentence, type SentenceCard } from '../lib/sentences'
-import {
-  dueCards,
-  type Grade,
-  IGNORED,
-  isLearning,
-  KNOWN,
-  review,
-  STATUS_NAMES,
-  type Term,
-  waitLabel,
-} from '../lib/terms'
-import { findPhrases, joinWords, type Token, tokenize, wordsOf } from '../lib/text'
+import { dueCards, isLearning, type Term } from '../lib/terms'
 import { speak } from '../speech'
-import {
-  count,
-  saveCard,
-  saveSentence,
-  saveTerm,
-  updateSettings,
-  useSettings,
-  useVocabulary,
-  type Vocabulary,
-} from '../store'
-import { useStudyTime } from '../studytime'
+import { undoReview, updateSettings, useSettings, useVocabulary, type Vocabulary } from '../store'
+import { type Step, Study } from './Study'
 
-const SESSION = 20
-
-export function Review() {
-  const vocabulary = useVocabulary()
-  const { autoLookup, lang, reviewMode, speechRate, translateTo } = useSettings()
-  const [queue, setQueue] = useState<string[]>(() => pick(vocabulary))
-  const [done, setDone] = useState(0)
-  const [shown, setShown] = useState(false)
-  const [answer, setAnswer] = useState('')
-
-  const card = queue
-    .map((id) => vocabulary.all.get(id) ?? vocabulary.sentences.get(id))
-    .find((c) => c && c.status !== IGNORED)
-  useStudyTime(lang, card ? 'reviewing' : null)
-
-  const grade = async (value: Grade) => {
-    if (!card) return
-    const [, ...rest] = queue.slice(queue.indexOf(card.id))
-    setShown(false)
-    setAnswer('')
-    // A missed word comes back at the end of the session.
-    setQueue(value === 'again' ? [...rest, card.id] : rest)
-    if (value !== 'again') setDone(done + 1)
-    await saveCard(review(card, value))
-    await count(lang, 'reviewed')
-  }
-
-  // Rebuilt on every render on purpose, so it always sees the current card.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, select, button, a')) return
-      const grades: Record<string, Grade> = { '1': 'again', '2': 'hard', '3': 'good', '4': 'easy' }
-      const chosen = grades[e.key]
-      if (!shown && (e.key === ' ' || e.key === 'Enter')) setShown(true)
-      else if (shown && chosen) grade(chosen).catch(toastError)
-      else return
-      e.preventDefault()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
-
-  if (!card) {
-    const more = dueCards(cardsOf(vocabulary)).length
-    const learning = cardsOf(vocabulary).filter((c) => isLearning(c.status))
-    const sentences = learning.filter(isSentence).length
-    const words = learning.length - sentences
-    const parts = [
-      words > 0 && `${words} ${words === 1 ? 'word' : 'words'}`,
-      sentences > 0 && `${sentences} ${sentences === 1 ? 'sentence' : 'sentences'}`,
-    ].filter(Boolean)
-    return (
-      <main className="page narrow">
-        <div className="empty">
-          <h1>{done > 0 ? `${done} reviewed` : 'Nothing to review'}</h1>
-          {more > 0 ? (
-            <>
-              <p>{more} more are ready when you are.</p>
-              <button
-                type="button"
-                className="primary"
-                onClick={() => {
-                  setQueue(pick(vocabulary))
-                  setDone(0)
-                }}
-              >
-                Keep going
-              </button>
-            </>
-          ) : (
-            <p>
-              {parts.length > 0
-                ? `You're learning ${parts.join(' and ')}. Each one comes back here when it's time to see it again.`
-                : 'Save words and sentences while you read and they will come back here to practise.'}
-            </p>
-          )}
-          <a className="button" href="#/library">
-            Read something
-          </a>
-        </div>
-      </main>
-    )
-  }
-
-  const term = isSentence(card) ? null : card
-  // Whole sentences are only ever recalled, since typing one tests spelling more than memory.
-  // A word can't be typed without a meaning to go by.
-  const typing = reviewMode === 'type' && !!term?.meaning
-  const right =
-    term !== null && joinWords(wordsOf(answer, lang), lang) === joinWords(term.parts, lang)
-
-  return (
-    <main className="page narrow review">
-      <header className="page-head">
-        <p className="hint">
-          {done} done, {queue.length} to go
-        </p>
-        <select
-          aria-label="How to review"
-          value={reviewMode}
-          onChange={(e) => {
-            setShown(false)
-            setAnswer('')
-            void updateSettings({ reviewMode: e.target.value as 'flip' | 'type' })
-          }}
-        >
-          <option value="flip">Recall the meaning</option>
-          <option value="type">Type the word</option>
-        </select>
-      </header>
-
-      <article className="card">
-        <span className="fold" aria-hidden="true" />
-        <p className="hint">
-          {card.status === KNOWN ? 'You know this one. Still there?' : STATUS_NAMES[card.status]}
-        </p>
-        {typing && !shown ? (
-          <>
-            <p className="card-meaning">{term.meaning}</p>
-            <Context term={term} hide />
-            <form
-              className="answer"
-              onSubmit={(e) => {
-                e.preventDefault()
-                setShown(true)
-              }}
-            >
-              <input
-                key={term.id}
-                // biome-ignore lint/a11y/noAutofocus: typing is the only thing to do here
-                autoFocus
-                aria-label="The missing word"
-                lang={lang}
-                autoComplete="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                value={answer}
-                onChange={(e) => setAnswer(e.target.value)}
-              />
-              <button type="submit" className="primary">
-                Check
-              </button>
-            </form>
-          </>
-        ) : (
-          <>
-            <h1 lang={lang} className={term ? undefined : 'whole'}>
-              {card.text}
-              <button
-                type="button"
-                className="round quiet"
-                aria-label="Say it"
-                onClick={() => speak(card.text, lang, speechRate).catch(toastError)}
-              >
-                <Icon name="sound" />
-              </button>
-            </h1>
-            {typing && (
-              <p className={right ? 'verdict right' : 'verdict wrong'} role="status">
-                {right ? 'Right' : answer.trim() ? `You wrote “${answer.trim()}”` : 'Here it is'}
-              </p>
-            )}
-            {term && <Context term={term} />}
-            {shown ? (
-              <>
-                <p className="card-meaning">{card.meaning || 'No meaning saved yet'}</p>
-                {isSentence(card) && !card.meaning && (
-                  <Translation
-                    key={card.id}
-                    text={card.text}
-                    lang={lang}
-                    to={translateTo}
-                    onResult={(meaning) =>
-                      saveSentence({ ...card, meaning, updatedAt: Date.now() }).catch(toastError)
-                    }
-                  />
-                )}
-                {term && !term.meaning && (
-                  <Definitions
-                    key={card.id}
-                    selected={{ lang, text: term.text, parts: term.parts, after: '' }}
-                    auto={autoLookup}
-                    translateTo={translateTo}
-                    onUse={(meaning) =>
-                      saveTerm({ ...term, meaning, updatedAt: Date.now() }).catch(toastError)
-                    }
-                  />
-                )}
-                {term?.note && <p>{term.note}</p>}
-              </>
-            ) : (
-              <button type="button" className="primary" onClick={() => setShown(true)}>
-                Show meaning
-              </button>
-            )}
-          </>
-        )}
-      </article>
-
-      {shown && (
-        <div className="grades">
-          {(['again', 'hard', 'good', 'easy'] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              className={
-                (typing ? (right ? value === 'good' : value === 'again') : value === 'good')
-                  ? 'primary'
-                  : undefined
-              }
-              onClick={() => grade(value).catch(toastError)}
-            >
-              {{ again: 'Forgot', hard: 'Hard', good: 'Knew it', easy: 'Easy' }[value]}
-              <small>{waitLabel(card, value)}</small>
-            </button>
-          ))}
-        </div>
-      )}
-    </main>
-  )
-}
+/** How many cards to go over when none are due. */
+const AHEAD = 20
 
 const cardsOf = ({ all, sentences }: Vocabulary): (Term | SentenceCard)[] => [
   ...all.values(),
   ...sentences.values(),
 ]
 
-function pick(vocabulary: Vocabulary): string[] {
-  return dueCards(cardsOf(vocabulary))
-    .slice(0, SESSION)
-    .map((c) => c.id)
+interface Sitting {
+  session: Session
+  past: Step[]
 }
 
-/** Finds a word in the sentence it was met in. */
-function place(term: Term) {
-  const { context, lang, parts } = term
-  const tokens = tokenize(context, lang)
-  if (lang !== 'ja') {
-    return { tokens, match: findPhrases(tokens, new Map([[parts[0] as string, [term]]]))[0] }
+export function Review() {
+  const vocabulary = useVocabulary()
+  const { reviewKind, reviewSize } = useSettings()
+  const [session, setSession] = useState<Sitting | null>(null)
+  const [over, setOver] = useState<Sitting | null>(null)
+
+  const cards = cardsOf(vocabulary)
+  const start = (ids: string[]) => {
+    setOver(null)
+    setSession({ session: newSession(ids), past: [] })
   }
-  const [match] = new JapaneseRuns([term]).find(tokens)
-  const word = parts.join('')
-  const at = context.toLowerCase().indexOf(word)
-  if (match || at < 0) return { tokens, match }
-  // It was saved before the words of this sentence were split differently.
-  const end = at + word.length
-  const cut = [context.slice(0, at), context.slice(at, end), context.slice(end)]
-  return {
-    tokens: cut.map((text): Token => ({ text, norm: null })),
-    match: { start: 1, end: 2, phrase: term },
+  const actions = {
+    due: ofKind(dueCards(cards), reviewKind),
+    ahead: ofKind(aheadCards(cards), reviewKind),
+    onStart: () => start(pick(cards, reviewKind, reviewSize)),
+    onAhead: () => {
+      const ahead = ofKind(aheadCards(cards), reviewKind)
+      start(ahead.slice(0, AHEAD).map((c) => c.id))
+    },
   }
+
+  if (session) {
+    return (
+      <Study
+        start={session.session}
+        past={session.past}
+        onEnd={(ended, past) => {
+          setSession(null)
+          setOver(past.length > 0 ? { session: ended, past } : null)
+        }}
+      />
+    )
+  }
+  const last = over?.past.at(-1)
+  if (over && last) {
+    return (
+      <Summary
+        session={over.session}
+        vocabulary={vocabulary}
+        {...actions}
+        onUndo={() =>
+          undoReview(last.before, last.after)
+            .then(() => {
+              setOver(null)
+              setSession({ session: last.session, past: over.past.slice(0, -1) })
+            })
+            .catch(toastError)
+        }
+      />
+    )
+  }
+  return <Overview cards={cards} {...actions} />
 }
 
-/** The sentence a word was met in, with the word marked or left out. */
-function Context({ term, hide = false }: { term: Term; hide?: boolean }) {
-  if (!term.context) return null
-  const { tokens, match } = place(term)
-  if (!match) return hide ? null : <p lang={term.lang}>{term.context}</p>
-  const part = (from: number, to?: number) =>
-    tokens
-      .slice(from, to)
-      .map((t) => t.text)
-      .join('')
+interface Actions {
+  due: (Term | SentenceCard)[]
+  ahead: (Term | SentenceCard)[]
+  onStart: () => void
+  onAhead: () => void
+}
+
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
+function Overview({ cards, due, ahead, onStart, onAhead }: Actions & { cards: Actions['due'] }) {
+  const { lang, reviewKind, reviewMode, reviewSize, reviewSound } = useSettings()
+  const today = useLiveQuery(async () => {
+    const days = await db.activity.where('lang').equals(lang).toArray()
+    const date = localDate()
+    return days.reduce((sum, day) => sum + (day.date === date ? day.reviewed : 0), 0)
+  }, [lang])
+  const { fresh, learning, checks } = countDue(due)
+  const { tomorrow, week } = upcoming(ofKind(cards, reviewKind))
+  const now = reviewSize ? Math.min(reviewSize, due.length) : due.length
+
   return (
-    <p className="context" lang={term.lang}>
-      {part(0, match.start)}
-      {hide ? (
-        <span className="gap">
-          <span className="sr-only">missing word</span>
-        </span>
-      ) : (
-        <mark>{part(match.start, match.end)}</mark>
-      )}
-      {part(match.end)}
+    <main className="page narrow">
+      <section className="deck" aria-label="Ready to review">
+        <span className="fold" aria-hidden="true" />
+        {due.length > 0 ? (
+          <>
+            <h1>
+              <strong>{due.length.toLocaleString()}</strong> ready to review
+            </h1>
+            <dl>
+              <div className="deck-fresh">
+                <dt>New</dt>
+                <dd>{fresh}</dd>
+              </div>
+              <div className="deck-learning">
+                <dt>Learning</dt>
+                <dd>{learning}</dd>
+              </div>
+              <div className="deck-checks">
+                <dt>Known, to check</dt>
+                <dd>{checks}</dd>
+              </div>
+            </dl>
+            <button type="button" className="primary start" onClick={onStart}>
+              {now < due.length ? `Review ${now} now` : 'Start reviewing'}
+            </button>
+          </>
+        ) : (
+          <>
+            <h1>Nothing to review</h1>
+            <Learning cards={cards} />
+            <div className="panel-row">
+              {ahead.length > 0 && (
+                <button type="button" className="primary" onClick={onAhead}>
+                  Practise ahead
+                </button>
+              )}
+              <a className="button" href="#/library">
+                Read something
+              </a>
+            </div>
+          </>
+        )}
+        <p className="hint">
+          {[
+            !!today && `${count(today, 'review')} done today.`,
+            week > 0 && `Coming back: ${tomorrow} by tomorrow, ${week} within a week.`,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </p>
+      </section>
+
+      <section className="settings" aria-label="Review options">
+        <label className="setting">
+          <span>
+            How to review
+            <small>{ABOUT[reviewMode]}</small>
+          </span>
+          <select
+            aria-label="How to review"
+            value={reviewMode}
+            onChange={(e) => updateSettings({ reviewMode: e.target.value as Mode })}
+          >
+            {Object.entries(MODES).map(([mode, name]) => (
+              <option key={mode} value={mode}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="setting">
+          <span>What to review</span>
+          <select
+            value={reviewKind}
+            onChange={(e) => updateSettings({ reviewKind: e.target.value as Kind })}
+          >
+            {Object.entries(KINDS).map(([kind, name]) => (
+              <option key={kind} value={kind}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="setting">
+          <span>Cards in one go</span>
+          <select
+            value={reviewSize}
+            onChange={(e) => updateSettings({ reviewSize: Number(e.target.value) })}
+          >
+            {SIZES.map((size) => (
+              <option key={size} value={size}>
+                {size || 'All of them'}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="setting">
+          <span>
+            Play the sound by itself
+            <small>
+              With the answer, so it doesn't give anything away. Sentences from a lesson with timed
+              audio or video play the original.
+            </small>
+          </span>
+          <input
+            type="checkbox"
+            checked={reviewSound}
+            onChange={(e) => updateSettings({ reviewSound: e.target.checked })}
+          />
+        </label>
+      </section>
+    </main>
+  )
+}
+
+const ABOUT: Record<Mode, string> = {
+  flip: 'See the word, and think of what it means.',
+  listen: 'Only hear it at first, and think of what it means.',
+  type: 'See the meaning, and write the word. Sentences are shown as usual.',
+  mixed: 'New words are shown. Later you only hear them, and then you write them yourself.',
+}
+
+function Learning({ cards }: { cards: Actions['due'] }) {
+  const learning = cards.filter((c) => isLearning(c.status))
+  const sentences = learning.filter(isSentence).length
+  const words = learning.length - sentences
+  const parts = [
+    words > 0 && count(words, 'word'),
+    sentences > 0 && count(sentences, 'sentence'),
+  ].filter(Boolean)
+  return (
+    <p>
+      {parts.length > 0
+        ? `You're learning ${parts.join(' and ')}. Each one comes back here when it's time to see it again.`
+        : 'Save words and sentences while you read and they will come back here to practise.'}
     </p>
+  )
+}
+
+function Summary(
+  props: Actions & { session: Session; vocabulary: Vocabulary; onUndo: () => void },
+) {
+  const { session, vocabulary, due, ahead, onStart, onAhead, onUndo } = props
+  const { lang, speechRate } = useSettings()
+  const { done, missed } = session
+  const atOnce = done.filter((id) => !missed.includes(id)).length
+  const again = missed.flatMap((id) => vocabulary.all.get(id) ?? vocabulary.sentences.get(id) ?? [])
+  return (
+    <main className="page narrow">
+      <section className="deck" aria-label="How it went">
+        <span className="fold" aria-hidden="true" />
+        <h1>{done.length} reviewed</h1>
+        {done.length > 0 && (
+          <p>
+            {atOnce === done.length
+              ? 'You knew every one of them right away.'
+              : `You knew ${atOnce} of them right away.`}
+          </p>
+        )}
+        {due.length > 0 && <p>{due.length} more are ready when you are.</p>}
+        {due.length === 0 && <Learning cards={cardsOf(vocabulary)} />}
+        <div className="panel-row">
+          {due.length > 0 ? (
+            <button type="button" className="primary" onClick={onStart}>
+              Keep going
+            </button>
+          ) : (
+            ahead.length > 0 && (
+              <button type="button" onClick={onAhead}>
+                Practise ahead
+              </button>
+            )
+          )}
+          <a className="button" href="#/library">
+            Read something
+          </a>
+          <button type="button" className="quiet" onClick={onUndo}>
+            <Icon name="undo" />
+            Undo the last answer
+          </button>
+        </div>
+      </section>
+      {again.length > 0 && (
+        <section className="missed">
+          <h2>Worth another look</h2>
+          <ul>
+            {again.map((card) => (
+              <li key={card.id}>
+                <button
+                  type="button"
+                  className="round quiet"
+                  aria-label={`Say ${card.text}`}
+                  onClick={() => speak(card.text, lang, speechRate).catch(toastError)}
+                >
+                  <Icon name="sound" />
+                </button>
+                <span>
+                  <strong lang={lang}>{card.text}</strong>
+                  <span>{card.meaning}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </main>
   )
 }

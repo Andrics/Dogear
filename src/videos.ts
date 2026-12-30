@@ -187,12 +187,13 @@ async function findFile(video: Video, ask: boolean): Promise<Blob | Unavailable>
   }
 }
 
-export async function openVideo(video: Video): Promise<OpenedVideo> {
+/** With `ask` off, the person is never asked for permission. */
+export async function openVideo(video: Video, ask = true): Promise<OpenedVideo> {
   if (video.uri) {
     const { there } = await Videos.check({ uri: video.uri })
     return there ? { src: Capacitor.convertFileSrc(video.uri), release: () => {} } : 'gone'
   }
-  const file = await findFile(video, true)
+  const file = await findFile(video, ask)
   if (typeof file === 'string') return file
   const src = URL.createObjectURL(file)
   return { src, release: () => URL.revokeObjectURL(src) }

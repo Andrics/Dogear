@@ -105,6 +105,28 @@ test('shows furigana or romaji, and keeps the color of saved words', async ({ pa
   await expect(above(page)).toHaveCount(0)
 })
 
+test('a review shows readings only with the answer', async ({ page }) => {
+  await begin(page, '日本語')
+  await publish(page)
+  await addLesson(page)
+  await showReadings(page, 'Furigana')
+  await download(page).click()
+  await expect(above(page)).toHaveCount(3)
+  await page.locator('.text [data-t]').filter({ hasText: '寿司' }).click()
+  await page.getByLabel('Meaning').fill('sushi')
+  await page.getByLabel('Meaning').press('Enter')
+  await page.goto('/#/review')
+  // After a restart the words of the sentence have to come from storage.
+  await page.reload()
+  await page.getByRole('button', { name: 'Practise ahead' }).click()
+  await expect(page.locator('.card h1')).toContainText('寿司')
+  await expect(page.locator('.card rt')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show answer' }).click()
+  await expect(page.locator('.card h1 rt')).toHaveText(['すし'])
+  await expect(page.locator('.context rt')).toHaveText(['わたし', 'すし', 'た'])
+  await expect(page.locator('.context mark')).toContainText('寿司')
+})
+
 test('a device where it fails still shows the lesson, and stops trying', async ({ page }) => {
   await begin(page, '日本語')
   await publish(page, true)

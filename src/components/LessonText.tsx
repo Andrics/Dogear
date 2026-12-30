@@ -197,7 +197,7 @@ function wordClass(term: Term | undefined): string {
 }
 
 /** The text of a word, with how it is read above it. */
-function written(token: Token, readings: Settings['readings']): React.ReactNode {
+export function written(token: Token, readings: Settings['readings']): React.ReactNode {
   if (readings === 'romaji' && token.romaji) {
     return (
       <ruby>

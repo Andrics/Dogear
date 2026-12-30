@@ -46,10 +46,11 @@ test('saves a sentence with its translation and reviews it', async ({ page }) =>
   await expect(word(page, 'Clara')).toHaveClass(/new/)
 
   await daysLater(page, 2)
-  await expect(page.locator('.card h1')).toContainText(SENTENCE)
   // Typing is for words.
   await page.getByLabel('How to review').selectOption('type')
-  await page.getByRole('button', { name: 'Show meaning' }).click()
+  await page.getByRole('button', { name: 'Start reviewing' }).click()
+  await expect(page.locator('.card h1')).toContainText(SENTENCE)
+  await page.getByRole('button', { name: 'Show answer' }).click()
   await expect(page.locator('.card-meaning')).toHaveText(
     'Every Saturday, Clara goes to the market.',
   )
@@ -88,7 +89,8 @@ test('translates a sentence that was saved without a meaning while reviewing', a
   await expect(page.getByLabel('What the sentence means')).toHaveValue('')
 
   await daysLater(page, 2)
-  await page.getByRole('button', { name: 'Show meaning' }).click()
+  await page.getByRole('button', { name: 'Start reviewing' }).click()
+  await page.getByRole('button', { name: 'Show answer' }).click()
   await page.getByRole('button', { name: 'Translate' }).click()
   await expect(page.locator('.card-meaning')).toHaveText('A translation')
   await page.goto('/#/words')

@@ -105,9 +105,10 @@ test('reviews an imported word list until nothing is due', async ({ page }) => {
     .getByRole('navigation')
     .getByRole('link', { name: /Review/ })
     .click()
+  await page.getByRole('button', { name: 'Start reviewing' }).click()
   for (const left of [2, 1]) {
     await expect(page.getByText(`${left} to go`)).toBeVisible()
-    await page.getByRole('button', { name: 'Show meaning' }).click()
+    await page.getByRole('button', { name: 'Show answer' }).click()
     await page.getByRole('button', { name: /Knew it/ }).click()
   }
   await expect(page.getByRole('heading', { name: '2 reviewed' })).toBeVisible()
@@ -127,7 +128,8 @@ test('looks a word up in a review when it was saved without a meaning', async ({
   await page.goto('/#/review')
   // There is nothing to go by for typing it, so it's shown instead.
   await page.getByLabel('How to review').selectOption('type')
-  await page.getByRole('button', { name: 'Show meaning' }).click()
+  await page.getByRole('button', { name: 'Start reviewing' }).click()
+  await page.getByRole('button', { name: 'Show answer' }).click()
   await expect(page.locator('.card-meaning')).toHaveText('No meaning saved yet')
   await page.getByRole('button', { name: 'market', exact: true }).click()
   await expect(page.locator('.card-meaning')).toHaveText('market')

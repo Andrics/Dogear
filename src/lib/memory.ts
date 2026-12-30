@@ -18,6 +18,8 @@ export interface Memory {
   due: number
   /** When it last came up as a known card. */
   checked?: number
+  /** On how many occasions it was missed. Missing it again soon after doesn't add to this. */
+  misses?: number
 }
 
 export const DAY = 24 * 60 * 60_000
@@ -70,6 +72,7 @@ export function isMemory(value: unknown): value is Memory {
     v !== null &&
     [v.at, v.due].every(number) &&
     (v.checked === undefined || number(v.checked)) &&
+    (v.misses === undefined || number(v.misses)) &&
     number(v.stability) &&
     v.stability >= model.bounds.sMin &&
     number(v.difficulty) &&

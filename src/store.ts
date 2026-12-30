@@ -5,6 +5,7 @@ import { mergeBookmarks } from './lib/bookmarks'
 import { type Lookup, lookUp } from './lib/dictionary'
 import type { Image, Picture, Shape } from './lib/pictures'
 import { type Activity, type Count, localDate, type Study } from './lib/progress'
+import type { Kind, Mode } from './lib/review'
 import { JapaneseRuns, SavedJapanese } from './lib/saved'
 import { isSentence, newSentence, type SentenceCard, sentenceId } from './lib/sentences'
 import { KNOWN, newTerm, type Term } from './lib/terms'
@@ -26,7 +27,12 @@ export interface Settings {
   autoLevel: boolean
   /** What to show above Japanese words. */
   readings: 'none' | 'furigana' | 'romaji'
-  reviewMode: 'flip' | 'type'
+  reviewMode: Mode
+  reviewKind: Kind
+  /** Cards in one review session. 0 is all of them. */
+  reviewSize: number
+  /** Say each word or sentence in a review without being asked. */
+  reviewSound: boolean
   videoRate: number
   videoVolume: number
   captions: boolean
@@ -61,6 +67,9 @@ const DEFAULTS: Settings = {
   autoLevel: true,
   readings: 'none',
   reviewMode: 'flip',
+  reviewKind: 'all',
+  reviewSize: 20,
+  reviewSound: true,
   videoRate: 1,
   videoVolume: 1,
   captions: true,
@@ -248,6 +257,24 @@ export async function saveSentence(sentence: SentenceCard) {
 
 export const saveCard = (card: Term | SentenceCard) =>
   isSentence(card) ? saveSentence(card) : saveTerm(card)
+
+/** Takes back a review: the card is as it was, and today's counts are too. */
+export async function undoReview(before: Term | SentenceCard, after: Term | SentenceCard) {
+  const card = { ...before, updatedAt: Math.max(Date.now(), after.updatedAt + 1) }
+  if (isSentence(card)) await saveSentence(card)
+  else {
+    showTerms([card])
+    await db.transaction('rw', db.terms, db.tombstones, async () => {
+      await db.terms.put(card)
+      await db.tombstones.delete(`term:${card.id}`)
+    })
+  }
+  const learned = !isSentence(card) && after.status === KNOWN && before.status !== KNOWN
+  await changeToday(card.lang, (today) => ({
+    reviewed: Math.max(0, today.reviewed - 1),
+    known: Math.max(0, today.known - (learned ? 1 : 0)),
+  }))
+}
 
 /** Saves a sentence, or gives one that is already saved its missing meaning. */
 export async function addSentence(lang: string, text: string, meaning = '') {

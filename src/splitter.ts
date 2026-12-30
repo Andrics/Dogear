@@ -141,6 +141,26 @@ async function prepare({ id, text }: Lesson) {
   await recount(id, text, VERSION)
 }
 
+/** Splits saved sentences, so that a review can show how their words are read. */
+export async function prepareSaved(texts: string[]) {
+  if (!works(await db.splitters.get(LANG))) return
+  const wanted = new Set(texts)
+  const found: [string, Token[]][] = []
+  // Most were split with their lesson. The analyser only starts for the rest.
+  await db.splitLessons.each(({ version, sentences }) => {
+    if (version !== VERSION) return
+    for (const [text, tokens] of sentences) {
+      if (wanted.delete(text.trim())) found.push([text.trim(), tokens])
+    }
+  })
+  const missing = [...wanted]
+  if (missing.length > 0) {
+    const tokens = await split(missing)
+    for (const [i, text] of missing.entries()) found.push([text, tokens[i] as Token[]])
+  }
+  remember(found)
+}
+
 /** Not an edit of the lesson, so it never outweighs reading elsewhere. */
 async function recount(id: string, text: string, version: string | undefined) {
   const counts = measure(text, LANG)

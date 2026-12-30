@@ -159,12 +159,21 @@ export function review<T extends Card>(card: T, grade: Grade, now = Date.now()):
   const stage = stageFor(stability)
   const due = now + (missed ? 10 * MINUTE : waitDays({ stability, difficulty }) * DAY)
   const checked = card.status === KNOWN ? now : card.memory?.checked
+  const again = !!before && now - before.at < DAY / 2
+  const misses = (card.memory?.misses ?? 0) + (missed && !again ? 1 : 0)
   return {
     ...card,
     // A missed card always goes back to being learned.
     status: missed && stage === KNOWN ? 4 : stage,
     due,
-    memory: { stability, difficulty, at: now, due, ...(checked && { checked }) },
+    memory: {
+      stability,
+      difficulty,
+      at: now,
+      due,
+      ...(checked && { checked }),
+      ...(misses > 0 && { misses }),
+    },
     updatedAt: now,
   }
 }

@@ -1,6 +1,6 @@
 # Pictures for the readme
 
-Screenshots of Dogear 0.7.0 with sample words and study times.
+Screenshots of Dogear 0.7.0, and of the version after it for the review card, with sample words and study times.
 
 Some show stories from [African Storybook](https://www.africanstorybook.org), by way of the [Global African Storybook Project](https://github.com/global-asp/global-asp), under the Creative Commons Attribution license named with each. The pictures were made smaller or cropped, and one was made into a video.
 

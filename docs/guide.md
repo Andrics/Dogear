@@ -63,7 +63,16 @@ Choose one for any lesson from its menu in the library, pick a shape, and drag o
 
 ### Review
 
-Saved words and sentences come back just before you'd forget them, by recalling the meaning or typing the word. The timing comes from [FSRS](https://github.com/open-spaced-repetition/awesome-fsrs/wiki), which learns from your answers how hard each word is for you. Known words you gave a meaning come back for a check every few months, at most ten a day.
+Saved words and sentences come back just before you'd forget them. The start page shows how many are ready, and lets you choose how many to do, whether to review words, sentences or both, and how you are asked:
+
+- **Recall the meaning.** See the word in the sentence you met it in.
+- **Listen and recall.** Only hear it at first.
+- **Type the word.** See the meaning and write the word. A missing accent or one wrong letter counts as almost right.
+- **A mix that gets harder.** New words are shown, later you only hear them, and then you write them yourself.
+
+Each answer is read aloud. When the sentence comes from a lesson with timed audio or video on this device, you can play that original moment. A missed card comes back a few cards later, any answer can be undone, and the pencil opens a card's meaning, note and level. When nothing is ready, **Practise ahead** goes over what comes back next. On a computer, the space bar and <kbd>1</kbd> to <kbd>4</kbd> are all you need.
+
+The timing comes from [FSRS](https://github.com/open-spaced-repetition/awesome-fsrs/wiki), which learns from your answers how hard each word is for you. Known words you gave a meaning come back for a check every few months, at most ten a day.
 
 ### Keep track
 
