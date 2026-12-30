@@ -1,6 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { type Browser, expect, type Page, test } from '@playwright/test'
-import { addPicture, begin, choose, openStory, putVideo, STORY, wav, word } from './helpers'
+import {
+  addPicture,
+  begin,
+  choose,
+  openStory,
+  putVideo,
+  STORY,
+  savedWord,
+  wav,
+  word,
+} from './helpers'
 
 /** A small Dropbox that two devices share. */
 class FakeDropbox {
@@ -166,8 +176,8 @@ test('keeps two devices in step in both directions', async ({ browser }) => {
 
   for (const page of [pc, phone]) {
     await page.goto('/#/words')
-    await expect(page.getByLabel('Meaning of libro')).toHaveValue('book')
-    await expect(page.getByLabel('Meaning of mesa')).toHaveValue('table')
+    await expect(savedWord(page, 'libro')).toContainText('book')
+    await expect(savedWord(page, 'mesa')).toContainText('table')
     await page.context().close()
   }
 })
@@ -191,7 +201,7 @@ test('sends changes when the app is left and picks them up when it is opened', a
 
   await phone.goto('/#/words')
   await phone.reload()
-  await expect(phone.getByLabel('Meaning of libro')).toHaveValue('book')
+  await expect(savedWord(phone, 'libro')).toContainText('book')
   await pc.context().close()
   await phone.context().close()
 })
@@ -212,7 +222,7 @@ test('explains a wrong code and an ended connection, and loses nothing', async (
   await expect(page.getByRole('alert')).toHaveText(/Connect it again/)
   await expect(page.getByLabel('Code from Dropbox')).toBeVisible()
   await page.goto('/#/words')
-  await expect(page.getByLabel('Meaning of libro')).toHaveValue('book')
+  await expect(savedWord(page, 'libro')).toContainText('book')
   await page.context().close()
 })
 
@@ -421,7 +431,7 @@ test('brings lesson pictures along, and a removed one stays away', async ({ brow
     await expect(own(page)).toHaveCount(0)
   }
   await pc.goto('/#/words')
-  await expect(pc.getByLabel('Meaning of mesa')).toHaveValue('table')
+  await expect(savedWord(pc, 'mesa')).toContainText('table')
   await pc.context().close()
   await phone.context().close()
 })
@@ -436,7 +446,7 @@ test('keeps syncing words when the synced pictures are damaged', async ({ browse
   const phone = await device(browser, dropbox)
   await connect(phone)
   await phone.goto('/#/words')
-  await expect(phone.getByLabel('Meaning of libro')).toHaveValue('book')
+  await expect(savedWord(phone, 'libro')).toContainText('book')
   await pc.context().close()
   await phone.context().close()
 })
