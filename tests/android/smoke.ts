@@ -440,13 +440,25 @@ try {
   await device.shell('input keyevent KEYCODE_BACK')
   await goBackFrom(/^Allow from this source$/)
   await onScreen(question, 90)
+  // Saying no leads back to Dogear, where it can be asked once more.
+  await tapOnScreen(/^Cancel$/)
+  await notice.getByRole('button', { name: 'Install' }).click()
+  await onScreen(question, 90)
   console.log('Asked again after the question was closed by going back')
   await device.screenshot({ path: `${shots}/update-confirm.png` })
   await tapOnScreen(/^Update$/)
-  await tapOnScreen(/^Open$/, 120)
+  // Dogear hands it to Android itself, so no screen of an installer can get stuck.
+  const installed = async () =>
+    String(await device.shell(`dumpsys package ${pkg} | grep versionName`)).includes(LATER)
+  for (let i = 0; !(await installed()); i++) {
+    assert(i < 120, "The update wasn't installed within two minutes")
+    await wait(1000)
+  }
   close()
-  const installed = String(await device.shell(`dumpsys package ${pkg} | grep versionName`))
-  assert.match(installed, new RegExp(LATER.replaceAll('.', '\\.')))
+  await device.shell('cmd statusbar expand-notifications')
+  await onScreen(new RegExp(`^Dogear is now version ${LATER.replaceAll('.', '\\.')}$`))
+  await device.screenshot({ path: `${shots}/update-done.png` })
+  await device.shell('cmd statusbar collapse')
   page = await open()
   await page.getByRole('link', { name: 'La página doblada' }).click()
   await page.locator('.word.s1').first().waitFor()

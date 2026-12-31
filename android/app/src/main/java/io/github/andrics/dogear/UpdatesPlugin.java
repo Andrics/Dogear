@@ -1,11 +1,17 @@
 package io.github.andrics.dogear;
 
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageInstaller;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import androidx.core.content.IntentCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -39,10 +45,29 @@ public class UpdatesPlugin extends Plugin {
     private volatile Releases.Offer offer;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable askAgain = this::askAgain;
+    /** Dogear wasn't allowed to install yet when it last asked. */
     private volatile boolean firstTime;
+    private boolean closedUnseen;
+    private boolean resumed;
+    /** The page's question that waits for the end of an installation, and which one that is. */
+    private PluginCall waiting;
+    private volatile int installation = -1;
+
+    private final BroadcastReceiver results = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1) == installation) follow(intent);
+        }
+    };
 
     @Override
     public void load() {
+        ContextCompat.registerReceiver(
+            getContext(),
+            results,
+            new IntentFilter(Installation.RESULT),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        );
         // What was downloaded for this version or an older one has done its work.
         background.execute(() -> {
             File[] files = folder().listFiles();
@@ -59,6 +84,7 @@ public class UpdatesPlugin extends Plugin {
     protected void handleOnDestroy() {
         cancelled = true;
         main.removeCallbacks(askAgain);
+        getContext().unregisterReceiver(results);
         background.shutdown();
     }
 
@@ -69,21 +95,20 @@ public class UpdatesPlugin extends Plugin {
      */
     @Override
     protected void handleOnResume() {
-        if (firstTime) main.postDelayed(askAgain, 1000);
+        resumed = true;
+        if (closedUnseen) main.postDelayed(askAgain, 1000);
     }
 
     @Override
     protected void handleOnPause() {
+        resumed = false;
         main.removeCallbacks(askAgain);
     }
 
     private void askAgain() {
-        firstTime = false;
-        if (!mayInstall()) return;
-        background.execute(() -> {
-            Releases.Offer wanted = offer;
-            if (wanted != null && isIntact(wanted)) openInstaller(wanted);
-        });
+        closedUnseen = false;
+        if (mayInstall()) begin();
+        else finish("cancelled");
     }
 
     private boolean mayInstall() {
@@ -140,23 +165,87 @@ public class UpdatesPlugin extends Plugin {
         call.resolve();
     }
 
+    /**
+     * Answers when it's over, so not at all when it worked, because Android closes Dogear then.
+     * Asking again starts over.
+     */
     @PluginMethod
     public void install(PluginCall call) {
+        main.post(() -> {
+            finish("cancelled");
+            closedUnseen = false;
+            waiting = call;
+            firstTime = !mayInstall();
+            begin();
+        });
+    }
+
+    private void begin() {
         background.execute(() -> {
-            JSObject answer = new JSObject();
             Releases.Offer wanted = offer;
             if (wanted == null || !isIntact(wanted)) {
-                answer.put("problem", "damaged");
-                call.resolve(answer);
+                main.post(() -> finish("damaged"));
                 return;
             }
-            firstTime = !mayInstall();
-            if (!openInstaller(wanted)) {
-                firstTime = false;
-                answer.put("problem", "refused");
+            Notices.expect(getContext(), wanted.version);
+            try {
+                Installation.start(getContext(), place(wanted), (id) -> installation = id);
+            } catch (IOException | RuntimeException e) {
+                main.post(this::fallBack);
             }
-            call.resolve(answer);
         });
+    }
+
+    /** Follows what Android says about the installation. */
+    private void follow(Intent intent) {
+        int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        switch (status) {
+            case PackageInstaller.STATUS_PENDING_USER_ACTION:
+                Intent question = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent.class);
+                try {
+                    getActivity().startActivity(question);
+                } catch (RuntimeException e) {
+                    fallBack();
+                }
+                break;
+            case PackageInstaller.STATUS_SUCCESS:
+                break;
+            case PackageInstaller.STATUS_FAILURE_ABORTED:
+                if (firstTime && mayInstall()) {
+                    firstTime = false;
+                    closedUnseen = true;
+                    if (resumed) main.postDelayed(askAgain, 1000);
+                } else {
+                    finish("cancelled");
+                }
+                break;
+            case PackageInstaller.STATUS_FAILURE_STORAGE:
+                finish("space");
+                break;
+            case PackageInstaller.STATUS_FAILURE_BLOCKED:
+            case PackageInstaller.STATUS_FAILURE_CONFLICT:
+            case PackageInstaller.STATUS_FAILURE_INCOMPATIBLE:
+            case PackageInstaller.STATUS_FAILURE_INVALID:
+                finish("refused");
+                break;
+            default:
+                fallBack();
+        }
+    }
+
+    /** Some phones only let their own installer do this, so it gets the file instead. */
+    private void fallBack() {
+        Releases.Offer wanted = offer;
+        if (wanted == null || !openInstaller(wanted)) finish("refused");
+    }
+
+    private void finish(String problem) {
+        installation = -1;
+        if (waiting == null) return;
+        JSObject answer = new JSObject();
+        answer.put("problem", problem);
+        waiting.resolve(answer);
+        waiting = null;
     }
 
     private boolean openInstaller(Releases.Offer wanted) {
