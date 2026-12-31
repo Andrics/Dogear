@@ -4,6 +4,8 @@ The apps show this to people when they are offered an update, so it is written f
 
 ## 0.10.0
 
+- Recordings and videos sound cleaner when you play them slower or faster. Voices and music keep their pitch without sounding torn.
+- The player in audio mode draws the real sound of a recording, so you can see the quiet and loud parts, also without subtitles.
 - On Android, updating no longer uses the phone's installer screen, which could stay on Installing without an end. This helps from the update after this one.
 
 ## 0.9.0

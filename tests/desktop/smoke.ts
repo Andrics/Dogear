@@ -24,6 +24,7 @@ import { dirname, join, parse, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { type ElectronApplication, _electron as electron, type Page } from '@playwright/test'
 import { RELEASES } from '../../desktop/update-file.js'
+import { playsSlower } from '../hearing.ts'
 import { addRecording } from '../recording.ts'
 import { LATER, serveReleases } from '../releases.ts'
 
@@ -441,6 +442,7 @@ try {
   }
   await page.getByText('clip.webm').waitFor()
   await page.getByRole('button', { name: 'Add and watch' }).click()
+  await playsSlower(page)
   await playsVideo(page)
   await page.getByRole('button', { name: 'Full screen' }).click()
   await page.locator('.caption').filter({ hasText: 'Un gato' }).waitFor()

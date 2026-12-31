@@ -151,6 +151,16 @@ export interface SplitLesson {
   sentences: [text: string, tokens: Token[]][]
 }
 
+/** The shape of a recording's sound, for drawing it. It can always be made again. */
+export interface Wave {
+  lessonId: string
+  /** Which recording it was made from. */
+  name: string
+  size: number
+  /** From 0 for silence to 1. Empty when the sound can't be read. */
+  bars: number[]
+}
+
 export class AppDatabase extends Dexie {
   lessons!: Table<Lesson, string>
   recordings!: Table<Recording, string>
@@ -174,6 +184,8 @@ export class AppDatabase extends Dexie {
   splitterData!: Table<SplitterData, string>
   splitLessons!: Table<SplitLesson, string>
   accents!: Table<StoredAccents, string>
+  /** They stay out of backups and sync. */
+  waves!: Table<Wave, string>
   meta!: Table<{ key: string; value: unknown }, string>
 
   constructor(name = 'dogear') {
@@ -194,6 +206,7 @@ export class AppDatabase extends Dexie {
     this.version(6).stores({ splitters: 'lang', splitterData: 'lang', splitLessons: 'lessonId' })
     this.version(7).stores({ pictures: 'lessonId' })
     this.version(8).stores({ accents: 'lang' })
+    this.version(9).stores({ waves: 'lessonId' })
   }
 }
 

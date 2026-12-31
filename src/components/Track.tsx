@@ -1,8 +1,7 @@
 import { memo, useMemo } from 'react'
 import { clock, loudness } from '../lib/cues'
 import type { Cue } from '../lib/importers'
-
-const BARS = 72
+import { BARS } from '../lib/wave'
 
 const Bars = memo(function Bars({ heights }: { heights: number[] }) {
   return heights.map((height, i) => (
@@ -12,12 +11,14 @@ const Bars = memo(function Bars({ heights }: { heights: number[] }) {
 })
 
 /**
- * The place in a recording or a video. With subtitles, it is drawn from them: tall where
- * there is a lot of speech, low in the pauses.
+ * The place in a recording or a video. A recording is drawn from its sound. A video, or sound
+ * that can't be read, is drawn from its subtitles: tall where a lot is said, low in the pauses.
  */
 export function Track(props: {
   time: number
   length: number
+  /** The shape of the sound, or null when it isn't known. */
+  wave?: number[] | null
   cues?: Cue[] | undefined
   /** How much is said in each line. */
   sizes?: number[] | undefined
@@ -25,10 +26,10 @@ export function Track(props: {
   marks?: number[]
   onSeek: (to: number) => void
 }) {
-  const { time, length, cues, sizes, marks } = props
+  const { time, length, wave, cues, sizes, marks } = props
   const heights = useMemo(
-    () => (cues && sizes && length > 0 ? loudness(cues, sizes, length, BARS) : null),
-    [cues, sizes, length],
+    () => wave ?? (cues && sizes && length > 0 ? loudness(cues, sizes, length, BARS) : null),
+    [wave, cues, sizes, length],
   )
   const part = (at: number) => `${Math.min(100, (100 * at) / (length || 1))}%`
   return (

@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { _android as android, type Page } from '@playwright/test'
+import { playsSlower } from '../hearing.ts'
 import { addRecording } from '../recording.ts'
 import { LATER, serveReleases } from '../releases.ts'
 
@@ -297,6 +298,7 @@ try {
   await tapOnScreen(file)
   await page.getByText('clip.webm').waitFor()
   await page.getByRole('button', { name: 'Add and watch' }).click()
+  await playsSlower(page)
   await playsVideo(page)
 
   // Syncing sends a video in parts, so the app has to be able to read just one.

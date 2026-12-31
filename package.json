@@ -42,6 +42,7 @@
     "pinyin-pro": "^3.29.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "signalsmith-stretch": "^1.3.2",
     "ts-fsrs": "^6.0.1"
   },
   "devDependencies": {

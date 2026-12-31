@@ -59,7 +59,7 @@ Read any lesson in simplified or traditional characters, whichever it was writte
 
 Press the headphones in the corner of a lesson to open a small player. Your device reads lessons aloud sentence by sentence. If you have a recording, add it, and the player plays that instead.
 
-A lesson with a recording also has **audio mode**, with the text above a larger player. With subtitles, the text moves along and the line being spoken stands out. You can go from line to line, repeat one until you catch it, change the speed and leave bookmarks, which show on the player too. Tap a word to look it up, and the recording waits until you close it.
+A lesson with a recording also has **audio mode**, with the text above a larger player that draws the sound of the recording. With subtitles, the text moves along and the line being spoken stands out. You can go from line to line, repeat one until you catch it, change the speed and leave bookmarks, which show on the player too. Tap a word to look it up, and the recording waits until you close it. Slower and faster playback keeps the pitch of voices and music, for videos too.
 
 To keep a recording outside Dogear or play it in another app, choose **Save audio as a file** in the lesson's menu in the library.
 

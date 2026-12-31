@@ -29,6 +29,7 @@ import type { Status } from '../lib/terms'
 import { type Paragraph, parseText, type Sentence, sizeOf } from '../lib/text'
 import { useLook, useShown } from '../look'
 import { accept } from '../platform'
+import { setSpeed } from '../smoothspeed'
 import { stopSpeaking } from '../speech'
 import {
   count,
@@ -191,7 +192,7 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new source resets these
   useEffect(() => {
     if (!player.current) return
-    player.current.playbackRate = settings.videoRate
+    setSpeed(player.current, settings.videoRate)
     player.current.volume = settings.videoVolume
   }, [settings.videoRate, settings.videoVolume, src])
 

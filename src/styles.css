@@ -1839,9 +1839,10 @@ kbd {
 
 .track-bars i {
   width: 0.2rem;
-  max-width: 0.9%;
+  max-width: 0.65%;
   border-radius: 1rem;
   background: currentColor;
+  transition: height 0.3s;
 }
 
 .track-line {

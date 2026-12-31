@@ -13,7 +13,7 @@ export class UnreadableError extends Error {
 }
 
 /** All channels as one. */
-function mixed(sample: AudioSample): Float32Array {
+export function mixed(sample: AudioSample): Float32Array {
   const out = new Float32Array(sample.numberOfFrames)
   const channel = new Float32Array(sample.numberOfFrames)
   for (let i = 0; i < sample.numberOfChannels; i++) {
@@ -34,7 +34,8 @@ export interface OpenedSound {
 /** A smaller hole than this comes from rounding. In seconds. */
 const HOLE = 0.05
 
-export async function openSound(source: Blob | VideoSource): Promise<OpenedSound> {
+/** The sound in a file, and how to let go of the file again. */
+export async function openTrack(source: Blob | VideoSource) {
   const { ALL_FORMATS, AudioSampleSink, BlobSource, CustomSource, Input } = await import(
     'mediabunny'
   )
@@ -54,6 +55,11 @@ export async function openSound(source: Blob | VideoSource): Promise<OpenedSound
     input.dispose()
     throw new UnreadableError()
   }
+  return { track, sink: new AudioSampleSink(track), close: () => input.dispose() }
+}
+
+export async function openSound(source: Blob | VideoSource): Promise<OpenedSound> {
+  const { track, sink, close } = await openTrack(source)
   const length = await track.computeDuration()
 
   async function* parts() {
@@ -75,9 +81,7 @@ export async function openSound(source: Blob | VideoSource): Promise<OpenedSound
       return whole
     }
     try {
-      for await (const sample of new AudioSampleSink(
-        track as NonNullable<typeof track>,
-      ).samples()) {
+      for await (const sample of sink.samples()) {
         if (!resampler) {
           rate = sample.sampleRate
           resampler = new Resampler(rate)
@@ -102,7 +106,7 @@ export async function openSound(source: Blob | VideoSource): Promise<OpenedSound
       size = waiting.reduce((n, part) => n + part.length, 0)
       if (size > 0) yield together()
     } finally {
-      input.dispose()
+      close()
     }
   }
   return { length, parts: parts() }

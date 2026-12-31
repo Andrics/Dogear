@@ -33,6 +33,7 @@ import {
 } from '../lib/terms'
 import { findPhrases, type Token, tokenize } from '../lib/text'
 import { dress, type Look, useLook, useShown } from '../look'
+import { setSpeed } from '../smoothspeed'
 import { speak, stopSpeaking } from '../speech'
 import { prepareSaved } from '../splitter'
 import {
@@ -386,7 +387,7 @@ function CardFace(props: {
     if (!clip || !media) return say(sentence)
     stopSpeaking()
     media.currentTime = clip.start
-    media.playbackRate = speechRate
+    setSpeed(media, speechRate)
     media.play().catch((error) => {
       // Stopping it at once isn't a failure. Otherwise the voice of the device takes over.
       if ((error as DOMException).name !== 'AbortError') say(sentence)

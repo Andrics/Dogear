@@ -28,6 +28,7 @@ import {
 import { Automatic } from '../listening/Automatic'
 import { applyTo, doneMessage, takeResult } from '../listening/job'
 import { saveFile } from '../platform'
+import { lagOf, setSpeed } from '../smoothspeed'
 import { stopSpeaking } from '../speech'
 import { attachRecording } from '../store'
 import { KEPT_OTHER, swapContent } from '../swap'
@@ -166,7 +167,7 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
   /** When the person meant to tap. */
   const tapped = () => {
     const el = player.current
-    return !el || el.paused ? now() : Math.max(0, now() - REACTION * el.playbackRate)
+    return !el || el.paused ? now() : Math.max(0, now() - (REACTION + lagOf(el)) * el.playbackRate)
   }
   const play = () => {
     player.current?.play().catch((error: DOMException) => {
@@ -351,7 +352,7 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
               onChange={(e) => {
                 const next = Number(e.target.value)
                 setRate(next)
-                if (player.current) player.current.playbackRate = next
+                if (player.current) setSpeed(player.current, next)
               }}
             >
               {[0.5, 0.75, 1, 1.25, 1.5].map((r) => (

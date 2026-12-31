@@ -65,10 +65,13 @@ export async function audioMode(page: Page) {
   await page.getByRole('button', { name: 'Audio mode' }).click()
 }
 
-/** A silent recording. */
-export function wav(seconds: number): Buffer {
+/** A recording that is silent, or has a tone from a moment on. */
+export function wav(seconds: number, tone?: { hz: number; from?: number }): Buffer {
   const rate = 8000
   const data = Buffer.alloc(rate * seconds, 128)
+  for (let i = (tone?.from ?? 0) * rate; tone && i < data.length; i++) {
+    data[i] = 128 + Math.round(60 * Math.sin((2 * Math.PI * tone.hz * i) / rate))
+  }
   const head = Buffer.alloc(44)
   head.write('RIFF', 0)
   head.writeUInt32LE(36 + data.length, 4)

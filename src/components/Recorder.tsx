@@ -3,7 +3,9 @@ import { db } from '../db'
 import { clock, cueAt, cueBeside } from '../lib/cues'
 import type { Cue } from '../lib/importers'
 import { type Paragraph, sizeOf } from '../lib/text'
+import { setSpeed } from '../smoothspeed'
 import { updateSettings, useSettings } from '../store'
+import { useWave } from '../waves'
 import { Icon } from './Icon'
 import { MiniPlayer } from './MiniPlayer'
 import { toast } from './Toast'
@@ -66,8 +68,10 @@ export function Recorder(props: {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new source resets the speed
   useEffect(() => {
-    if (audio.current) audio.current.playbackRate = speechRate
+    if (audio.current) setSpeed(audio.current, speechRate)
   }, [speechRate, src])
+
+  const wave = useWave(lessonId, props.large)
 
   const lineAt = (at: number) => cueAt(cues ?? [], at, true)
 
@@ -178,6 +182,7 @@ export function Recorder(props: {
           <Track
             time={time}
             length={length}
+            wave={wave}
             cues={cues}
             sizes={sizes}
             marks={marks}
