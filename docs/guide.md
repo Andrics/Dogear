@@ -187,7 +187,7 @@ If you've been using Dogear in a browser, its words don't move over on their own
 
 [**Download Dogear for Android**](https://github.com/Andrics/Dogear/releases/download/v0.10.0/Dogear-0.10.0-Android.apk) on your phone and open the file. Your phone may ask you to allow installing apps from your browser. The app works on its own and doesn't need your computer.
 
-When a newer version is out, Dogear says so in the library and in **Settings**. Open **What's new** to see what it brings. Press **Download**, then **Install**. Your phone asks you to confirm, and the first time also to allow installing from Dogear. Dogear closes to update, and you can open it again after a few seconds. If nothing happens for a minute, press **Try again**. Your lessons and words stay. Version 0.5.0 and older can't do this yet, so download and open the newer file once.
+When a newer version is out, Dogear says so in the library and in **Settings**. Open **What's new** to see what it brings. Press **Download**, then **Install**. Your phone asks you to confirm, and the first time also to allow installing from Dogear. Dogear closes to update, and you can open it again after a few seconds. Sometimes Play Protect, which checks new apps, gets stuck. If nothing happens for 45 seconds, Dogear starts over once, and your phone asks you to confirm again. You can also press **Try again**. Your lessons and words stay. Version 0.5.0 and older can't do this yet, so download and open the newer file once.
 
 Uninstalling Dogear from your phone erases them there, so sync or save a backup first.
 
