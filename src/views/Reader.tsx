@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { setBackHandler } from '../back'
 import { Bookmarks } from '../components/Bookmarks'
 import { HeadMenu } from '../components/HeadMenu'
@@ -25,6 +25,7 @@ import { bookmarksOf } from '../lib/bookmarks'
 import { language } from '../lib/languages'
 import type { Status } from '../lib/terms'
 import { joinSentences, pageOf, paginate, parseText, runsOn } from '../lib/text'
+import { useLook, useShown } from '../look'
 import { go } from '../router'
 import { speak, stopSpeaking } from '../speech'
 import {
@@ -56,6 +57,8 @@ export function Reader({ id }: { id: string }) {
 function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Vocabulary }) {
   const settings = useSettings()
   const { lang, text } = lesson
+  const look = useLook(lang)
+  const shown = useShown(lang)
   /** Places are only stored while the lesson still has this text. */
   const seen = useMemo(() => ({ id: lesson.id, text }), [lesson.id, text])
   const paragraphs = useMemo(() => parseText(text, lang), [text, lang])
@@ -380,8 +383,9 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
     return () => setBackHandler(null)
   }, [menu, selection])
 
-  // Rebuilt on every render on purpose, so it always sees the current page and selection.
-  useEffect(() => {
+  // Rebuilt on every render on purpose, so it always sees the current page and selection. In a
+  // layout effect, because a key pressed right after the page appears would be lost otherwise.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement
       if (e.ctrlKey || e.metaKey || e.altKey) return
@@ -460,7 +464,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
         <a className="round quiet" href="#/library" aria-label="Back to the library">
           <Icon name="back" />
         </a>
-        <h1 lang={lang}>{lesson.title}</h1>
+        <h1 lang={lang}>{shown(lesson.title)}</h1>
         <div className="reader-tools">
           {hasVideo && (
             <a className="button" href={`#/watch/${lesson.id}`}>
@@ -511,7 +515,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
               <span>
                 Go to your {bookmarks.length > 1 && 'latest '}bookmark on page{' '}
                 {pageOf(pages, latest) + 1}
-                <small lang={lang}>{all[latest]?.text}</small>
+                <small lang={lang}>{shown(all[latest]?.text ?? '')}</small>
               </span>
             </button>
           )}
@@ -540,7 +544,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
                     {...selectedTokens(selection, sentence)}
                     reading={reading === sentence.index}
                     bookmarked={bookmarked.has(sentence.index)}
-                    readings={lang === 'ja' ? settings.readings : 'none'}
+                    look={look}
                   />
                 ))}
               </p>

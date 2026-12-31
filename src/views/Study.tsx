@@ -6,6 +6,7 @@ import { written } from '../components/LessonText'
 import { toastError } from '../components/Toast'
 import { WordDetails } from '../components/WordDetails'
 import { Definitions, Translation } from '../components/WordPanel'
+import { foldHanzi } from '../lib/hanzi'
 import {
   answered,
   check,
@@ -18,7 +19,7 @@ import {
   suggest,
   type Verdict,
 } from '../lib/review'
-import { JapaneseRuns } from '../lib/saved'
+import { SavedRuns } from '../lib/saved'
 import { isSentence, type SentenceCard } from '../lib/sentences'
 import {
   type Grade,
@@ -31,6 +32,7 @@ import {
   waitLabel,
 } from '../lib/terms'
 import { findPhrases, type Token, tokenize } from '../lib/text'
+import { dress, type Look, useLook, useShown } from '../look'
 import { speak, stopSpeaking } from '../speech'
 import { prepareSaved } from '../splitter'
 import {
@@ -361,7 +363,7 @@ function CardFace(props: {
   onSilent: () => void
 }) {
   const { card, face, shown, verdict, answer, onShow, sound, silent, onSilent } = props
-  const { autoLookup, lang, readings, reviewSound, speechRate, translateTo } = useSettings()
+  const { autoLookup, lang, reviewSound, speechRate, translateTo } = useSettings()
   const term = isSentence(card) ? null : card
   const sentence = term ? term.context : card.text
   const clip = useClip(lang, sentence)
@@ -409,7 +411,8 @@ function CardFace(props: {
   }, [auto, ready])
 
   const misses = card.memory?.misses ?? 0
-  const readingsNow = shown ? readings : 'none'
+  const { readings, characters } = useLook(lang)
+  const look: Look = { readings: shown ? readings : 'none', characters }
 
   return (
     <>
@@ -437,7 +440,7 @@ function CardFace(props: {
       ) : hidden && term ? (
         <>
           <p className="card-meaning">{term.meaning}</p>
-          <Context term={term} hide />
+          <Context term={term} look={look} hide />
           <form
             id="answer"
             className="answer"
@@ -463,11 +466,7 @@ function CardFace(props: {
       ) : (
         <h1 lang={lang} dir="auto" className={term ? undefined : 'whole'}>
           <span>
-            {term ? (
-              <Heading term={term} readings={readingsNow} />
-            ) : (
-              <Read {...{ card, readings: readingsNow }} />
-            )}
+            {term ? <Heading term={term} look={look} /> : <Read card={card} look={look} />}
           </span>
           <button
             type="button"
@@ -490,7 +489,7 @@ function CardFace(props: {
                 : `You wrote “${answer.trim()}”`}
         </p>
       )}
-      {term && !hidden && <Context term={term} readings={readingsNow} />}
+      {term && !hidden && <Context term={term} look={look} />}
 
       {clip && <Player ref={player} clip={clip} shown={shown && clip.filmed} />}
 
@@ -602,42 +601,42 @@ function Player(props: {
   )
 }
 
-type Readings = Parameters<typeof written>[1]
-
-const Words = ({ tokens, readings }: { tokens: Token[]; readings: Readings }) =>
+const Words = ({ tokens, look }: { tokens: Token[]; look: Look }) =>
   tokens.map((token, i) => (
     // biome-ignore lint/suspicious/noArrayIndexKey: the words of a sentence never move
-    <span key={i}>{written(token, readings)}</span>
+    <span key={i}>{written(token, look.readings)}</span>
   ))
 
 /** A whole sentence, with readings when there are any. */
-const Read = ({ card, readings }: { card: Saved; readings: Readings }) =>
-  readings === 'none' ? (
-    card.text
-  ) : (
-    <Words tokens={tokenize(card.text, card.lang)} readings={readings} />
-  )
+function Read({ card: { text, lang }, look }: { card: Saved; look: Look }) {
+  const shown = useShown(lang)
+  if (look.readings === 'none') return shown(text)
+  return <Words tokens={dress(tokenize(text, lang), lang, look)} look={look} />
+}
 
 /** The word itself, read as it is in its sentence. */
-function Heading({ term, readings }: { term: Term; readings: Readings }) {
-  if (readings !== 'none' && term.context) {
+function Heading({ term, look }: { term: Term; look: Look }) {
+  const { context, lang, text } = term
+  if (context && (look.readings !== 'none' || look.characters !== 'original')) {
     const { tokens, match } = place(term)
-    const own = tokens.slice(match?.start ?? 0, match?.end ?? 0)
-    if (own.map((t) => t.text).join('') === term.text) {
-      return <Words tokens={own} readings={readings} />
+    const { start, end } = match ?? { start: 0, end: 0 }
+    const own = tokens.slice(start, end)
+    if (own.map((t) => t.text).join('') === text) {
+      return <Words tokens={dress(tokens, lang, look).slice(start, end)} look={look} />
     }
   }
-  return term.text
+  if (lang !== 'zh') return text
+  return <Words tokens={dress(tokenize(text, lang), lang, look)} look={look} />
 }
 
 /** Finds a word in the sentence it was met in. */
 function place(term: Term) {
   const { context, lang, parts } = term
   const tokens = tokenize(context, lang)
-  if (lang !== 'ja') {
+  if (lang !== 'ja' && lang !== 'zh') {
     return { tokens, match: findPhrases(tokens, new Map([[parts[0] as string, [term]]]))[0] }
   }
-  const [match] = new JapaneseRuns([term]).find(tokens)
+  const [match] = new SavedRuns([term], lang === 'zh' ? foldHanzi : undefined).find(tokens)
   const word = parts.join('')
   const at = context.toLowerCase().indexOf(word)
   if (match || at < 0) return { tokens, match }
@@ -651,15 +650,16 @@ function place(term: Term) {
 }
 
 /** The sentence a word was met in, with the word marked or left out. */
-function Context(props: { term: Term; hide?: boolean; readings?: Readings }) {
-  const { term, hide = false, readings = 'none' } = props
+function Context(props: { term: Term; hide?: boolean; look: Look }) {
+  const { term, hide = false, look } = props
   if (!term.context) return null
-  const { tokens, match } = place(term)
+  const { tokens: raw, match } = place(term)
   if (!match && hide) return null
   const { start, end } = match ?? { start: 0, end: 0 }
+  const tokens = dress(raw, term.lang, look)
   return (
     <p className="context" lang={term.lang} dir="auto">
-      <Words tokens={tokens.slice(0, start)} readings={readings} />
+      <Words tokens={tokens.slice(0, start)} look={look} />
       {hide ? (
         <span className="gap">
           <span className="sr-only">missing word</span>
@@ -667,11 +667,11 @@ function Context(props: { term: Term; hide?: boolean; readings?: Readings }) {
       ) : (
         match && (
           <mark>
-            <Words tokens={tokens.slice(start, end)} readings={readings} />
+            <Words tokens={tokens.slice(start, end)} look={look} />
           </mark>
         )
       )}
-      <Words tokens={tokens.slice(end)} readings={readings} />
+      <Words tokens={tokens.slice(end)} look={look} />
     </p>
   )
 }

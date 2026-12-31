@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { dictionaryLinks } from '../lib/dictionary'
 import { isSentence, type SentenceCard } from '../lib/sentences'
 import { STATUS_NAMES, type Term, withStatus } from '../lib/terms'
+import { useShown } from '../look'
 import { speak } from '../speech'
 import { getVocabulary, removeSentence, removeTerms, saveCard, useSettings } from '../store'
 import { Icon } from './Icon'
@@ -15,6 +16,7 @@ type Saved = Term | SentenceCard
 export function WordDetails({ card, onClose }: { card: Saved; onClose: () => void }) {
   const { speechRate, translateTo, autoLookup } = useSettings()
   const { lang, text } = card
+  const shown = useShown(lang)(text)
   const box = useRef<HTMLElement>(null)
 
   useEffect(() => box.current?.focus({ preventScroll: true }), [])
@@ -30,7 +32,7 @@ export function WordDetails({ card, onClose }: { card: Saved; onClose: () => voi
   const remove = async () => {
     await (isSentence(card) ? removeSentence(card.id) : removeTerms([card.id]))
     onClose()
-    toast(`“${text}” removed`, {
+    toast(`“${shown}” removed`, {
       label: 'Undo',
       run: () => saveCard({ ...card, updatedAt: Date.now() }).catch(toastError),
     })
@@ -40,7 +42,7 @@ export function WordDetails({ card, onClose }: { card: Saved; onClose: () => voi
     <aside
       ref={box}
       className="word-details"
-      aria-label={`Details of ${text}`}
+      aria-label={`Details of ${shown}`}
       tabIndex={-1}
       onKeyDown={(e) => {
         // In a field, Escape only leaves the field.
@@ -57,7 +59,7 @@ export function WordDetails({ card, onClose }: { card: Saved; onClose: () => voi
           <Icon name="sound" />
         </button>
         <h2 lang={lang} className={isSentence(card) ? 'whole' : undefined}>
-          {text}
+          {shown}
         </h2>
         <button type="button" className="round quiet" aria-label="Close" onClick={onClose}>
           <Icon name="close" />

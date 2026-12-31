@@ -11,6 +11,7 @@ import { db, type Lesson } from '../db'
 import { language } from '../lib/languages'
 import { lessonPath, progressOf } from '../lib/lesson'
 import type { Picture } from '../lib/pictures'
+import { useShown } from '../look'
 import { go } from '../router'
 import { useRecount } from '../splitter'
 import {
@@ -25,6 +26,7 @@ import { attachVideo, chooseVideo } from '../videos'
 
 export function Library() {
   const { lang } = useSettings()
+  const shown = useShown(lang)
   const vocabulary = useVocabulary()
   const lessons = useLiveQuery(() => db.lessons.where('lang').equals(lang).toArray(), [lang])
   useRecount(lessons)
@@ -79,7 +81,7 @@ export function Library() {
         <a className="continue" href={open(started)}>
           <span>
             {filmed?.has(started.id) ? 'Continue watching' : 'Continue reading'}
-            <strong lang={lang}>{started.title}</strong>
+            <strong lang={lang}>{shown(started.title)}</strong>
           </span>
           <Icon name="next" />
         </a>
@@ -159,13 +161,14 @@ function LessonRow(props: {
   picture: Picture | undefined
 }) {
   const { lesson, vocabulary } = props
+  const title = useShown(lesson.lang)(lesson.title)
   const video = useVideoFact(lesson.id, props.filmed)
 
   return (
     <li className="lesson">
-      <Thumbnail title={lesson.title} lang={lesson.lang} picture={props.picture} />
+      <Thumbnail title={title} lang={lesson.lang} picture={props.picture} />
       <a href={props.href} lang={lesson.lang}>
-        {lesson.title}
+        {title}
       </a>
       <span className="lesson-facts">
         {progressOf(lesson) ?? `${lesson.words.toLocaleString()} words`}
@@ -173,7 +176,7 @@ function LessonRow(props: {
       </span>
       <WordCounts lesson={lesson} vocabulary={vocabulary} />
       <details className="menu">
-        <summary className="round quiet" aria-label={`Options for ${lesson.title}`}>
+        <summary className="round quiet" aria-label={`Options for ${title}`}>
           <Icon name="more" />
         </summary>
         <div className="menu-items">

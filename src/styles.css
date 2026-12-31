@@ -1158,6 +1158,17 @@ input[type="range"] {
   -webkit-user-select: none;
 }
 
+/* Two syllables side by side would read as one word. */
+.text rt[lang|="zh"],
+.card rt[lang|="zh"] {
+  padding-inline: 0.2em;
+}
+
+/* Zhuyin is written with more strokes than the letters of pinyin. */
+.text rt[lang="zh-Bopo"] {
+  font-size: 0.56em;
+}
+
 .text .selected rt {
   color: inherit;
 }

@@ -1,3 +1,4 @@
+import { foldHanzi } from './hanzi'
 import { language } from './languages'
 import { isSentence, type SentenceCard } from './sentences'
 import { dueCards, type Grade, isLearning, KNOWN, type Term } from './terms'
@@ -123,7 +124,7 @@ function oneSlip(a: string, b: string): boolean {
 export function check(answer: string, { parts, lang }: Pick<Term, 'parts' | 'lang'>): Verdict {
   const given = joinWords(wordsOf(answer, lang), lang)
   const wanted = joinWords(parts, lang)
-  if (given === wanted) return 'right'
+  if (given === wanted || (lang === 'zh' && foldHanzi(given) === foldHanzi(wanted))) return 'right'
   if (!given) return 'wrong'
   if (bare(given) === bare(wanted)) return 'close'
   // In a short word, or one written with characters, another letter is another word.

@@ -3,10 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { db } from '../db'
 import { lookUpOnDevice } from '../dictionaries'
 import { dictionaryLinks, type Entry } from '../lib/dictionary'
+import { hanzi } from '../lib/hanzi'
 import { language } from '../lib/languages'
 import { sentenceId } from '../lib/sentences'
 import { newTerm, STATUS_NAMES, type Status, type Term, termId, withStatus } from '../lib/terms'
 import type { Sentence } from '../lib/text'
+import { useLook, useShown } from '../look'
 import { speak } from '../speech'
 import {
   cachedLookup,
@@ -50,6 +52,7 @@ export function WordPanel({ selected, onClose, onExtend, canExtend }: Props) {
   const id = termId(lang, parts)
   const settings = useSettings()
   const term = useVocabulary().all.get(id)
+  const shown = useShown(lang)
 
   const save = useCallback(
     (change: Partial<Term>) => {
@@ -88,7 +91,7 @@ export function WordPanel({ selected, onClose, onExtend, canExtend }: Props) {
         >
           <Icon name="sound" />
         </button>
-        <h2 lang={lang}>{text}</h2>
+        <h2 lang={lang}>{shown(text)}</h2>
         <button type="button" className="round quiet" aria-label="Close" onClick={onClose}>
           <Icon name="close" />
         </button>
@@ -289,10 +292,13 @@ export function Definitions(props: {
 }
 
 function Senses(props: Entry & { lang: string; onUse: (meaning: string) => void }) {
+  const { readings } = useLook(props.lang)
+  const reading =
+    readings === 'zhuyin' && props.reading ? hanzi()?.zhuyin(props.reading) : props.reading
   return (
     <div className="senses">
       <h3 lang={props.lang}>
-        {props.word} {props.reading && <span className="spoken">{props.reading}</span>}
+        {props.word} {reading && <span className="spoken">{reading}</span>}
       </h3>
       {props.lang === 'ja' && <Accents word={props.word} reading={props.reading} />}
       {props.senses.map((sense, i) => (
@@ -361,12 +367,13 @@ export function SentenceTools(props: {
   rate: number
 }) {
   const [shown, setShown] = useState(false)
+  const write = useShown(props.lang)
   const [translated, setTranslated] = useState('')
   const card = useVocabulary().sentences.get(sentenceId(props.lang, props.text.trim()))
   const ready = props.translateTo === 'en' ? props.ready : undefined
   return (
     <section className="sentence-tools" aria-label="Sentence">
-      <p lang={props.lang}>{props.text}</p>
+      <p lang={props.lang}>{write(props.text)}</p>
       {ready && shown && <p className="translation">{ready}</p>}
       <div className="panel-row">
         {ready && !shown && (

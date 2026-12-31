@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { JapaneseRuns, SavedJapanese, savedParts } from '../../src/lib/saved'
+import { SavedJapanese, SavedRuns, savedParts } from '../../src/lib/saved'
 import { newTerm, type Status } from '../../src/lib/terms'
 import {
   findPhrases,
@@ -84,7 +84,7 @@ describe('words saved before the splitting changed', () => {
   it('finds a whole word where the text has it in pieces', () => {
     const whole = term(['食べました'])
     const tokens = tokenize(TEXT, 'ja')
-    const [match] = findPhrases(tokens, new JapaneseRuns([whole]))
+    const [match] = findPhrases(tokens, new SavedRuns([whole]))
     expect(match?.phrase).toBe(whole)
     const found = tokens.slice(match?.start, match?.end).map((t) => t.text)
     expect(found.join('')).toBe('食べました')
@@ -93,19 +93,19 @@ describe('words saved before the splitting changed', () => {
   it('finds a phrase whatever its words are now', () => {
     split()
     const old = term(['寿司', 'を', '食', 'べ', 'まし', 'た'])
-    const found = findPhrases(tokenize(TEXT, 'ja'), new JapaneseRuns([old]))
+    const found = findPhrases(tokenize(TEXT, 'ja'), new SavedRuns([old]))
     expect(found).toEqual([{ start: 0, end: 3, phrase: old }])
   })
 
   it("doesn't take short kana next to each other for a word", () => {
     const tokens = ['花', 'は', 'な'].map((text) => ({ text, norm: text }))
-    expect(new JapaneseRuns([term(['はな'])]).find(tokens)).toEqual([])
+    expect(new SavedRuns([term(['はな'])]).find(tokens)).toEqual([])
   })
 
   it('changes the saved word instead of adding another', () => {
     const [stem = ''] = roughWords('食べました', 'ja')
     const terms = [term([stem]), term(['東京', '駅'])]
-    const saved = { words: new SavedJapanese(terms), phrases: new JapaneseRuns(terms) }
+    const saved = { words: new SavedJapanese(terms), phrases: new SavedRuns(terms) }
     expect(savedParts(['食べました'], saved)).toEqual([stem])
     expect(savedParts(['東京駅'], saved)).toEqual(['東京', '駅'])
     expect(savedParts(['本'], saved)).toEqual(['本'])
