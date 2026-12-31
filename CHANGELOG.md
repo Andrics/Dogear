@@ -4,6 +4,8 @@ The apps show this to people when they are offered an update, so it is written f
 
 ## 0.10.0
 
+- Join or split words that were cut wrongly: tap one, then Join or split. Dogear remembers it for all your lessons, or only for that sentence, and syncs it to your other devices. Settings lists your corrections, so you can take them back.
+- Updating Dogear never changes the words of a lesson you already opened. When there is a newer way of finding Japanese words, it asks first.
 - On Android, updating no longer uses the phone's installer screen, which could stay on Installing without an end. This helps from the update after this one.
 
 ## 0.9.0

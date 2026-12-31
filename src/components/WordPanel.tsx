@@ -22,6 +22,7 @@ import {
 import { translate } from '../translate'
 import { Accents } from './Accents'
 import { DictionaryDownload } from './DictionaryDownload'
+import { FixWords } from './FixWords'
 import { Icon } from './Icon'
 import { SaveSentence } from './SaveSentence'
 import { StatusPicker } from './StatusPicker'
@@ -33,6 +34,8 @@ export interface Selected {
   text: string
   parts: string[]
   sentence: Sentence
+  /** Its first and last token there. Missing when it goes on in the next line. */
+  range?: { from: number; to: number }
   /** The rest of the sentence. */
   after: string
   /** A translation that came with the lesson. */
@@ -45,9 +48,11 @@ interface Props {
   /** Grows or shrinks the selection by a word. */
   onExtend: (by: 1 | -1) => void
   canExtend: { grow: boolean; shrink: boolean }
+  /** Words were joined or split. The one at this place in the sentence should be selected. */
+  onFixed: (sentence: Sentence, place: number) => void
 }
 
-export function WordPanel({ selected, onClose, onExtend, canExtend }: Props) {
+export function WordPanel({ selected, onClose, onExtend, canExtend, onFixed }: Props) {
   const { lang, text, parts, sentence } = selected
   const id = termId(lang, parts)
   const settings = useSettings()
@@ -80,6 +85,14 @@ export function WordPanel({ selected, onClose, onExtend, canExtend }: Props) {
     }
   }
 
+  const fix = (
+    <FixWords
+      key={`${sentence.index} ${selected.range?.from} ${selected.range?.to}`}
+      selected={selected}
+      onFixed={onFixed}
+    />
+  )
+
   return (
     <aside className="panel" aria-label="Selected word">
       <header className="panel-head">
@@ -99,6 +112,8 @@ export function WordPanel({ selected, onClose, onExtend, canExtend }: Props) {
 
       <StatusPicker value={term?.status ?? null} onChange={setStatus} />
       <p className="hint">{term ? STATUS_NAMES[term.status] : 'New word'}</p>
+      {/* Without spaces, words are often cut wrongly. Elsewhere that is rare. */}
+      {language(lang).unspaced && fix}
 
       <TextField
         label="Meaning"
@@ -145,6 +160,7 @@ export function WordPanel({ selected, onClose, onExtend, canExtend }: Props) {
           Drop last word
         </button>
       </div>
+      {!language(lang).unspaced && fix}
 
       <p className="links">
         {dictionaryLinks(text, lang, settings.translateTo).map((link) => (

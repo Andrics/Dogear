@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import type { Bookmark } from './lib/bookmarks'
+import type { Cut } from './lib/cuts'
 import type { Lookup } from './lib/dictionary'
 import type { Edition } from './lib/edition'
 import type { Cue } from './lib/importers'
@@ -31,7 +32,10 @@ export interface Lesson {
   vocab: string[]
   words: number
   sentences: number
-  /** What split the text when `vocab` and `words` were counted, when it wasn't the browser. */
+  /**
+   * What split the text when `vocab` and `words` were counted, when it wasn't just the browser.
+   * Written and read by `splitter.ts` only.
+   */
   split?: string
   /** Subtitle timing, one for each paragraph. */
   cues?: Cue[]
@@ -144,11 +148,18 @@ export interface SplitterData {
   data: Uint8Array<ArrayBuffer>
 }
 
-/** A lesson's sentences, split into words. It can always be made again. */
+/**
+ * A lesson's sentences, split into words. It is kept so that a new version of the app or the
+ * browser doesn't change the words of a lesson that someone is reading.
+ */
 export interface SplitLesson {
   lessonId: string
+  /** What found the words. */
   version: string
+  /** The words of the Japanese splitter come with their readings. */
   sentences: [text: string, tokens: Token[]][]
+  /** The browser's words, as sentences with `BETWEEN` between the words. */
+  plain?: string[]
 }
 
 export class AppDatabase extends Dexie {
@@ -174,6 +185,8 @@ export class AppDatabase extends Dexie {
   splitterData!: Table<SplitterData, string>
   splitLessons!: Table<SplitLesson, string>
   accents!: Table<StoredAccents, string>
+  /** How the person corrected words. They sync like pictures, apart from everything else. */
+  cuts!: Table<Cut, string>
   meta!: Table<{ key: string; value: unknown }, string>
 
   constructor(name = 'dogear') {
@@ -194,6 +207,7 @@ export class AppDatabase extends Dexie {
     this.version(6).stores({ splitters: 'lang', splitterData: 'lang', splitLessons: 'lessonId' })
     this.version(7).stores({ pictures: 'lessonId' })
     this.version(8).stores({ accents: 'lang' })
+    this.version(9).stores({ cuts: 'id, lang' })
   }
 }
 
