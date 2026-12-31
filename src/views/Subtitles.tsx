@@ -11,6 +11,7 @@ import { db, type Lesson, type Video } from '../db'
 import { clock } from '../lib/cues'
 import { markOf } from '../lib/edition'
 import { language } from '../lib/languages'
+import { fileName } from '../lib/lesson'
 import {
   addAt,
   endAt,
@@ -231,7 +232,7 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
 
   const exportFile = async () => {
     if (timed === 0) throw new Error('No line is timed yet.')
-    const name = lesson.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'subtitles'
+    const name = fileName(lesson.title) || 'subtitles'
     await saveFile(`${name}.${lang}.srt`, toSrt(lines), 'application/x-subrip')
     const left = lines.length - timed
     if (left > 0) toast(`Saved without ${left} ${left === 1 ? 'line' : 'lines'} not timed yet`)

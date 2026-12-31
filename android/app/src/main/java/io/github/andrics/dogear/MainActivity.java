@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(VideosPlugin.class);
+        registerPlugin(FilesPlugin.class);
         registerPlugin(DeepLPlugin.class);
         registerPlugin(UpdatesPlugin.class);
         registerPlugin(NotificationsPlugin.class);

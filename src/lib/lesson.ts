@@ -155,3 +155,31 @@ export function previewOf(text: string, most = 400): string {
   const space = Math.max(cut.lastIndexOf(' '), cut.lastIndexOf('\n'))
   return `${(space > most / 2 ? cut.slice(0, space) : cut).trimEnd()}…`
 }
+
+/** A title without what Windows and Android refuse in the name of a file. */
+export const fileName = (title: string) =>
+  title
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: these are what it takes out
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80)
+    .replace(/[\s.]+$/, '')
+
+const ENDINGS: Record<string, string> = {
+  'audio/mpeg': 'mp3',
+  'audio/mp4': 'm4a',
+  'audio/x-m4a': 'm4a',
+  'audio/webm': 'webm',
+  'audio/ogg': 'ogg',
+  'audio/wav': 'wav',
+  'audio/x-wav': 'wav',
+  'audio/flac': 'flac',
+}
+
+/** What a lesson's recording is called when it's saved as a file: its title, and its own ending. */
+export function audioFileName(title: string, recording: { name: string; blob: Blob }): string {
+  const own = /\.([a-z0-9]{2,5})$/i.exec(recording.name)?.[1]
+  const ending = own ?? ENDINGS[recording.blob.type.split(';')[0] ?? '']
+  return `${fileName(title) || 'audio'}${ending ? `.${ending.toLowerCase()}` : ''}`
+}

@@ -13,9 +13,10 @@ import { db, type Lesson } from '../db'
 import { type LevelOf, useDifficulty } from '../difficulty'
 import { DIFFICULTIES, type Difficulty } from '../lib/difficulty'
 import { language } from '../lib/languages'
-import { lessonPath, progressOf } from '../lib/lesson'
+import { audioFileName, lessonPath, progressOf } from '../lib/lesson'
 import type { Picture } from '../lib/pictures'
 import { useShown } from '../look'
+import { saveBlob } from '../platform'
 import { go } from '../router'
 import { useRecount } from '../splitter'
 import {
@@ -182,6 +183,12 @@ async function remove(lessons: Lesson[]) {
   })
 }
 
+async function saveAudio(lesson: Lesson) {
+  const recording = await db.recordings.get(lesson.id)
+  if (!recording) return
+  if (await saveBlob(audioFileName(lesson.title, recording), recording.blob)) toast('Audio saved')
+}
+
 function LessonRow(props: {
   lesson: Lesson
   vocabulary: Vocabulary
@@ -224,9 +231,20 @@ function LessonRow(props: {
             {props.picture?.image ? 'Change picture' : 'Add a picture'}
           </button>
           {props.recorded ? (
-            <button type="button" onClick={() => go(`import/${lesson.id}`)}>
-              Replace audio
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open')
+                  saveAudio(lesson).catch(toastError)
+                }}
+              >
+                Save audio as a file
+              </button>
+              <button type="button" onClick={() => go(`import/${lesson.id}`)}>
+                Replace audio
+              </button>
+            </>
           ) : (
             <button
               type="button"

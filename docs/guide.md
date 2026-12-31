@@ -57,6 +57,8 @@ Read any lesson in simplified or traditional characters, whichever it was writte
 
 Your device reads lessons aloud sentence by sentence. If you have a recording, add it. With subtitles, the text follows the audio.
 
+To keep a recording outside Dogear or play it in another app, choose **Save audio as a file** in the lesson's menu in the library.
+
 ### Watch
 
 Open a video from your device with its subtitles. They scroll along below it, or show as captions on the full screen. Tap a word to look it up, or drag over several to translate them. Japanese and Chinese can show readings above the words here too. The video plays from where it is, so it takes no extra space, unless you choose to sync it.
@@ -71,7 +73,7 @@ The Windows and Android apps can make a lesson of a YouTube video that you're al
 
 Choose **Add something**, then **Download from YouTube**, and paste the link. You can take the video or only its sound, in any quality YouTube has. The best one is chosen for you. Subtitles that a person made become the text of the lesson. If there are only automatic ones, Dogear warns you that they can be wrong, and asks before using them.
 
-A video goes into a Dogear folder among your own videos (**Videos** on Windows, **Movies** on Android), and stays there if you delete the lesson. Sound is kept inside Dogear. Only one video is downloaded at a time, and an interrupted download goes on from where it stopped.
+A video goes into a Dogear folder among your own videos (**Videos** on Windows, **Movies** on Android), and stays there if you delete the lesson. Sound is kept inside Dogear, and you can save it as a file from the lesson's menu in the library. Only one video is downloaded at a time, and an interrupted download goes on from where it stopped.
 
 - **YouTube has blocked downloads for a while.** YouTube does this to an internet connection that downloads a lot. Dogear waits an hour before it asks again, and doesn't try to get around it.
 - Videos for members only, for signed-in viewers, with copy protection or still streaming can't be downloaded.

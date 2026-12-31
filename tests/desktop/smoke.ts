@@ -9,6 +9,7 @@
 // With an installer it replaces an installed Dogear and its data, so use it on a test machine.
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   existsSync,
   mkdirSync,
@@ -23,6 +24,7 @@ import { dirname, join, parse, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { type ElectronApplication, _electron as electron, type Page } from '@playwright/test'
 import { RELEASES } from '../../desktop/update-file.js'
+import { addRecording } from '../recording.ts'
 import { LATER, serveReleases } from '../releases.ts'
 
 const [installer, newer] = process.argv.slice(2)
@@ -254,6 +256,32 @@ async function playsVideo(page: Page) {
   await page.getByRole('button', { name: 'Pause' }).click()
 }
 
+/** Saves a lesson's recording as a file. Only the question where to save it is left out. */
+async function savesAudio(app: ElectronApplication, page: Page) {
+  const saved = join(mkdtempSync(join(tmpdir(), 'dogear-audio-')), 'saved')
+  await app.evaluate(({ session }, to) => {
+    session.defaultSession.once('will-download', (_event, item) => {
+      item.setSavePath(to)
+      item.once('done', (_event, state) =>
+        Object.assign(globalThis, { savedAudio: `${item.getFilename()} ${state}` }),
+      )
+    })
+  }, saved)
+  const sum = await addRecording(page)
+  await page.evaluate(() => {
+    location.hash = '#/library'
+  })
+  await page.reload()
+  await page.getByLabel('Options for La página doblada').click()
+  await page.getByRole('button', { name: 'Save audio as a file' }).click()
+  const outcome = () =>
+    app.evaluate(() => (globalThis as unknown as { savedAudio?: string }).savedAudio)
+  for (let i = 0; i < 40 && !(await outcome()); i++) await wait(250)
+  assert.equal(await outcome(), 'La página doblada.m4a completed')
+  assert.equal(createHash('sha256').update(readFileSync(saved)).digest('hex'), sum)
+  console.log('Saved the audio of a lesson as a file')
+}
+
 /** Everything about the YouTube downloader that works without asking YouTube for anything. */
 async function preparesDownloads(app: ElectronApplication, page: Page) {
   const films = mkdtempSync(join(tmpdir(), 'dogear-films-'))
@@ -405,6 +433,7 @@ try {
   console.log('Played a video with captions, on the full screen')
 
   await preparesDownloads(app, page)
+  await savesAudio(app, page)
 
   // DeepL is stood in for, so what matters here is where the key ends up.
   await page.evaluate(() => {

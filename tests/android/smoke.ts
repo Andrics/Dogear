@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { _android as android, type Page } from '@playwright/test'
+import { addRecording } from '../recording.ts'
 import { LATER, serveReleases } from '../releases.ts'
 
 const pkg = 'io.github.andrics.dogear'
@@ -36,6 +37,21 @@ const playsVideo = async (page: Page) => {
   await page.getByLabel('Position').fill('9')
   await page.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 9)
   await page.getByRole('button', { name: 'Pause' }).click()
+}
+
+/** Saves a lesson's recording with Android's own screen, and compares it byte for byte. */
+const savesAudio = async (page: Page) => {
+  const sum = await addRecording(page)
+  await page.reload()
+  await page.getByLabel('Options for La página doblada').click()
+  await page.getByRole('button', { name: 'Save audio as a file' }).click()
+  await onScreen(/^save$/i)
+  await device.screenshot({ path: `${shots}/save-audio.png` })
+  await tapOnScreen(/^save$/i)
+  await page.getByText('Audio saved').waitFor()
+  const saved = String(await device.shell('sha256sum /sdcard/Download/*.m4a'))
+  assert.match(saved, new RegExp(`^${sum} .*/La página doblada\\.m4a\\s*$`))
+  console.log('Saved the audio of a lesson as a file')
 }
 
 /** What the page and everything it runs take up, in MB. */
@@ -368,6 +384,7 @@ try {
     location.hash = '#/library'
   })
   console.log('Offered to download from YouTube')
+  await savesAudio(page)
 
   await reminds(page)
 

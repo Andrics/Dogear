@@ -67,6 +67,21 @@ test('replaces a text and keeps the words, and undoes it', async ({ page }, info
   await expect(page.getByLabel('Edit subtitles')).toBeVisible()
 })
 
+test('saves the audio as a file', async ({ page }) => {
+  await lesson(page)
+  await page.goto('/#/library')
+  await page.getByLabel('Options for Cuento').click()
+  const waiting = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save audio as a file' }).click()
+  const file = await waiting
+  expect(file.suggestedFilename()).toBe('Cuento.wav')
+  expect(readFileSync(await file.path()).equals(wav(4))).toBe(true)
+  // A lesson without audio has nothing to save.
+  await page.getByLabel('Options for La página doblada').click()
+  await expect(page.getByRole('button', { name: 'Add audio' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save audio as a file' })).toHaveCount(0)
+})
+
 test('replaces the audio and keeps the timing, or not', async ({ page }, info) => {
   await lesson(page)
   await options(page)
