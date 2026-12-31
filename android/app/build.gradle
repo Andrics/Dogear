@@ -33,6 +33,8 @@ android {
         coreLibraryDesugaringEnabled true
     }
     sourceSets {
+        // The addresses and hashes of what automatic subtitles need, the same as for Windows.
+        main.assets.srcDirs += '../../src/listening/data'
         androidTest.assets.srcDirs += '../../tests/fixtures/youtube'
     }
     // Set by the Test workflow. Without it, Android's own debug key on this computer is used.

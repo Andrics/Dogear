@@ -1,41 +1,66 @@
 name: Speech lab
 
-# Temporary. Compares speech recognition models on this branch, and is removed before it's merged.
+# Temporary. Tries automatic subtitles with real models, and is removed before it's merged.
 on:
   push:
     branches: ["claude/project-thread-blfyt9"]
-    paths: ["lab/**", ".github/workflows/speech-lab.yml"]
+    paths: [".github/workflows/speech-lab.yml"]
 
 permissions:
   contents: read
 
+env:
+  WAV: https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/test_wavs/0.wav
+
 jobs:
-  bench:
-    name: ${{ matrix.model }} ${{ matrix.os }} ${{ matrix.threads }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 100
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-latest, model: parakeet, threads: 4, count: 30, langs: es_419 fr_fr de_de en_us }
-          - { os: ubuntu-latest, model: whisper-small, threads: 4, count: 30, langs: ja_jp cmn_hans_cn ko_kr }
-          - { os: ubuntu-latest, model: whisper-turbo, threads: 4, count: 30, langs: ja_jp cmn_hans_cn ko_kr }
-          - { os: ubuntu-latest, model: qwen, threads: 4, count: 30, langs: ja_jp cmn_hans_cn ko_kr }
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-      - run: npm ci --ignore-scripts
-      - shell: bash
-        run: |
-          bash lab/get.sh "$PWD/lab-data" ${{ matrix.model }} ${{ matrix.langs }}
-          export LD_LIBRARY_PATH="$PWD/lab-data/engine"
-          node lab/bench.ts lab-data ${{ matrix.model }} ${{ matrix.threads }} ${{ matrix.count }} ${{ matrix.langs }}
-  files:
+      - run: npm ci
+      - run: npm run build:desktop
+      - run: curl -sSfL --retry 5 -o 0.wav "$WAV"
+      - run: node tests/desktop/listening.ts 0.wav
+  android:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - run: python3 lab/files.py
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm run android:sync
+      - run: cd android && ./gradlew assembleDebug --no-daemon --no-configuration-cache
+      - run: curl -sSfL --retry 5 -o 0.wav "$WAV"
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 7168M
+          disk-size: 8G
+          disable-animations: true
+          script: |
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            node tests/android/listening.ts 0.wav
