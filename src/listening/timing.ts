@@ -11,6 +11,8 @@ export interface Piece {
   end: number
   /** Nothing before this belongs to the same sentence. */
   apart?: boolean
+  /** Goes on right where the piece before it stops, even inside a word. */
+  joined?: boolean
 }
 
 export interface TimedLine extends Cue {
@@ -60,7 +62,8 @@ export function linesFrom(pieces: Piece[], lang: string): TimedLine[] {
   for (const piece of pieces) {
     const words = piece.text.replace(/\s+/g, ' ')
     if (piece.apart) finish()
-    const joined = /^\s/.test(words) || CLOSING.test(words) || /\s$/.test(text) || !text
+    const joined =
+      piece.joined || /^\s/.test(words) || CLOSING.test(words) || /\s$/.test(text) || !text
     const added = (joined ? '' : gap) + (text ? words : words.trimStart())
     for (let i = 0; i < added.length; i++) {
       const long = piece.end - piece.start

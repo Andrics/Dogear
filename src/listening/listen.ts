@@ -87,7 +87,12 @@ function piecesOf(heard: Heard, start: number, end: number, unspaced: boolean): 
     // The next one starts where this one ends, but nobody takes a second for one syllable.
     const next = Math.min(end, start + (times[i + 1] ?? end - start), from + (unspaced ? 0.5 : 0.8))
     const written = token.replaceAll('▁', ' ')
-    return { text: i === 0 ? written.trimStart() : written, start: from, end: Math.max(from, next) }
+    return {
+      text: i === 0 ? written.trimStart() : written,
+      start: from,
+      end: Math.max(from, next),
+      ...(i > 0 && { joined: true }),
+    }
   })
 }
 
@@ -123,7 +128,6 @@ export async function listen(
     const [opening] = found
     if (opening) {
       if (opening.start - last > SENTENCE_BREAK) opening.apart = true
-      if (!unspaced && !/^\s/.test(opening.text)) opening.text = ` ${opening.text}`
       last = (found.at(-1) as Piece).end
       pieces.push(...found)
     }

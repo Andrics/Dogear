@@ -6,6 +6,8 @@ import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 
 const RATE = 16000
+/** What finding speech looks at in one go, in samples. */
+const WINDOW = 512
 
 /**
  * What the models have to be told. The names of their files are the same on Android.
@@ -72,7 +74,7 @@ export function startEngine({ library, vad, model, kind, lang, threads: count = 
         minSilenceDuration: 0.25,
         minSpeechDuration: 0.1,
         maxSpeechDuration: 18,
-        windowSize: 512,
+        windowSize: WINDOW,
       },
       sampleRate: RATE,
       numThreads: 1,
@@ -87,8 +89,12 @@ export function startEngine({ library, vad, model, kind, lang, threads: count = 
   const loud = (sound) => Float32Array.from(sound, (n) => n / 32768)
   return {
     async voice(sound) {
-      if (sound) addon.voiceActivityDetectorAcceptWaveform(detector, loud(sound))
-      else addon.voiceActivityDetectorFlush(detector)
+      // It only decides once for everything that it gets at a time.
+      const all = sound && loud(sound)
+      for (let i = 0; all && i < all.length; i += WINDOW) {
+        addon.voiceActivityDetectorAcceptWaveform(detector, all.slice(i, i + WINDOW))
+      }
+      if (!sound) addon.voiceActivityDetectorFlush(detector)
       /** @type {[number, number][]} */
       const found = []
       while (!addon.voiceActivityDetectorIsEmpty(detector)) {

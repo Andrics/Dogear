@@ -56,7 +56,7 @@ for (const l of langs) {
   const pieces = await listen((async function* () { for (let i = 0; i < all.length; i += RATE * 2) yield all.slice(i, i + RATE * 2) })(), engine, { lang })
   const took = (performance.now() - began) / 1000
   const cjk = ['ja', 'zh'].includes(lang) || lang === 'ko'
-  const want = norm(truth.map((t) => t.text).join(' '), cjk); const got = norm(pieces.map((p) => p.text).join(cjk ? '' : '').replace(/▁/g, ' '), cjk)
+  const want = norm(truth.map((t) => t.text).join(' '), cjk); const got = norm(linesFrom(pieces, lang).map((l) => l.text).join(' '), cjk)
   const wrong = edits(want, got) / want.length
   const { cues, heard } = timeLines(truth.map((t) => t.text), pieces)
   const off = cues.flatMap((c, i) => (c ? [Math.abs(c.start - truth[i]!.start)] : [])).sort((a, b) => a - b)
