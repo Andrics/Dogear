@@ -12,6 +12,7 @@ The apps show this to people when they are offered an update, so it is written f
 - Recordings and videos sound cleaner when you play them slower or faster. Voices and music keep their pitch without sounding torn.
 - The player in audio mode draws the real sound of a recording, so you can see the quiet and loud parts, also without subtitles.
 - Making subtitles is simpler: one large button for the line that comes next, the player below, and everything else behind the three dots. It looks like audio mode now, and on a computer the lines are next to the video.
+- The reader's options are behind a gear instead of Aa. What shows above Japanese and Chinese words is chosen there, or next to a video, and no longer in Settings.
 - On Android, updating no longer uses the phone's installer screen, which could stay on Installing without an end. This helps from the update after this one.
 
 ## 0.9.0

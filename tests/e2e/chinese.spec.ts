@@ -106,5 +106,6 @@ test('nothing about Chinese shows while learning another language', async ({ pag
   await expect(page.getByLabel('Characters')).toHaveCount(0)
   await page.getByLabel("Language you're learning").selectOption('zh')
   await expect(page.getByLabel('Characters')).toBeVisible()
-  await expect(page.getByLabel('Readings above words')).toBeVisible()
+  // That one is only in the reader's options.
+  await expect(page.getByLabel('Readings above words')).toHaveCount(0)
 })

@@ -71,13 +71,13 @@ In twelve languages, most of the stories that Global Storybooks recorded can als
 
 ### Read Japanese
 
-One more download finds whole words in Japanese lessons and shows furigana or romaji above them.
+One more download finds whole words in Japanese lessons and shows furigana or romaji above them. Choose which behind the gear in the reader.
 
 Another small one, of about 2 MB, knows the pitch accent of 300,000 words. Tap a word, and a line above its kana shows where the voice is high and where it falls. The number next to it is the part of the word after which it falls, as in most dictionaries, and 0 means that it doesn't. A bent word such as 食べました shows the accent of 食べる. Many compound words, such as 図書館, have no accent yet. Both downloads are in Settings and in the reader's options while you're learning Japanese.
 
 ### Read Chinese
 
-Read any lesson in simplified or traditional characters, whichever it was written in, with pinyin or zhuyin above them. Pinyin gives the pronunciation of the mainland, and zhuyin that of Taiwan. With zhuyin, text is also read aloud by a Taiwanese voice if your device has one, and otherwise Dogear tells you that a mainland one is used. The reader's **Aa** menu has both choices, and they need no download. A word you saved in one kind of characters counts in the other too. Words that can be read in several ways are read by what stands around them, which is right most of the time but not always.
+Read any lesson in simplified or traditional characters, whichever it was written in, with pinyin or zhuyin above them. Pinyin gives the pronunciation of the mainland, and zhuyin that of Taiwan. With zhuyin, text is also read aloud by a Taiwanese voice if your device has one, and otherwise Dogear tells you that a mainland one is used. Both choices are behind the gear in the reader, and they need no download. A word you saved in one kind of characters counts in the other too. Words that can be read in several ways are read by what stands around them, which is right most of the time but not always.
 
 ### Listen
 

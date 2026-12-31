@@ -248,8 +248,13 @@ test.describe('the voice for zhuyin', () => {
     await begin(page)
     await learn(page, 'zh')
   }
+  const options = async (page: Page) => {
+    await page.goto('/#/library')
+    await page.getByRole('link', { name: '折角的那一页' }).click()
+    await page.getByRole('button', { name: 'Reader options' }).click()
+  }
   const read = async (page: Page, readings: string) => {
-    await page.goto('/#/settings')
+    await options(page)
     await page.getByLabel('Readings above words').selectOption(readings)
   }
   const library = async (page: Page) => {
@@ -275,9 +280,9 @@ test.describe('the voice for zhuyin', () => {
     await expect(notice(page, 'Chinese')).toHaveCount(0)
 
     // The short line stays next to the choice itself.
-    await page.goto('/#/settings')
+    await options(page)
     await expect(page.getByText('This device has no Taiwanese voice')).toBeVisible()
-    await read(page, 'pinyin')
+    await page.getByLabel('Readings above words').selectOption('pinyin')
     await expect(page.getByText('This device has no Taiwanese voice')).toHaveCount(0)
   })
 

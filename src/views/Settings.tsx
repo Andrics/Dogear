@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { ChineseOptions } from '../components/ChineseOptions'
+import { CharactersChoice } from '../components/ChineseOptions'
 import { Corrections } from '../components/Corrections'
 import { FeedbackAddress } from '../components/FeedbackAddress'
 import { toast, toastError } from '../components/Toast'
@@ -126,7 +126,7 @@ export function Settings() {
       {settings.lang === 'zh' && (
         <section className="settings" aria-label="Chinese">
           <h2>Chinese</h2>
-          <ChineseOptions />
+          <CharactersChoice />
         </section>
       )}
 

@@ -655,7 +655,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
               </HeadMenu>
               <HeadMenu
                 label="Reader options"
-                button={<span className="options-a">Aa</span>}
+                button={<Icon name="gear" />}
                 open={menu === 'options'}
                 onOpen={showOptions}
               >

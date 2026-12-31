@@ -1,6 +1,5 @@
 import { offeredAccents, removeAccents, useStoredAccents } from '../accents'
 import { AccentsButton } from '../components/AccentsDownload'
-import { ReadingsChoice } from '../components/ReadingsChoice'
 import { SplitAgainSetting } from '../components/SplitAgain'
 import { SplitterButton, useOfferedSize } from '../components/SplitterDownload'
 import { toast, toastError } from '../components/Toast'
@@ -60,10 +59,6 @@ export function JapaneseSettings() {
         </div>
       </div>
       <SplitAgainSetting />
-      <ReadingsChoice lang="ja" className="setting">
-        Readings above words
-        <small>Shown in the reader. It needs the download.</small>
-      </ReadingsChoice>
       <AccentSetting />
     </section>
   )
