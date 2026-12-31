@@ -1,5 +1,6 @@
 import { offeredAccents, removeAccents, useStoredAccents } from '../accents'
 import { AccentsButton } from '../components/AccentsDownload'
+import { ReadingsChoice } from '../components/ReadingsChoice'
 import { SplitterButton, useOfferedSize } from '../components/SplitterDownload'
 import { toast, toastError } from '../components/Toast'
 import { megabytes } from '../dictionaries'
@@ -11,11 +12,9 @@ import {
   tryAgain,
   useSplitter,
 } from '../splitter'
-import { type Settings, updateSettings, useSettings } from '../store'
 
 /** Only shown to people who are learning Japanese. */
 export function JapaneseSettings() {
-  const { readings } = useSettings()
   const splitter = useSplitter()
   const size = useOfferedSize(splitter === null, offeredSplitter)
   if (splitter === undefined) return null
@@ -59,20 +58,10 @@ export function JapaneseSettings() {
           )}
         </div>
       </div>
-      <label className="setting">
-        <span>
-          Readings above words
-          <small>Shown in the reader. It needs the download.</small>
-        </span>
-        <select
-          value={readings}
-          onChange={(e) => updateSettings({ readings: e.target.value as Settings['readings'] })}
-        >
-          <option value="none">None</option>
-          <option value="furigana">Furigana</option>
-          <option value="romaji">Romaji</option>
-        </select>
-      </label>
+      <ReadingsChoice lang="ja" className="setting">
+        Readings above words
+        <small>Shown in the reader. It needs the download.</small>
+      </ReadingsChoice>
       <AccentSetting />
     </section>
   )
