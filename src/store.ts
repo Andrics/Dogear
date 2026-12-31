@@ -49,6 +49,8 @@ export interface Settings {
   findUpdates: boolean
   /** Warnings about something missing that were put away for good, as `language:kind`. */
   hiddenWarnings: string[]
+  /** Which dictionary to show first, by id. Those that are missing here come in their usual order. */
+  dictionaryOrder: string[]
   /** The version whose notice in the library was closed. */
   skippedVersion: string
   /** Show a notification when there is a newer version, even while the app is closed. */
@@ -88,6 +90,7 @@ const DEFAULTS: Settings = {
   followCaptions: true,
   findUpdates: true,
   hiddenWarnings: [],
+  dictionaryOrder: [],
   skippedVersion: '',
   notifyUpdates: false,
   reminder: false,

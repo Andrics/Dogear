@@ -14,7 +14,8 @@ import {
 import type { Entry } from './lib/dictionary'
 import { language } from './lib/languages'
 import { lookUpOffline } from './lib/offline'
-import { createStore } from './store'
+import { dictionaryKey } from './lib/text'
+import { createStore, getSettings } from './store'
 
 /** Where the dictionaries are published. The address follows the name of the repository. */
 export const PLACE = import.meta.env.VITE_DICTIONARIES_URL ?? 'https://andrics.github.io/Dogear/'
@@ -219,15 +220,62 @@ export function readerOf<Item = StoredItem>(id: string, { file, firstKeys }: Sto
   }
 }
 
-/** Looks a word up in the downloaded dictionary. Null when there is none for the language. */
-export async function lookUpOnDevice(
-  text: string,
-  after: string,
-  lang: string,
-): Promise<Entry[] | null> {
-  const dictionary = await db.dictionaries.get(lang)
-  if (!dictionary) return null
-  return lookUpOffline(text, after, lang, readerOf(lang, dictionary))
+/** A dictionary on this device, downloaded or from the person's own files. */
+export interface OnDevice {
+  id: string
+  /** Empty for the downloaded one. */
+  name: string
+  stored: StoredDictionary
+  unclassed: boolean
+}
+
+/** Every dictionary there is for a language, the one to show first at the front. */
+export async function inOrder(lang: string): Promise<OnDevice[]> {
+  const [own, downloaded] = await Promise.all([
+    db.ownDictionaries.where('lang').equals(lang).sortBy('addedAt'),
+    db.dictionaries.get(lang),
+  ])
+  const all: OnDevice[] = own.map((d) => ({
+    id: d.id,
+    name: d.name,
+    stored: d,
+    unclassed: d.unclassed,
+  }))
+  if (downloaded) all.push({ id: lang, name: '', stored: downloaded, unclassed: false })
+  const order = getSettings().dictionaryOrder
+  // Whoever adds a dictionary wants to see it, so a new one goes before those with a place.
+  const place = ({ id, name }: OnDevice) =>
+    name || order.includes(id) ? order.indexOf(id) : order.length
+  return all.sort((a, b) => place(a) - place(b))
+}
+
+export interface Found {
+  id: string
+  name: string
+  entries: Entry[]
+}
+
+/** Looks a word up in every dictionary on this device. Leaves out those that don't have it. */
+export async function lookUpOnDevice(text: string, after: string, lang: string): Promise<Found[]> {
+  const dictionaries = await inOrder(lang)
+  const look = ({ id, stored, unclassed }: OnDevice, text: string, after = '') =>
+    lookUpOffline(text, after, lang, readerOf(id, stored), unclassed)
+  const found = await Promise.all(
+    dictionaries.map(async (d) => ({ ...d, entries: await look(d, text, after) })),
+  )
+  // Many dictionaries only list "go". Another one may know that "went" is a form of it.
+  const key = dictionaryKey(text, lang)
+  const bases = new Set(found.flatMap((d) => d.entries.map((entry) => entry.word)))
+  for (const base of bases) if (dictionaryKey(base, lang) === key) bases.delete(base)
+  if (!language(lang).unspaced && bases.size > 0) {
+    for (const d of found) {
+      if (d.entries.length > 0) continue
+      for (const base of [...bases].slice(0, 2)) d.entries.push(...(await look(d, base)))
+    }
+  }
+  return found
+    .filter((d) => d.entries.length > 0)
+    .map(({ id, name, entries }) => ({ id, name, entries }))
 }
 
 export const megabytes = (bytes: number) =>

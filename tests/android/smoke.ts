@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { _android as android, type Page } from '@playwright/test'
+import { KLEINES_XZ } from '../fixtures/kleines.ts'
 import { addRecording } from '../recording.ts'
 import { LATER, serveReleases } from '../releases.ts'
 
@@ -135,6 +136,37 @@ const onScreen = async (text: RegExp, seconds = 30) => {
 const tapOnScreen = async (text: RegExp, seconds?: number) => {
   const { x, y } = await onScreen(text, seconds)
   await device.shell(`input tap ${x} ${y}`)
+}
+
+/** Chooses a file on Android's own screen for that. */
+const pickFile = async (name: RegExp) => {
+  // It opens on recent files, which may not list a file that was only just put there.
+  if (!(await onScreen(name, 8).catch(() => null))) {
+    await tapOnScreen(/^Show roots$/)
+    await device.screenshot({ path: `${shots}/chooser-places.png` })
+    await tapOnScreen(/^Downloads$/)
+  }
+  await onScreen(name)
+  await device.screenshot({ path: `${shots}/chooser.png` })
+  await tapOnScreen(name)
+}
+
+/** Adds a StarDict dictionary, packed in the way that takes the most to open. */
+const addsDictionary = async (page: Page) => {
+  await device.push(Buffer.from(KLEINES_XZ, 'base64'), '/sdcard/Download/kleines.tar.xz')
+  await page.evaluate(() => {
+    location.hash = '#/settings'
+  })
+  await page.getByLabel('Language of the dictionary').selectOption('de')
+  await page.getByRole('button', { name: 'Add from files' }).click()
+  await pickFile(/^kleines(\.tar)?(\.xz)?$/)
+  const remove = page.getByRole('button', { name: 'Remove Kleines Wörterbuch' })
+  await remove.scrollIntoViewIfNeeded()
+  await device.screenshot({ path: `${shots}/own-dictionary.png` })
+  assert.match(await page.getByText(/^German, /).innerText(), /3 words/)
+  await remove.click()
+  await remove.waitFor({ state: 'detached' })
+  console.log('Added a dictionary from a file, and removed it')
 }
 
 /** Goes back once the screen with this text shows. */
@@ -285,16 +317,7 @@ try {
     buffer: Buffer.from('1\n00:00:00,500 --> 00:00:11,000\nUn gato en la ventana.\n'),
   })
   await page.getByRole('button', { name: 'Choose a video' }).click()
-  // It opens on recent files, which may not list a file that was only just put there.
-  const file = /^clip(\.webm)?$/
-  if (!(await onScreen(file, 8).catch(() => null))) {
-    await tapOnScreen(/^Show roots$/)
-    await device.screenshot({ path: `${shots}/chooser-places.png` })
-    await tapOnScreen(/^Downloads$/)
-  }
-  await onScreen(file)
-  await device.screenshot({ path: `${shots}/chooser.png` })
-  await tapOnScreen(file)
+  await pickFile(/^clip(\.webm)?$/)
   await page.getByText('clip.webm').waitFor()
   await page.getByRole('button', { name: 'Add and watch' }).click()
   await playsVideo(page)
@@ -350,6 +373,7 @@ try {
   const log = await device.shell('logcat -d')
   assert(!log.includes(key), "The key is in the phone's log")
   await readsJapanese(page)
+  await addsDictionary(page)
   await page.evaluate(() => {
     location.hash = '#/library'
   })

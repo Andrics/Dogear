@@ -120,7 +120,17 @@ export interface StoredDictionary {
   firstKeys: string[]
 }
 
+/** A dictionary that the person added from a file. */
+export interface OwnStored extends StoredDictionary {
+  id: string
+  name: string
+  /** It is Japanese and never says how its words bend. */
+  unclassed: boolean
+  addedAt: number
+}
+
 export interface DictionaryBlock {
+  /** Or the id of what else is kept in blocks, such as a person's own dictionary. */
   lang: string
   n: number
   data: Uint8Array
@@ -168,6 +178,8 @@ export class AppDatabase extends Dexie {
   lookups!: Table<CachedLookup, string>
   /** Downloaded dictionaries. They stay out of backups and sync, since each device can get its own. */
   dictionaries!: Table<StoredDictionary, string>
+  /** Dictionaries from the person's own files. Their blocks are kept with the others. */
+  ownDictionaries!: Table<OwnStored, string>
   dictionaryBlocks!: Table<DictionaryBlock, [string, number]>
   /** These stay out of backups and sync too. */
   splitters!: Table<StoredSplitter, string>
@@ -194,6 +206,7 @@ export class AppDatabase extends Dexie {
     this.version(6).stores({ splitters: 'lang', splitterData: 'lang', splitLessons: 'lessonId' })
     this.version(7).stores({ pictures: 'lessonId' })
     this.version(8).stores({ accents: 'lang' })
+    this.version(9).stores({ ownDictionaries: 'id, lang' })
   }
 }
 

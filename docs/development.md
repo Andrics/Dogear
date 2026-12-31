@@ -19,6 +19,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `src/views`, `src/components`      | The screens                                                                                          |
 | `src/sync`                         | Keeping devices in step through a shared file store, and the Dropbox connection                      |
 | `src/dictionaries.ts`                | Downloading dictionaries, and looking words up in them                                               |
+| `src/owndictionaries.ts`             | Adding people's own dictionaries, which `src/importer.worker.ts` reads and packs                     |
 | `dictionaries`                       | Makes the dictionary files from their original sources                                               |
 | `src/stories.ts`                     | Downloading stories as lessons                                                                       |
 | `stories`                            | Picks the stories that may be shared, and makes their files                                          |

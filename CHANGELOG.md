@@ -4,6 +4,7 @@ The apps show this to people when they are offered an update, so it is written f
 
 ## 0.10.0
 
+- Add your own dictionaries from files, in Settings: Yomitan, StarDict, or a simple list of words. You can have several for one language and choose which one shows first.
 - On Android, updating no longer uses the phone's installer screen, which could stay on Installing without an end. This helps from the update after this one.
 
 ## 0.9.0

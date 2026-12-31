@@ -19,8 +19,11 @@ export interface StoredWord {
   c?: WordClass[]
 }
 
-/** Where a word is explained: a key, and which of its words when it isn't all of them. */
-export type Reference = [string, number?]
+/**
+ * Where a word is explained: a key, and which of its words when it isn't all of them, by number,
+ * or by reading in the dictionaries people add themselves.
+ */
+export type Reference = [string, (number | string)?]
 export type StoredItem = StoredWord | Reference
 export type StoredEntry = [key: string, ...items: StoredItem[]]
 

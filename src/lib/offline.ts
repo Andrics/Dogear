@@ -29,18 +29,24 @@ async function wordsAt(key: string, read: ReadKey): Promise<StoredWord[]> {
     const [target, index] = item
     const there = ((await read(target)) ?? []).filter((i): i is StoredWord => !Array.isArray(i))
     if (index === undefined) words.push(...there)
+    else if (typeof index === 'string') words.push(...there.filter(({ r }) => r === index))
     else if (there[index]) words.push(there[index])
   }
   return words
 }
 
 /** The words that `text` can be, exactly as long as it is. */
-async function matches(text: string, lang: string, read: ReadKey): Promise<StoredWord[]> {
+async function matches(
+  text: string,
+  lang: string,
+  read: ReadKey,
+  unclassed: boolean,
+): Promise<StoredWord[]> {
   if (lang !== 'ja') return wordsAt(dictionaryKey(text, lang), read)
   const found: StoredWord[] = []
   for (const { word, kind } of baseForms(text)) {
     for (const entry of await wordsAt(dictionaryKey(word, lang), read)) {
-      if (kind === '' || entry.c?.includes(kind)) found.push(entry)
+      if (kind === '' || unclassed || entry.c?.includes(kind)) found.push(entry)
     }
   }
   return found
@@ -50,13 +56,13 @@ async function matches(text: string, lang: string, read: ReadKey): Promise<Store
  * Finds the words in a piece of text without spaces. The longest word wins, and it may run on
  * into what comes `after`, because the reader sometimes splits a word in the middle.
  */
-async function scan(text: string, after: string, lang: string, read: ReadKey) {
+async function scan(text: string, after: string, lang: string, read: ReadKey, unclassed: boolean) {
   const found: StoredWord[] = []
   const all = text + after
   for (let at = 0; at < text.length; ) {
     let step = 0
     for (let end = Math.min(all.length, at + REACH); end > at; end--) {
-      const words = await matches(all.slice(at, end), lang, read)
+      const words = await matches(all.slice(at, end), lang, read, unclassed)
       if (words.length === 0) continue
       step ||= end - at
       found.push(...words)
@@ -71,23 +77,29 @@ async function scan(text: string, after: string, lang: string, read: ReadKey) {
 
 /**
  * Looks up `text` as it stands in the lesson, with the rest of its sentence as `after`.
- * Gives nothing when the dictionary doesn't have it.
+ * Gives nothing when the dictionary doesn't have it. `unclassed` is for a Japanese dictionary
+ * that never says how its words bend, so that every guess has to be believed.
  */
 export async function lookUpOffline(
   text: string,
   after: string,
   lang: string,
   read: ReadKey,
+  unclassed = false,
 ): Promise<Entry[]> {
   let found: StoredWord[]
   if (lang === 'ja' || lang === 'zh') {
     // Only what is joined to the text can be part of the same word.
     const joined = /^[\p{L}\p{M}ー]*/u.exec(after)?.[0] ?? ''
-    found = await scan(text, joined.slice(0, REACH), lang, read)
+    found = await scan(text, joined.slice(0, REACH), lang, read, unclassed)
   } else {
-    found = await matches(text, lang, read)
+    found = await matches(text, lang, read, unclassed)
   }
-  // The same word can turn up under several forms, unpacked anew each time.
-  const different = new Map(found.map((word) => [JSON.stringify(word), word]))
+  // The same word can turn up under several forms and spellings, unpacked anew each time.
+  const different = new Map<string, StoredWord>()
+  for (const word of found) {
+    const id = JSON.stringify([word.r, word.s])
+    if (!different.has(id)) different.set(id, word)
+  }
   return [...different.values()].slice(0, MOST).map(show)
 }

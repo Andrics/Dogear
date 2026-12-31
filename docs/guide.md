@@ -37,6 +37,20 @@ Definitions come from Wiktionary or a dictionary you download, sentence translat
 
 Get one for each language you want, inside the app, and look words up without internet. Japanese comes with kana and Chinese with pinyin. No dictionary is included, so the app stays small, and removing one frees its space.
 
+### Add your own dictionaries
+
+If you have dictionaries as files, add them under **Your own dictionaries** in Settings. Dogear reads:
+
+- **Yomitan** dictionaries, as the `.zip` they come in.
+- **StarDict** dictionaries, packed as `.zip`, `.tar.xz`, `.tar.bz2` or `.tar.gz`. If yours is unpacked, choose its `.ifo`, `.idx` and `.dict` files together, and `.syn` if there is one.
+- **Lists of words** in a `.txt` or `.tsv` file, with a word, a tab and its meaning on each line.
+
+Choose the language first. Yomitan dictionaries often say themselves which one they are for, and then that counts. A big dictionary can take a minute or more to read, and you can stop it halfway.
+
+You can have several for one language. The word panel shows the name of each one above its meanings, and **Move up** in Settings decides which comes first. Adding a newer edition replaces the older one. They only show text: pictures, sounds, examples and notes are left out, and so are Yomitan's lists of frequencies, characters and pitch accents. Many dictionaries only list the basic form of a word. Japanese forms are always found, and in other languages it helps to have the dictionary that Dogear offers as well, because it knows many forms.
+
+Your own dictionaries stay on the device you add them to. They aren't in backups and don't sync.
+
 ### Know what is missing
 
 If something isn't there for the language you're learning, the library tells you: no dictionary on this device, no voice to read aloud, a mainland voice standing in for a Taiwanese one while you use zhuyin, Japanese words that are still cut into pieces, or meanings that only come in English. Downloads are offered right there. **Not now** hides the warning until you start Dogear again, and **Don't show again** puts it away for that language only. **Settings** can bring hidden warnings back.
@@ -206,7 +220,7 @@ The browser version can't use DeepL, because DeepL doesn't answer web pages.
 
 ## What leaves your device
 
-- The word you tap, or see in a review without a saved meaning, is sent to Wiktionary, unless a dictionary you downloaded has it. You can turn this off in Settings, and then it's only sent when you ask.
+- The word you tap, or see in a review without a saved meaning, is sent to Wiktionary, unless a dictionary on your device has it. You can turn this off in Settings, and then it's only sent when you ask.
 - Opening Settings checks GitHub for dictionaries, and so does the library while it warns you that one is missing. Opening Easy stories checks it for stories and shows their pictures. That is also where they are downloaded from.
 - The Windows and Android apps ask GitHub whether there is a newer version when they start. You can turn this off in Settings. If you turn on notifications about new versions, they also ask once a day while they're closed. Updates are downloaded from GitHub too, only when you press Download.
 - A sentence is sent to MyMemory only when you press Translate, or drag over words while watching a video. With a DeepL key of your own, it goes to DeepL instead, and to MyMemory only for languages DeepL doesn't have.

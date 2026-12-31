@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { DictionaryDownload } from '../components/DictionaryDownload'
+import { OwnDictionaries } from '../components/OwnDictionaries'
 import { toast, toastError } from '../components/Toast'
 import { db } from '../db'
 import { getCatalog, megabytes, removeDictionary } from '../dictionaries'
@@ -80,6 +81,8 @@ export function DictionarySettings() {
         <summary>Other languages</summary>
         <ul className="dictionaries">{others.map((l) => row(l.code))}</ul>
       </details>
+      {stored.length > 1 && <p className="hint">All together they take up {megabytes(used)}.</p>}
+      <OwnDictionaries />
       {hiddenWarnings.length > 0 && (
         <div className="setting">
           <span>
@@ -94,7 +97,6 @@ export function DictionarySettings() {
           </button>
         </div>
       )}
-      {stored.length > 1 && <p className="hint">All together they take up {megabytes(used)}.</p>}
     </section>
   )
 }

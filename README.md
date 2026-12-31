@@ -60,7 +60,7 @@ Follow your study time, words read, daily goal and days in a row.
 
 ## And also
 
-- **Works offline** with dictionaries you download inside the app.
+- **Works offline** with dictionaries you download inside the app, or your own from Yomitan and StarDict.
 - **Syncs** your computer and phone through your own Dropbox, if you want.
 - **Translates** sentences with MyMemory, or DeepL with your own key.
 - **Reminds** you to study, at the times you choose.

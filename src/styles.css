@@ -3355,6 +3355,16 @@ td {
   list-style: none;
 }
 
+.own-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dictionary-name {
+  margin-top: 0.5rem;
+  font-weight: 600;
+}
+
 .dictionary-actions {
   display: flex;
   flex: 1;
