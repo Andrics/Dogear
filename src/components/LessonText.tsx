@@ -93,6 +93,8 @@ export function WordArea(props: {
   joined?: (a: number, b: number) => boolean
   /** Lets a finger select several words too. The page then only scrolls up and down. */
   touch?: boolean
+  /** True while a finger crossing the words means something else, such as turning the page. */
+  busy?: () => boolean
   className?: string
   style?: React.CSSProperties
   children: React.ReactNode
@@ -135,7 +137,7 @@ export function WordArea(props: {
       onPointerOver={(e) => {
         const start = drag.current
         const word = wordAt(e.target)
-        if (!start || !(e.buttons & 1) || !word) return
+        if (!start || !(e.buttons & 1) || !word || props.busy?.()) return
         if (word.s !== start.s && !props.joined?.(word.s, start.s)) return
         if (word.s === start.s && word.t === start.t && !start.last) return
         const back = word.s < start.s || (word.s === start.s && word.t < start.t)

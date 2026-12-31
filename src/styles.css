@@ -1203,6 +1203,28 @@ input[type="range"] {
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%);
 }
 
+/* A finger dragging sideways turns the page. */
+.reader .sheet {
+  touch-action: pan-y;
+}
+
+@media (any-pointer: coarse) {
+  .reader-body {
+    overflow-x: clip;
+  }
+}
+
+.word[data-held] {
+  outline: 0.12em solid var(--select);
+  outline-offset: 0.08em;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .by-touch {
+    display: none;
+  }
+}
+
 .text-size {
   display: flex;
 }

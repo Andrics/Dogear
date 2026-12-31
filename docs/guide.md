@@ -17,6 +17,8 @@ Everything Dogear does, and how to set it up. For a quick look, start with the [
 
 Paste text, or open an e-book (EPUB), subtitles (SRT, VTT), a text file or a saved web page.
 
+On a touch screen, drag the page sideways to turn it. To select several words, hold the first one for a moment until it gets a frame, then drag.
+
 ### See what you know
 
 New words, words you're learning and words you know look different on every page. The library counts how many words of each lesson are known, seen and unknown, and **Lesson info** in a lesson's menu adds a preview, so you can pick one that suits you.
