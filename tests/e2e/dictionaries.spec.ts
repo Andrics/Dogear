@@ -193,6 +193,7 @@ test.describe('what is missing for a language', () => {
     await learn(page, 'ja')
     await expect(notice(page, 'Japanese')).toContainText('Japanese words are cut into pieces')
     await learn(page, 'es')
+    await expect(page.getByRole('heading', { name: 'Spanish library' })).toBeVisible()
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Spanish library' })).toBeVisible()
     await expect(notice(page, 'Spanish')).toHaveCount(0)

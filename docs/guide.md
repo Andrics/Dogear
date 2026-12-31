@@ -51,7 +51,7 @@ Another small one, of about 2 MB, knows the pitch accent of 300,000 words. Tap a
 
 ### Read Chinese
 
-Read any lesson in simplified or traditional characters, whichever it was written in, with pinyin or zhuyin above them. Pinyin gives the pronunciation of the mainland, and zhuyin that of Taiwan. The reader's **Aa** menu has both choices, and they need no download. A word you saved in one kind of characters counts in the other too. Words that can be read in several ways are read by what stands around them, which is right most of the time but not always.
+Read any lesson in simplified or traditional characters, whichever it was written in, with pinyin or zhuyin above them. Pinyin gives the pronunciation of the mainland, and zhuyin that of Taiwan. With zhuyin, text is also read aloud by a Taiwanese voice if your device has one. The reader's **Aa** menu has both choices, and they need no download. A word you saved in one kind of characters counts in the other too. Words that can be read in several ways are read by what stands around them, which is right most of the time but not always.
 
 ### Listen
 
