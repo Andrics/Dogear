@@ -261,7 +261,13 @@ export function Definitions(props: {
       )}
       {goOnline && !entries && !error && <p className="hint">Looking it up</p>}
       {goOnline && error && <p className="hint">{error}</p>}
-      {nothing && <p className="hint">No dictionary entry for this.</p>}
+      {nothing && (
+        <p className="hint">
+          No dictionary entry for this.
+          {language(lang).joins &&
+            ` ${language(lang).name} writes small words and endings onto other words, and the dictionary mostly lists words without them.`}
+        </p>
+      )}
       {entries?.map((entry, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: two entries can share a word and reading
         <Senses key={i} {...entry} lang={lang} onUse={props.onUse} />

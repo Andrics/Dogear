@@ -9,12 +9,14 @@ export interface Language {
   rtl?: boolean
   /** Written without spaces between words. */
   unspaced?: boolean
+  /** Writes small words and endings onto other words, where dictionaries leave them off. */
+  joins?: boolean
   /** Section keys used by English Wiktionary, when they differ from `code`. */
   wiktionary?: string[]
 }
 
 export const LANGUAGES: Language[] = [
-  { code: 'ar', name: 'Arabic', nativeName: 'العربية', speech: 'ar-SA', rtl: true },
+  { code: 'ar', name: 'Arabic', nativeName: 'العربية', speech: 'ar-SA', rtl: true, joins: true },
   { code: 'ca', name: 'Catalan', nativeName: 'Català', speech: 'ca-ES' },
   { code: 'zh', name: 'Chinese', nativeName: '中文', speech: 'zh-CN', unspaced: true },
   { code: 'cs', name: 'Czech', nativeName: 'Čeština', speech: 'cs-CZ' },
@@ -25,13 +27,13 @@ export const LANGUAGES: Language[] = [
   { code: 'fr', name: 'French', nativeName: 'Français', speech: 'fr-FR' },
   { code: 'de', name: 'German', nativeName: 'Deutsch', speech: 'de-DE' },
   { code: 'el', name: 'Greek', nativeName: 'Ελληνικά', speech: 'el-GR' },
-  { code: 'he', name: 'Hebrew', nativeName: 'עברית', speech: 'he-IL', rtl: true },
+  { code: 'he', name: 'Hebrew', nativeName: 'עברית', speech: 'he-IL', rtl: true, joins: true },
   { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', speech: 'hi-IN' },
   { code: 'hu', name: 'Hungarian', nativeName: 'Magyar', speech: 'hu-HU' },
   { code: 'id', name: 'Indonesian', nativeName: 'Bahasa Indonesia', speech: 'id-ID' },
   { code: 'it', name: 'Italian', nativeName: 'Italiano', speech: 'it-IT' },
   { code: 'ja', name: 'Japanese', nativeName: '日本語', speech: 'ja-JP', unspaced: true },
-  { code: 'ko', name: 'Korean', nativeName: '한국어', speech: 'ko-KR' },
+  { code: 'ko', name: 'Korean', nativeName: '한국어', speech: 'ko-KR', joins: true },
   { code: 'la', name: 'Latin', nativeName: 'Latina', speech: 'la' },
   {
     code: 'nb',

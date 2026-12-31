@@ -31,7 +31,7 @@ export const useSplitter = () =>
 
 export const isOutdated = (splitter: StoredSplitter) => splitter.engine !== ENGINE
 export const isBroken = (splitter: StoredSplitter) => splitter.tries >= MOST_TRIES
-const works = (splitter: StoredSplitter | null | undefined) =>
+export const works = (splitter: StoredSplitter | null | undefined) =>
   !!splitter && !isOutdated(splitter) && !isBroken(splitter)
 
 export async function offeredSplitter(signal?: AbortSignal) {

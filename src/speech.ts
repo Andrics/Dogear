@@ -25,6 +25,23 @@ function browserVoice(lang: string): SpeechSynthesisVoice | undefined {
   )
 }
 
+/** Whether this device can read a language aloud. Null when it doesn't say. */
+export async function hasVoice(lang: string): Promise<boolean | null> {
+  if (isNative) {
+    return TextToSpeech.isLanguageSupported({ lang: language(lang).speech }).then(
+      ({ supported }) => supported,
+      () => null,
+    )
+  }
+  if (!window.speechSynthesis) return false
+  // Some browsers list their voices late.
+  for (let i = 0; i < 10; i++) {
+    if (window.speechSynthesis.getVoices().length > 0) return !!browserVoice(lang)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+  }
+  return null
+}
+
 /**
  * Reads text aloud. Resolves to true when it was read to the end, and to false when
  * something else stopped it.
