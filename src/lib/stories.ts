@@ -1,5 +1,7 @@
 // Stories people can download inside the app. `stories/build.ts` publishes a list for each
 // language, a small file for each story, and one picture for each that all languages share.
+import type { Cue } from './importers'
+
 export const STORIES_FORMAT = 1
 
 /** Who made something, and under which license. It has to stay with it wherever it goes. */
@@ -13,6 +15,15 @@ export interface Credit {
   licenseUrl: string
   /** Where it was published. */
   project: string
+  url: string
+}
+
+/** Who is heard in the recording of a story. */
+export interface Voice {
+  name: string
+  license: string
+  licenseUrl: string
+  /** Where it was published. */
   url: string
 }
 
@@ -36,6 +47,8 @@ export interface StoryOffer extends PublishedFile {
   pages: number
   author: string
   cover: PublishedFile & { width: number; height: number }
+  /** A recording of someone reading it, for some stories. */
+  audio?: PublishedFile
 }
 
 export interface StoryList {
@@ -47,6 +60,8 @@ export interface StoryFile {
   title: string
   pages: { text: string; english?: string }[]
   credit: Credit
+  /** Says when each line of the text is spoken in the recording. */
+  voice?: Voice & { cues: Cue[] }
 }
 
 export const LEVELS: Record<Level, { name: string; about: string }> = {
@@ -75,3 +90,6 @@ export function isCredit(v: Partial<Credit> | null): v is Credit {
     [v.pictures, v.translation, v.adaptation].every((name) => name === undefined || isName(name))
   )
 }
+
+export const isVoice = (v: Partial<Voice> | null): v is Voice =>
+  !!v && [v.name, v.license].every(isName) && [v.licenseUrl, v.url].every(isLink)

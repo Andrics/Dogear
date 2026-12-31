@@ -31,13 +31,22 @@ export async function buildSplitter(from: string, to: string, problems: string[]
     ]),
   ])
 
-  const split = await startAnalyser(await openPack(pack))
+  const { split, baseOf } = await startAnalyser(await openPack(pack))
   for (const [text, words, romaji] of CHECKS) {
     const found = split(text).filter((w) => /\p{L}/u.test(w.text))
     const result = [found.map((w) => w.text).join(' '), found.map((w) => w.romaji).join(' ')]
     if (result[0] !== words || result[1] !== romaji) {
       problems.push(`Splitting "${text}" gave ${result.join(' / ')}`)
     }
+  }
+
+  for (const [form, base] of [
+    ['食べました', '食べる'],
+    ['高くない', '高い'],
+    ['行きたくなかった', '行く'],
+    ['先生', '先生'],
+  ] as const) {
+    if (baseOf(form) !== base) problems.push(`${form} should be a form of ${base}`)
   }
 
   const sha256 = createHash('sha256').update(pack).digest('hex')

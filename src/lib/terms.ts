@@ -60,15 +60,20 @@ export function isLearning(status: Status): status is 1 | 2 | 3 | 4 {
   return status >= 1 && status <= 4
 }
 
-/**
- * How many words are known. Each written form counts, so "go" and "went" are two, and this
- * is not the size of someone's vocabulary.
- */
-export function countKnown(terms: Iterable<Term>): number {
-  let known = 0
-  for (const t of terms) if (t.status === KNOWN && t.parts.length === 1) known++
+/** The stored forms of the single words that are known. */
+export function knownWords(terms: Iterable<Term>): string[] {
+  const known: string[] = []
+  for (const { status, parts } of terms) {
+    if (status === KNOWN && parts.length === 1) known.push(parts[0] as string)
+  }
   return known
 }
+
+/**
+ * How many words are known. Each written form counts, so "go" and "went" are two, and this
+ * is not the size of someone's vocabulary. `src/forms.ts` counts them as one.
+ */
+export const countKnown = (terms: Iterable<Term>): number => knownWords(terms).length
 
 export function isStatus(value: unknown): value is Status {
   return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 5

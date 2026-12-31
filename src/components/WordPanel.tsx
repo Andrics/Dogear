@@ -1,8 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { db } from '../db'
-import { lookUpOnDevice } from '../dictionaries'
-import { dictionaryLinks, type Entry } from '../lib/dictionary'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { type Found, inOrder, lookUpOnDevice } from '../dictionaries'
+import { dictionaryLinks, type Entry, type Sense } from '../lib/dictionary'
 import { hanzi } from '../lib/hanzi'
 import { language } from '../lib/languages'
 import { sentenceId } from '../lib/sentences'
@@ -22,6 +21,7 @@ import {
 import { translate } from '../translate'
 import { Accents } from './Accents'
 import { DictionaryDownload } from './DictionaryDownload'
+import { FixWords } from './FixWords'
 import { Icon } from './Icon'
 import { SaveSentence } from './SaveSentence'
 import { StatusPicker } from './StatusPicker'
@@ -33,6 +33,8 @@ export interface Selected {
   text: string
   parts: string[]
   sentence: Sentence
+  /** Its first and last token there. Missing when it goes on in the next line. */
+  range?: { from: number; to: number }
   /** The rest of the sentence. */
   after: string
   /** A translation that came with the lesson. */
@@ -45,9 +47,11 @@ interface Props {
   /** Grows or shrinks the selection by a word. */
   onExtend: (by: 1 | -1) => void
   canExtend: { grow: boolean; shrink: boolean }
+  /** Words were joined or split. The one at this place in the sentence should be selected. */
+  onFixed: (sentence: Sentence, place: number) => void
 }
 
-export function WordPanel({ selected, onClose, onExtend, canExtend }: Props) {
+export function WordPanel({ selected, onClose, onExtend, canExtend, onFixed }: Props) {
   const { lang, text, parts, sentence } = selected
   const id = termId(lang, parts)
   const settings = useSettings()
@@ -80,6 +84,14 @@ export function WordPanel({ selected, onClose, onExtend, canExtend }: Props) {
     }
   }
 
+  const fix = (
+    <FixWords
+      key={`${sentence.index} ${selected.range?.from} ${selected.range?.to}`}
+      selected={selected}
+      onFixed={onFixed}
+    />
+  )
+
   return (
     <aside className="panel" aria-label="Selected word">
       <header className="panel-head">
@@ -99,6 +111,8 @@ export function WordPanel({ selected, onClose, onExtend, canExtend }: Props) {
 
       <StatusPicker value={term?.status ?? null} onChange={setStatus} />
       <p className="hint">{term ? STATUS_NAMES[term.status] : 'New word'}</p>
+      {/* Without spaces, words are often cut wrongly. Elsewhere that is rare. */}
+      {language(lang).unspaced && fix}
 
       <TextField
         label="Meaning"
@@ -145,6 +159,7 @@ export function WordPanel({ selected, onClose, onExtend, canExtend }: Props) {
           Drop last word
         </button>
       </div>
+      {!language(lang).unspaced && fix}
 
       <p className="links">
         {dictionaryLinks(text, lang, settings.translateTo).map((link) => (
@@ -210,23 +225,27 @@ export function Definitions(props: {
   const { text, parts, lang, after } = props.selected
   const norm = parts.join(' ')
   const [asked, setAsked] = useState(false)
-  /** Null until the downloaded dictionary has been tried. Without one, or a match, it's empty. */
-  const [onDevice, setOnDevice] = useState<Entry[] | null>(null)
+  /** Null until the dictionaries on this device have been tried. Without a match it's empty. */
+  const [onDevice, setOnDevice] = useState<Found[] | null>(null)
   const [online, setOnline] = useState<Entry[] | null>(null)
   const [error, setError] = useState('')
-  const downloaded = useLiveQuery(async () => (await db.dictionaries.get(lang))?.file ?? '', [lang])
+  /** Names every edition of every dictionary, so empty means that there is none. */
+  const there = useLiveQuery(
+    async () => (await inOrder(lang)).map((d) => d.stored.file).join('|'),
+    [lang],
+  )
 
   // Runs again when a download finishes, so the open word gets its answer from it.
   useEffect(() => {
-    if (downloaded === undefined) return
+    if (there === undefined) return
     let wanted = true
     lookUpOnDevice(text, after, lang)
-      .catch(() => null)
-      .then((found) => wanted && setOnDevice(found ?? []))
+      .catch(() => [])
+      .then((found) => wanted && setOnDevice(found))
     return () => {
       wanted = false
     }
-  }, [downloaded, text, after, lang])
+  }, [there, text, after, lang])
 
   const missing = onDevice?.length === 0
   const goOnline = missing && (props.auto || asked)
@@ -254,8 +273,8 @@ export function Definitions(props: {
     }
   }, [goOnline, text, norm, lang])
 
-  const entries = onDevice?.length ? onDevice : goOnline ? online : null
-  const nothing = goOnline && entries?.length === 0
+  const entries = goOnline ? online : null
+  const nothing = entries?.length === 0
   return (
     <section className="definitions" aria-label="Dictionary" aria-live="polite">
       {missing && !goOnline && (
@@ -272,6 +291,17 @@ export function Definitions(props: {
             ` ${language(lang).name} writes small words and endings onto other words, and the dictionary mostly lists words without them.`}
         </p>
       )}
+      {onDevice?.map(({ id, name, entries }) => (
+        <Fragment key={id}>
+          {(name || onDevice.length > 1) && (
+            <p className="hint dictionary-name">{name || 'Downloaded dictionary'}</p>
+          )}
+          {entries.map((entry, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: two entries can share a word and reading
+            <Senses key={i} {...entry} lang={lang} onUse={props.onUse} />
+          ))}
+        </Fragment>
+      ))}
       {entries?.map((entry, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: two entries can share a word and reading
         <Senses key={i} {...entry} lang={lang} onUse={props.onUse} />
@@ -281,7 +311,7 @@ export function Definitions(props: {
       {(error || nothing || props.translateTo !== 'en') && (
         <Translation text={text} lang={lang} to={props.translateTo} onUse={props.onUse} />
       )}
-      {downloaded === '' && (
+      {there === '' && (
         <DictionaryDownload
           lang={lang}
           label={`Download a ${language(lang).name} dictionary for offline use`}
@@ -305,21 +335,38 @@ function Senses(props: Entry & { lang: string; onUse: (meaning: string) => void 
       {props.lang === 'ja' && <Accents word={props.word} reading={props.reading} />}
       {props.senses.map((sense, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the list never changes once shown
-        <div key={i}>
-          {sense.partOfSpeech && <span className="hint">{sense.partOfSpeech}</span>}
-          {sense.definitions.slice(0, 5).map((definition) => (
-            <button
-              key={definition}
-              type="button"
-              className="sense"
-              title="Use as the meaning"
-              onClick={() => props.onUse(definition)}
-            >
-              {definition}
-            </button>
-          ))}
-        </div>
+        <SenseLines key={i} {...sense} onUse={props.onUse} />
       ))}
+    </div>
+  )
+}
+
+const FIRST_LINES = 5
+
+function SenseLines(props: Sense & { onUse: (meaning: string) => void }) {
+  const [all, setAll] = useState(false)
+  const { partOfSpeech, definitions } = props
+  // Hiding a single line would take as much room as showing it.
+  const shown = all || definitions.length <= FIRST_LINES + 1 ? undefined : FIRST_LINES
+  return (
+    <div>
+      {partOfSpeech && <span className="hint">{partOfSpeech}</span>}
+      {definitions.slice(0, shown).map((definition) => (
+        <button
+          key={definition}
+          type="button"
+          className="sense"
+          title="Use as the meaning"
+          onClick={() => props.onUse(definition)}
+        >
+          {definition}
+        </button>
+      ))}
+      {shown && (
+        <button type="button" className="link" onClick={() => setAll(true)}>
+          Show {definitions.length - shown} more
+        </button>
+      )}
     </div>
   )
 }

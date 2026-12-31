@@ -1,9 +1,15 @@
 // Runs Lindera, which finds the words in Japanese text, with the parts of a downloaded pack.
 import init, { loadDictionaryFromBytes, Mode, type Tokenizer, TokenizerBuilder } from 'lindera-wasm'
-import { type Morpheme, type Word, wordsFrom } from './morphemes.ts'
+import { baseOf, type Morpheme, type Word, wordsFrom } from './morphemes.ts'
 import type { PackParts } from './splitpack.ts'
 
-export async function startAnalyser(parts: PackParts): Promise<(text: string) => Word[]> {
+export interface Analyser {
+  split: (text: string) => Word[]
+  /** The form a dictionary lists of a word. */
+  baseOf: (word: string) => string
+}
+
+export async function startAnalyser(parts: PackParts): Promise<Analyser> {
   await init({ module_or_path: parts['lindera_wasm_bg.wasm'] })
   const dictionary = loadDictionaryFromBytes(
     parts['metadata.json'],
@@ -20,5 +26,9 @@ export async function startAnalyser(parts: PackParts): Promise<(text: string) =>
   builder.setDictionaryInstance(dictionary)
   builder.setMode(Mode.normal())
   const tokenizer: Tokenizer = builder.build()
-  return (text) => wordsFrom(text, tokenizer.tokenize(text) as Morpheme[])
+  const pieces = (text: string) => tokenizer.tokenize(text) as Morpheme[]
+  return {
+    split: (text) => wordsFrom(text, pieces(text)),
+    baseOf: (word) => baseOf(word, pieces(word)),
+  }
 }

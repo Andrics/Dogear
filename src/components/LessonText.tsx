@@ -1,8 +1,8 @@
-import { memo, useMemo, useRef } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef } from 'react'
 import { language } from '../lib/languages'
 import { savedParts } from '../lib/saved'
 import { newTerm, type Status, type Term, termId, withStatus } from '../lib/terms'
-import { findPhrases, type Sentence, type Token } from '../lib/text'
+import { findPhrases, type Sentence, type Token, tokenize } from '../lib/text'
 import { dress, type Look, type Readings } from '../look'
 import { getSettings, getVocabulary, saveTerm, type Vocabulary } from '../store'
 import { toastError } from './Toast'
@@ -49,8 +49,38 @@ export function selectedIn(
       getVocabulary(),
     ),
     sentence,
+    ...(selection.until === undefined && { range: { from: selection.from, to: selection.to } }),
     after: after.map((t) => t.text).join(''),
     ...(translation && { translation }),
+  }
+}
+
+/**
+ * Keeps the selection right when words are joined or split, since it counts the words of its
+ * sentence. Gives what to call after a correction made here, with a place in the sentence whose
+ * word is selected then. After any other one, `onLost` has to let go of the selection.
+ */
+export function useRefit(
+  { cuts, lang }: Vocabulary,
+  onSelect: (selection: Selection) => void,
+  onLost: () => void,
+) {
+  const seen = useRef(cuts)
+  useLayoutEffect(() => {
+    if (seen.current === cuts) return
+    seen.current = cuts
+    onLost()
+  })
+  return ({ index, tokens }: Sentence, place: number) => {
+    seen.current = getVocabulary().cuts
+    let end = 0
+    const now = tokenize(tokens.map((t) => t.text).join(''), lang)
+    const at = now.findIndex((token) => {
+      end += token.text.length
+      return end > place && token.norm
+    })
+    if (at < 0) onLost()
+    else onSelect({ sentence: index, from: at, to: at })
   }
 }
 

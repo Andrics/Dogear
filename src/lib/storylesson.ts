@@ -1,5 +1,5 @@
 import type { Lesson } from '../db'
-import { buildLesson } from './lesson'
+import { buildLesson, replaceContent } from './lesson'
 import { type StoryFile, type StoryOffer, storyLessonId } from './stories'
 import { parseText } from './text'
 
@@ -48,4 +48,40 @@ export function storyLesson(
     },
     now,
   )
+}
+
+/**
+ * The lesson of a story with the timing of its recording. A text that the person changed stays
+ * as it is, and then the recording goes without timing. An older edition of the story is
+ * replaced by the one that is read aloud.
+ */
+export function withTiming(
+  lesson: Lesson,
+  offer: Pick<StoryOffer, 'id' | 'level' | 'pages'>,
+  story: StoryFile,
+  device: string,
+  now = Date.now(),
+): Lesson {
+  if (!story.voice) return lesson
+  const fresh = storyLesson(offer, story, lesson.lang)
+  const isSame = lesson.text === fresh.text
+  if (!isSame && (lesson.edition || !lesson.credit)) return lesson
+  const { text, translations, title, credit } = fresh
+  const timed = replaceContent(
+    lesson,
+    {
+      text,
+      cues: story.voice.cues,
+      ...(translations && { translations }),
+      title: isSame ? lesson.title : title,
+    },
+    device,
+    now,
+  )
+  return {
+    ...timed,
+    ...(!isSame && credit && { credit }),
+    // Nobody read or changed anything, so a copy that is being read elsewhere still wins.
+    updatedAt: lesson.updatedAt,
+  }
 }

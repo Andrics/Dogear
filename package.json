@@ -35,6 +35,7 @@
     "@capacitor/share": "^9.0.3",
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
     "@fontsource-variable/literata": "^5.3.1",
+    "bz2": "^1.0.1",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "fflate": "^0.8.4",
@@ -43,7 +44,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "signalsmith-stretch": "^1.3.2",
-    "ts-fsrs": "^6.0.1"
+    "ts-fsrs": "^6.0.1",
+    "xz-decompress": "^0.2.3"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

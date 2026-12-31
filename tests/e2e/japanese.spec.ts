@@ -1,48 +1,18 @@
-import { createHash } from 'node:crypto'
 import { expect, type Page, test } from '@playwright/test'
-import { ENGINE } from '../../src/lib/splitpack'
-import { begin, counts, lessonInfo, row, word } from './helpers'
+import { begin, counts, lessonInfo, publishSplitter, row, word } from './helpers'
 
 const TEXT = '私は寿司を食べました。'
-const pack = Buffer.from('Stands in for the real splitter')
-
-// The real one is tried out where it is packed, and in the Android app. This one only knows the
-// sentence above, and finds nothing else.
-const worker = (broken: boolean) => `
-  const known = ${JSON.stringify({
-    [TEXT]: [
-      { text: '私', ruby: [['私', 'わたし']], romaji: 'watashi' },
-      { text: 'は', romaji: 'wa' },
-      { text: '寿司', ruby: [['寿司', 'すし']], romaji: 'sushi' },
-      { text: 'を', romaji: 'o' },
-      { text: '食べました', ruby: [['食', 'た'], ['べました']], romaji: 'tabemashita' },
-      { text: '。' },
-    ],
-  })}
-  onmessage = ({ data }) => postMessage(${broken}
-    ? { error: 'Out of memory' }
-    : { words: (data.sentences ?? []).map((s) => known[s] ?? [{ text: s }]) })
-`
-
-async function publish(page: Page, broken = false) {
-  const headers = { 'Access-Control-Allow-Origin': '*' }
-  const splitter = {
-    lang: 'ja',
-    file: 'ja-words.dogear',
-    engine: ENGINE,
-    size: pack.length,
-    sha256: createHash('sha256').update(pack).digest('hex'),
-  }
-  await page.route('https://andrics.github.io/Dogear/catalog.json', (route) =>
-    route.fulfill({ headers, json: { format: 1, dictionaries: [], splitters: [splitter] } }),
-  )
-  await page.route('https://andrics.github.io/Dogear/ja-words.dogear', (route) =>
-    route.fulfill({ headers, body: pack }),
-  )
-  await page.route('**/splitter.worker*', (route) =>
-    route.fulfill({ contentType: 'text/javascript', body: worker(broken) }),
-  )
+const KNOWN = {
+  [TEXT]: [
+    { text: '私', ruby: [['私', 'わたし']], romaji: 'watashi' },
+    { text: 'は', romaji: 'wa' },
+    { text: '寿司', ruby: [['寿司', 'すし']], romaji: 'sushi' },
+    { text: 'を', romaji: 'o' },
+    { text: '食べました', ruby: [['食', 'た'], ['べました']], romaji: 'tabemashita' },
+    { text: '。' },
+  ],
 }
+const publish = (page: Page, broken = false) => publishSplitter(page, broken ? null : KNOWN)
 
 async function addLesson(page: Page) {
   await page.goto('/#/import')

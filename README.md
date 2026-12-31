@@ -60,7 +60,7 @@ Follow your study time, words read, daily goal and days in a row.
 
 ## And also
 
-- **Works offline** with dictionaries you download inside the app.
+- **Works offline** with dictionaries you download inside the app, or your own from Yomitan and StarDict.
 - **Syncs** your computer and phone through your own Dropbox, if you want.
 - **Translates** sentences with MyMemory, or DeepL with your own key.
 - **Reminds** you to study, at the times you choose.
@@ -97,13 +97,15 @@ The dictionaries aren't part of the app and have their own license, [CC BY-SA 4.
 
 Japanese pitch accents come from [UniDic](https://clrd.ninjal.ac.jp/unidic/en/) by the UniDic Consortium, under the BSD license.
 
+The lists that put forms like "go" and "went" together aren't part of the app either. They are made from [Simplemma](https://github.com/adbar/simplemma) by Adrien Barbaresi (MIT) and the sources it names, which [keep their own licenses](https://andrics.github.io/Dogear/forms-notice.txt), and from FrequencyWords.
+
 The lists of common words behind the difficulty of a lesson are part of the app, also under CC BY-SA 4.0. They are made from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave, which counted words in [OpenSubtitles](https://www.opensubtitles.org).
 
 Automatic subtitles are made with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) ([Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)), which finds speech with [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). The models aren't part of the app: [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA, in a smaller form made for sherpa-onnx, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and [Whisper](https://github.com/openai/whisper) by OpenAI (MIT).
 
 Slower and faster playback is done by [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) by Geraint Luff / Signalsmith Audio (MIT).
 
-The easy stories aren't part of the app. They come from [African Storybook](https://www.africanstorybook.org) and the translators of the [Global African Storybook Project](https://github.com/global-asp/global-asp), under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/). Only stories whose text and pictures both allow it are offered, and each one names who made it on its last page.
+The easy stories aren't part of the app. They come from [African Storybook](https://www.africanstorybook.org) and the translators of the [Global African Storybook Project](https://github.com/global-asp/global-asp), under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/). Only stories whose text and pictures both allow it are offered, and each one names who made it on its last page. The recordings of some come from [Global Storybooks](https://globalstorybooks.net), under the same license.
 
 The starter stories were written for this project and fall under the same license as the app. The pictures on this page show stories by several authors, who are [named here](docs/images/README.md).
 
