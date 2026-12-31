@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto'
 import { expect, type FileChooser, type Locator, type Page } from '@playwright/test'
+import { ENGINE } from '../../src/lib/splitpack'
 
 /** Stands in for the dictionary and translation services, so tests never use the network. */
 export async function mockServices(page: Page) {
@@ -160,4 +162,35 @@ export async function addPicture(page: Page) {
   await choosePicture(page)
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Picture saved')).toBeVisible()
+}
+
+/**
+ * Offers a Japanese word splitter that only knows these sentences, and finds nothing in others.
+ * Without any it can't start. The real one is tried out where it is packed, and in the Android app.
+ */
+export async function publishSplitter(page: Page, known: Record<string, object[]> | null) {
+  const headers = { 'Access-Control-Allow-Origin': '*' }
+  const pack = Buffer.from('Stands in for the real splitter')
+  const splitter = {
+    lang: 'ja',
+    file: 'ja-words.dogear',
+    engine: ENGINE,
+    size: pack.length,
+    sha256: createHash('sha256').update(pack).digest('hex'),
+  }
+  const worker = `
+    const known = ${JSON.stringify(known)}
+    onmessage = ({ data }) => postMessage(known
+      ? { words: (data.sentences ?? []).map((s) => known[s] ?? [{ text: s }]) }
+      : { error: 'Out of memory' })
+  `
+  await page.route('https://andrics.github.io/Dogear/catalog.json', (route) =>
+    route.fulfill({ headers, json: { format: 1, dictionaries: [], splitters: [splitter] } }),
+  )
+  await page.route('https://andrics.github.io/Dogear/ja-words.dogear', (route) =>
+    route.fulfill({ headers, body: pack }),
+  )
+  await page.route('**/splitter.worker*', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: worker }),
+  )
 }

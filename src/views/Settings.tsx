@@ -1,9 +1,11 @@
 import { useRef } from 'react'
 import { ChineseOptions } from '../components/ChineseOptions'
+import { Corrections } from '../components/Corrections'
 import { FeedbackAddress } from '../components/FeedbackAddress'
 import { toast, toastError } from '../components/Toast'
 import { db } from '../db'
 import { createBackup, mergeBackup, parseBackup } from '../lib/backup'
+import { mergeCuts, readCuts } from '../lib/cuts'
 import { LANGUAGES } from '../lib/languages'
 import { mergePictures, readPictures, savePictures } from '../lib/pictures'
 import { localDate } from '../lib/progress'
@@ -25,13 +27,15 @@ export function Settings() {
     const backup = parseBackup(source)
     // Read before anything is stored, since a damaged file should change nothing.
     const pictures = await readPictures(source)
+    const corrections = readCuts(source)
     const result = await mergeBackup(db, backup)
     const changed = await mergePictures(db, pictures)
+    const corrected = await mergeCuts(db, corrections)
     await loadVocabulary(settings.lang)
     toast(
-      result.lessons + result.terms + result.sentences + changed === 0
+      result.lessons + result.terms + result.sentences + changed + corrected === 0
         ? 'Everything in that file was already here'
-        : `Brought in lessons: ${result.lessons}, words: ${result.terms}, sentences: ${result.sentences}, pictures: ${changed}`,
+        : `Brought in lessons: ${result.lessons}, words: ${result.terms}, sentences: ${result.sentences}, pictures: ${changed}, corrected words: ${corrected}`,
     )
   }
 
@@ -126,6 +130,8 @@ export function Settings() {
         </section>
       )}
 
+      <Corrections key={settings.lang} />
+
       <ListeningSettings />
 
       <DeepLSettings />
@@ -143,11 +149,11 @@ export function Settings() {
             type="button"
             className="primary"
             onClick={() =>
-              Promise.all([createBackup(db), savePictures(db)])
-                .then(([backup, pictures]) =>
+              Promise.all([createBackup(db), savePictures(db), db.cuts.toArray()])
+                .then(([backup, pictures, corrections]) =>
                   saveFile(
                     `dogear-backup-${localDate()}.json`,
-                    JSON.stringify({ ...backup, pictures }),
+                    JSON.stringify({ ...backup, pictures, corrections }),
                     'application/json',
                   ),
                 )

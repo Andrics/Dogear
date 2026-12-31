@@ -9,6 +9,8 @@ export interface Token {
   /** Kana above the kanji, for Japanese that was split by the downloaded splitter. */
   ruby?: Ruby[]
   romaji?: string
+  /** The correction that made this word, see `cuts.ts`. */
+  cut?: string
 }
 
 export interface Sentence {
@@ -82,18 +84,22 @@ const ELISION: Record<string, RegExp> = {
   ca: /^(?:[dlmnst])['’](?=\p{L})/iu,
 }
 
-/** Japanese sentences that were split properly, which takes too long to do on the spot. */
+/**
+ * Sentences whose words were found before: Japanese that was split properly, which takes too long
+ * to do on the spot, and lessons that keep the words they had.
+ */
 const prepared = new Map<string, Token[]>()
 const MOST_PREPARED = 5000
+const preparedKey = (text: string, lang: string) => `${lang}|${text}`
 
-export function remember(sentences: [text: string, tokens: Token[]][]) {
+export function remember(sentences: [text: string, tokens: Token[]][], lang = 'ja') {
   if (prepared.size + sentences.length > MOST_PREPARED) prepared.clear()
-  for (const [text, tokens] of sentences) prepared.set(text, tokens)
+  for (const [text, tokens] of sentences) prepared.set(preparedKey(text, lang), tokens)
 }
 
 export const forgetPrepared = () => prepared.clear()
 
-/** Tokens from the words of the Japanese splitter. */
+/** Tokens from words that were found before. */
 export function tokensOf(words: Word[], lang: string): Token[] {
   const tokens: Token[] = []
   for (const word of words) {
@@ -105,15 +111,24 @@ export function tokensOf(words: Word[], lang: string): Token[] {
   return tokens
 }
 
+type Correct = (tokens: Token[], text: string, lang: string) => Token[]
+let correct: Correct = (tokens) => tokens
+/** Set by `cuts.ts`, which needs this file itself. */
+export const correctWith = (corrections: Correct) => {
+  correct = corrections
+}
+
+/** The words of a sentence, with what the person corrected about them. */
 export function tokenize(text: string, lang: string): Token[] {
-  return (lang === 'ja' && prepared.get(text)) || roughTokens(text, lang)
+  const found = prepared.get(preparedKey(text, lang)) ?? roughTokens(text, lang)
+  return correct(found, text, lang)
 }
 
 /** Words as the browser finds them, whatever was downloaded. */
 export const roughWords = (text: string, lang: string) =>
   roughTokens(text, lang).flatMap((t) => (t.norm ? [t.norm] : []))
 
-/** The same everywhere, unlike `tokenize`, which depends on what was downloaded. */
+/** The same everywhere, unlike `tokenize`, which depends on downloads and corrections. */
 export function roughTokens(text: string, lang: string): Token[] {
   const tokens: Token[] = []
   const push = (part: string) => {
