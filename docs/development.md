@@ -29,9 +29,13 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `src/notifications.ts`               | What notifications the person wants. `desktop/notifications.js` and `Notices.java` show them         |
 | `updates`                            | Describes each release for the installed apps                                                       |
 | `desktop`                          | The window and installer for Windows                                                                 |
+| `src/lib/difficulty.ts`            | How hard a lesson is                                                                                 |
+| `levels`                           | Makes the lists of common words for that, and measures how well it works                             |
 | `src/data/starters.ts`             | The starter stories                                                                                  |
 
 The Dropbox app key in `src/sync/index.ts` isn't a secret. If you publish your own version, use your own key by setting `VITE_DROPBOX_APP_KEY` when you build: [create an app](https://www.dropbox.com/developers/apps/create) with access to its app folder only, and allow it to read and write files (`files.content.read`, `files.content.write`, `files.metadata.read`).
+
+The lists of common words in `src/data/levels` come with the app. To make them again, run `levels/get.sh <folder>` and `node levels/build.ts <folder>`. Then run `node levels/check.ts <folder>`, which shows the levels of English texts graded by a publisher, and of stories and news articles that are the same in every language.
 
 The dictionaries and stories are made by a [workflow](../.github/workflows/dictionaries.yml), every month and whenever their code changes, and published on GitHub Pages. In your own copy, set Pages to use GitHub Actions in the repository settings, and build with `VITE_DICTIONARIES_URL` set to the address of your Pages, ending in a slash.
 

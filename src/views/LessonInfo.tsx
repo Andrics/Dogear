@@ -1,10 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
 import { Icon } from '../components/Icon'
+import { LevelFlair } from '../components/LevelFlair'
 import { Thumbnail } from '../components/Thumbnail'
 import { WithLesson } from '../components/WithLesson'
 import { COUNTS, useWordCounts } from '../components/WordCounts'
 import { db, type Lesson } from '../db'
+import { useDifficulty } from '../difficulty'
+import { DIFFICULTIES, type NoLevel } from '../lib/difficulty'
 import { language } from '../lib/languages'
 import { lessonPath, previewOf, progressOf } from '../lib/lesson'
 import { useRecount } from '../splitter'
@@ -19,9 +22,17 @@ export function LessonInfo({ id }: { id: string }) {
   )
 }
 
+const NO_LEVEL: Record<NoLevel, (name: string) => string> = {
+  language: (name) => `Dogear can't tell yet how hard ${name} texts are.`,
+  short: () => 'The text is too short to tell how hard it is.',
+  sentences: () => "Without full stops in the text, Dogear can't tell how hard it is.",
+}
+
 function Info({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Vocabulary }) {
   const { id, lang, text, vocab } = lesson
-  useRecount(useMemo(() => [lesson], [lesson]))
+  const only = useMemo(() => [lesson], [lesson])
+  useRecount(only)
+  const level = useDifficulty(only)(lesson)
   const counts = useWordCounts(lesson, vocabulary)
   const preview = useMemo(() => previewOf(text), [text])
   const more = useLiveQuery(async () => {
@@ -80,6 +91,25 @@ function Info({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Vocabulary }
             {lesson.words.toLocaleString()} words in total, {vocab.length.toLocaleString()}{' '}
             different{ignored > 0 && `, ${ignored.toLocaleString()} of them ignored`}
           </p>
+        </section>
+      )}
+
+      {text && level && (
+        <section aria-label="Difficulty">
+          <h2>Difficulty</h2>
+          {typeof level === 'string' ? (
+            <p className="hint">{NO_LEVEL[level](language(lang).name)}</p>
+          ) : (
+            <>
+              <p>
+                <LevelFlair level={level} /> {DIFFICULTIES[level - 1]?.about}
+              </p>
+              <p className="hint">
+                Dogear's own estimate, from how common the words are and how long the sentences are.
+                It isn't an official level, and it can be one off.
+              </p>
+            </>
+          )}
         </section>
       )}
 

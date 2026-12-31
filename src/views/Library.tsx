@@ -1,5 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
 import { Icon } from '../components/Icon'
+import { LevelFlair } from '../components/LevelFlair'
 import { chooseAudio } from '../components/MediaField'
 import { Thumbnail } from '../components/Thumbnail'
 import { toast, toastError } from '../components/Toast'
@@ -7,6 +9,8 @@ import { UpdateNotice } from '../components/Update'
 import { useVideoFact, VideoSyncSwitch } from '../components/VideoSync'
 import { WordCounts } from '../components/WordCounts'
 import { db, type Lesson } from '../db'
+import { type LevelOf, useDifficulty } from '../difficulty'
+import { DIFFICULTIES, type Difficulty } from '../lib/difficulty'
 import { language } from '../lib/languages'
 import { lessonPath, progressOf } from '../lib/lesson'
 import type { Picture } from '../lib/pictures'
@@ -27,6 +31,8 @@ export function Library() {
   const vocabulary = useVocabulary()
   const lessons = useLiveQuery(() => db.lessons.where('lang').equals(lang).toArray(), [lang])
   useRecount(lessons)
+  const levelOf = useDifficulty(lessons)
+  const [wanted, setWanted] = useState<Difficulty | 0>(0)
   const recorded = useLiveQuery(
     async () => new Set(await db.recordings.toCollection().primaryKeys()),
   )
@@ -41,9 +47,15 @@ export function Library() {
     .filter((l) => l.furthest > 0 && !l.finishedAt)
     .sort((a, b) => b.openedAt - a.openedAt)[0]
 
+  const levels = new Set(lessons.map(levelOf))
+  const offered = DIFFICULTIES.filter(({ level }) => levels.has(level))
+  // The chosen level can be gone, after another language or a deleted lesson.
+  const only = offered.length > 1 && levels.has(wanted as Difficulty) ? wanted : 0
+
   // Courses and single lessons share one list, most recently added first.
   const groups = new Map<string, Lesson[]>()
   for (const lesson of lessons) {
+    if (only && levelOf(lesson) !== only) continue
     const key = lesson.course || lesson.id
     groups.set(key, [...(groups.get(key) ?? []), lesson])
   }
@@ -94,6 +106,23 @@ export function Library() {
         </div>
       )}
 
+      {offered.length > 1 && (
+        <label className="level-choice">
+          Difficulty
+          <select
+            value={only}
+            onChange={(e) => setWanted(Number(e.target.value) as Difficulty | 0)}
+          >
+            <option value={0}>Any</option>
+            {offered.map(({ level, name }) => (
+              <option key={level} value={level}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
       {sorted.map((group) => {
         const course = group[0]?.course
         const rows = group.map((lesson) => (
@@ -105,6 +134,7 @@ export function Library() {
             recorded={recorded?.has(lesson.id) ?? false}
             filmed={filmed?.has(lesson.id) ?? false}
             picture={pictures?.get(lesson.id)}
+            level={levelOf(lesson)}
           />
         ))
         if (!course) return <ul key={group[0]?.id}>{rows}</ul>
@@ -155,8 +185,9 @@ function LessonRow(props: {
   recorded: boolean
   filmed: boolean
   picture: Picture | undefined
+  level: ReturnType<LevelOf>
 }) {
-  const { lesson, vocabulary } = props
+  const { lesson, vocabulary, level } = props
   const video = useVideoFact(lesson.id, props.filmed)
 
   return (
@@ -166,8 +197,11 @@ function LessonRow(props: {
         {lesson.title}
       </a>
       <span className="lesson-facts">
-        {progressOf(lesson) ?? `${lesson.words.toLocaleString()} words`}
-        {video || (props.recorded && ', with audio')}
+        {typeof level === 'number' && <LevelFlair level={level} />}
+        <span>
+          {progressOf(lesson) ?? `${lesson.words.toLocaleString()} words`}
+          {video || (props.recorded && ', with audio')}
+        </span>
       </span>
       <WordCounts lesson={lesson} vocabulary={vocabulary} />
       <details className="menu">

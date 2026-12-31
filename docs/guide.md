@@ -21,6 +21,8 @@ Paste text, or open an e-book (EPUB), subtitles (SRT, VTT), a text file or a sav
 
 New words, words you're learning and words you know look different on every page. The library counts how many words of each lesson are known, seen and unknown, and **Lesson info** in a lesson's menu adds a preview, so you can pick one that suits you.
 
+Each lesson also shows how hard it is, in five steps from Beginner to Advanced, and you can show only the lessons of one step. This is Dogear's own estimate, from how common the words are and how long the sentences are, and not an official level. Very short texts get none, and neither do Latin and Vietnamese, because their words don't tell us enough yet.
+
 ### Save words and sentences
 
 Any word, phrase or whole sentence can become a card to review, with its meaning.

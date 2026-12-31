@@ -203,6 +203,13 @@ export function Settings() {
           <a href="https://github.com/global-asp/global-asp">Global African Storybook Project</a>,
           under Creative Commons Attribution. The last page of each story names who made it.
         </p>
+        <p className="hint">
+          The difficulty of a lesson is worked out with word lists from{' '}
+          <a href="https://github.com/hermitdave/FrequencyWords">FrequencyWords</a> by Hermit Dave,
+          made from <a href="https://www.opensubtitles.org">OpenSubtitles</a> and changed for
+          Dogear. They are shared under{' '}
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+        </p>
       </section>
     </main>
   )

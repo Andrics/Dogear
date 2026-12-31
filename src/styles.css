@@ -655,6 +655,63 @@ input[type="checkbox"] {
 .lesson-facts {
   grid-area: facts;
   align-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+}
+
+.level-flair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.level-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.level-bars i {
+  width: 3px;
+  height: calc(0.25rem + 0.125rem * var(--step));
+  border-radius: 1px;
+  background: var(--line);
+}
+
+.level-bars i:nth-child(1) {
+  --step: 0;
+}
+
+.level-bars i:nth-child(2) {
+  --step: 1;
+}
+
+.level-bars i:nth-child(3) {
+  --step: 2;
+}
+
+.level-bars i:nth-child(4) {
+  --step: 3;
+}
+
+.level-bars i:nth-child(5) {
+  --step: 4;
+}
+
+.level-bars .on {
+  background: var(--brand);
+}
+
+.level-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
 .lesson-words {
