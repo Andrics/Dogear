@@ -95,7 +95,9 @@ Dogear is [AGPL-3.0](LICENSE): use, change and share it, and share your code too
 
 The dictionaries aren't part of the app and have their own license, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They are made from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), the property of the [Electronic Dictionary Research and Development Group](https://www.edrdg.org/) and used in conformance with the Group's [licence](https://www.edrdg.org/edrdg/licence.html), from [CC-CEDICT](https://cc-cedict.org), and from [Wiktionary](https://en.wiktionary.org).
 
-The easy stories aren't part of the app either. They come from [African Storybook](https://www.africanstorybook.org) and the translators of the [Global African Storybook Project](https://github.com/global-asp/global-asp), under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/). Only stories whose text and pictures both allow it are offered, and each one names who made it on its last page.
+The lists of common words behind the difficulty of a lesson are part of the app, also under CC BY-SA 4.0. They are made from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave, which counted words in [OpenSubtitles](https://www.opensubtitles.org).
+
+The easy stories aren't part of the app. They come from [African Storybook](https://www.africanstorybook.org) and the translators of the [Global African Storybook Project](https://github.com/global-asp/global-asp), under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/). Only stories whose text and pictures both allow it are offered, and each one names who made it on its last page.
 
 The starter stories were written for this project and fall under the same license as the app. The pictures on this page show stories by several authors, who are [named here](docs/images/README.md).
 
