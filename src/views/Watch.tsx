@@ -12,6 +12,8 @@ import {
 } from '../components/LessonText'
 import { Outdated } from '../components/Outdated'
 import { Popup } from '../components/Popup'
+import { hasReadings, ReadingsChoice } from '../components/ReadingsChoice'
+import { SplitterDownload } from '../components/SplitterDownload'
 import { toast, toastError } from '../components/Toast'
 import { TranslationPanel } from '../components/TranslationPanel'
 import { Missing, useOpened } from '../components/VideoSource'
@@ -23,7 +25,7 @@ import { importFile } from '../lib/importers'
 import { language } from '../lib/languages'
 import type { Status } from '../lib/terms'
 import { type Paragraph, parseText, type Sentence } from '../lib/text'
-import { type Look, useLook, useShown } from '../look'
+import { useLook, useShown } from '../look'
 import { accept } from '../platform'
 import { stopSpeaking } from '../speech'
 import {
@@ -587,8 +589,7 @@ const Line = memo(function Line(props: {
   selection: Selection | null
 }) {
   const { paragraph, vocabulary, selection } = props
-  const { characters } = useLook(vocabulary.lang)
-  const look = useMemo((): Look => ({ readings: 'none', characters }), [characters])
+  const look = useLook(vocabulary.lang)
   return paragraph.sentences.map((sentence, i) => {
     const mine = selection?.sentence === sentence.index
     return (
@@ -620,6 +621,7 @@ function Transcript(props: {
 }) {
   const { lesson, paragraphs, line } = props
   const { followCaptions, textSize } = useSettings()
+  const { readings } = useLook(lesson.lang)
   const list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -629,24 +631,35 @@ function Transcript(props: {
     row?.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'instant' })
   }, [followCaptions, line, props.still])
 
+  const choice = hasReadings(lesson.lang) && paragraphs.length > 0 && (
+    <>
+      <ReadingsChoice lang={lesson.lang}>Readings</ReadingsChoice>
+      {lesson.lang === 'ja' && readings !== 'none' && <SplitterDownload />}
+    </>
+  )
+
   if (paragraphs.length === 0 || !lesson.cues) {
     return (
       <div className="transcript" ref={list}>
         <Untimed lesson={lesson} />
+        {choice && <div className="follow">{choice}</div>}
         {paragraphs.length > 0 && <Lines {...props} textSize={textSize} />}
       </div>
     )
   }
   return (
     <>
-      <label className="follow">
-        <input
-          type="checkbox"
-          checked={followCaptions}
-          onChange={(e) => updateSettings({ followCaptions: e.target.checked })}
-        />
-        Scroll with the video
-      </label>
+      <div className="follow">
+        <label>
+          <input
+            type="checkbox"
+            checked={followCaptions}
+            onChange={(e) => updateSettings({ followCaptions: e.target.checked })}
+          />
+          Scroll with the video
+        </label>
+        {choice}
+      </div>
       <div className="transcript" ref={list}>
         <Lines {...props} textSize={textSize} />
       </div>

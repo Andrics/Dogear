@@ -57,7 +57,7 @@ Your device reads lessons aloud sentence by sentence. If you have a recording, a
 
 ### Watch
 
-Open a video from your device with its subtitles. They scroll along below it, or show as captions on the full screen. Tap a word to look it up, or drag over several to translate them. The video plays from where it is, so it takes no extra space, unless you choose to sync it.
+Open a video from your device with its subtitles. They scroll along below it, or show as captions on the full screen. Tap a word to look it up, or drag over several to translate them. Japanese and Chinese can show readings above the words here too. The video plays from where it is, so it takes no extra space, unless you choose to sync it.
 
 ### Make subtitles
 

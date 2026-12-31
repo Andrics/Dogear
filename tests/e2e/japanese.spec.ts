@@ -153,3 +153,14 @@ test('nothing about Japanese shows while learning another language', async ({ pa
   await expect(page.getByRole('heading', { name: 'Backup' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Japanese', exact: true })).toHaveCount(0)
 })
+
+test('the page with a video shows readings too', async ({ page }) => {
+  await begin(page, '日本語')
+  await publish(page)
+  await addLesson(page)
+  await page.goto(page.url().replace('#/read/', '#/watch/'))
+  await expect(page.locator('.lines')).toContainText('寿司')
+  await page.getByLabel('Readings').selectOption('furigana')
+  await download(page).click()
+  await expect(page.locator('.lines rt')).toHaveText(['わたし', 'すし', 'た'])
+})

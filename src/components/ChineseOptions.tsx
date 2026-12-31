@@ -1,8 +1,9 @@
 import { type Settings, updateSettings, useSettings } from '../store'
+import { ReadingsChoice } from './ReadingsChoice'
 
 /** Only shown while learning Chinese, in Settings and in the reader. */
 export function ChineseOptions() {
-  const { characters, chineseReadings } = useSettings()
+  const { characters } = useSettings()
   return (
     <>
       <label className="setting">
@@ -19,19 +20,9 @@ export function ChineseOptions() {
           <option value="traditional">Traditional (繁體)</option>
         </select>
       </label>
-      <label className="setting">
-        <span>Readings above words</span>
-        <select
-          value={chineseReadings}
-          onChange={(e) =>
-            updateSettings({ chineseReadings: e.target.value as Settings['chineseReadings'] })
-          }
-        >
-          <option value="none">None</option>
-          <option value="pinyin">Pinyin</option>
-          <option value="zhuyin">Zhuyin (Bopomofo)</option>
-        </select>
-      </label>
+      <ReadingsChoice lang="zh" className="setting">
+        Readings above words
+      </ReadingsChoice>
     </>
   )
 }
