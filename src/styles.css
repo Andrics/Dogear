@@ -19,6 +19,11 @@
   --study-listening: #4583e0;
   --study-watching: #db5c30;
   --study-reviewing: #7a45aa;
+  --cloth: #14523f;
+  --on-cloth: #e6f3ec;
+  --on-cloth-soft: #a9cbbc;
+  --key: #fdfefc;
+  --on-key: #14523f;
   --fold-back: #f0734f;
   --shadow: 0 1px 2px rgb(22 36 31 / 0.08), 0 8px 24px rgb(22 36 31 / 0.07);
   --ui: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
@@ -47,6 +52,11 @@
     --study-listening: #4a80d8;
     --study-watching: #e0673f;
     --study-reviewing: #a5559f;
+    --cloth: #20382f;
+    --on-cloth: #dcefe5;
+    --on-cloth-soft: #9cbcae;
+    --key: #8fd3b8;
+    --on-key: #0f1714;
     --shadow: none;
   }
 }
@@ -73,6 +83,11 @@
   --study-listening: #4a80d8;
   --study-watching: #e0673f;
   --study-reviewing: #a5559f;
+  --cloth: #20382f;
+  --on-cloth: #dcefe5;
+  --on-cloth-soft: #9cbcae;
+  --key: #8fd3b8;
+  --on-key: #0f1714;
   --shadow: none;
 }
 
@@ -317,6 +332,7 @@ input[type="checkbox"] {
 }
 
 .logo-mark::after,
+.leaf::after,
 .fold::after {
   content: "";
   position: absolute;
@@ -1037,6 +1053,53 @@ input[type="range"] {
   white-space: nowrap;
 }
 
+.reader-place {
+  flex: 1;
+  height: 0.25rem;
+  margin-inline: 0.5rem;
+  border-radius: 1rem;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.reader-place.none {
+  background: none;
+}
+
+.reader-place i {
+  display: block;
+  height: 100%;
+  border-radius: 1rem;
+  background: var(--brand);
+}
+
+.lesson-title {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+}
+
+.lesson-title .thumb-place {
+  flex: none;
+}
+
+.lesson-title > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.lesson-title h1 {
+  font: 600 1.5rem / 1.3 var(--read);
+  overflow-wrap: anywhere;
+}
+
+.soft {
+  border-color: transparent;
+  border-radius: 2rem;
+  background: var(--reading);
+}
+
 .reader-tools {
   display: flex;
   align-items: center;
@@ -1471,24 +1534,353 @@ kbd {
   line-height: 1.9;
 }
 
-.recorder {
+/*
+ * Playing sound. The controls sit on cloth, like the cover of a book, and what plays is a leaf
+ * with its tip turned down.
+ */
+
+.leaf {
+  --fold: 0.95rem;
+  --size: 3rem;
+  position: relative;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50% 0 50% 50%;
+  background: linear-gradient(
+    225deg,
+    transparent calc(var(--fold) * 0.708),
+    var(--key) calc(var(--fold) * 0.708)
+  );
+  color: var(--on-key);
+}
+
+.leaf::after {
+  width: var(--fold);
+  height: var(--fold);
+}
+
+.mini,
+.desk,
+.player {
+  color: var(--on-cloth);
+}
+
+.mini {
   position: fixed;
-  inset: auto 0 0;
   z-index: 10;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  left: max(0.25rem, 50vw - 36.75rem);
+}
+
+.mini-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: 2rem;
+  background: var(--cloth);
+  box-shadow: 0 2px 16px rgb(0 0 0 / 0.25);
+}
+
+.mini-bar .leaf {
+  margin-inline: 0.25rem;
+}
+
+.mini-open {
+  --key: var(--cloth);
+  --on-key: var(--on-cloth);
+  --size: 3.25rem;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.25));
+}
+
+.beat {
+  display: flex;
+  align-items: center;
+  gap: 0.1875rem;
+  height: 1.25rem;
+}
+
+.beat i {
+  width: 0.25rem;
+  height: 45%;
+  border-radius: 1rem;
+  background: currentColor;
+}
+
+.beat i:nth-child(2) {
+  height: 95%;
+}
+
+.audio-mode {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-width: 48rem;
+  padding: 0;
+  background: var(--sheet);
+}
+
+.view-read:has(.audio-mode) .topbar {
+  display: none;
+}
+
+.room-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  padding: max(0.75rem, env(safe-area-inset-top)) 0.5rem 0.75rem 1.25rem;
+}
+
+.room-head .lesson-title {
+  flex: 1;
+  margin: 0;
+}
+
+.room-head .thumb-place {
+  --side: 3.25rem;
+}
+
+.room-head h1 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 1.0625rem;
+}
+
+.room-head [aria-pressed="true"] {
+  color: var(--coral);
+}
+
+.room-head [aria-pressed="true"] .icon {
+  fill: currentColor;
+}
+
+.room {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem 1.25rem 40dvh;
+  mask-image: linear-gradient(transparent, #000 1.5rem, #000 calc(100% - 3rem), transparent);
+}
+
+.spoken-text p {
+  /* A long recording has thousands of lines, and only a few are in view. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 5rem;
+  transition: opacity 0.25s;
+}
+
+/* The line being spoken keeps its colours, and the rest steps back. */
+.spoken-text.following p:not([aria-current]) {
+  color: var(--muted);
+}
+
+.spoken-text.following p:not([aria-current]) .word:not(.selected) {
+  background: none;
+  box-shadow: none;
+}
+
+.desk {
+  flex: none;
+  display: grid;
+  gap: 0.625rem;
+  padding: 1.25rem 1.5rem calc(1rem + env(safe-area-inset-bottom));
+  border-radius: 1.75rem 1.75rem 0 0;
+  background: var(--cloth);
+}
+
+.deck-main,
+.deck-more,
+.deck-lines {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom));
-  background: var(--sheet);
-  border-top: 1px solid var(--line);
 }
 
-.recorder input {
-  flex: 1;
-  max-width: 28rem;
-  min-width: 3rem;
-  accent-color: var(--brand);
+.deck-main {
+  gap: 1.75rem;
+}
+
+.deck-main .leaf {
+  --size: 4.5rem;
+  --fold: 1.35rem;
+}
+
+.deck-main .leaf .icon {
+  width: 2rem;
+  height: 2rem;
+}
+
+.deck-main .round {
+  width: 3.25rem;
+  height: 3.25rem;
+}
+
+.deck-main .round .icon {
+  width: 2.125rem;
+  height: 2.125rem;
+  stroke-width: 1.5;
+}
+
+.deck-more {
+  justify-content: space-between;
+  justify-self: center;
+  width: min(100%, 26rem);
+}
+
+.deck-more > :is(.speed, a) {
+  width: 3.5rem;
+}
+
+.deck-lines {
+  gap: 0.75rem;
+}
+
+/* Nothing may cover the controls. */
+.app:has(.audio-mode) .toaster {
+  bottom: calc(17rem + env(safe-area-inset-bottom));
+}
+
+.desk .round,
+.mini-bar .round,
+.player .round {
+  color: inherit;
+}
+
+.desk .round:hover,
+.mini-bar .round:hover,
+.player .round:hover {
+  border-color: transparent;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.deck-lines [aria-pressed="true"] {
+  background: var(--on-cloth);
+  color: var(--cloth);
+}
+
+.times {
+  display: flex;
+  justify-content: space-between;
+  color: var(--on-cloth-soft);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+
+.speed {
+  min-height: 2.5rem;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  appearance: none;
+  font-weight: 600;
+  text-align: center;
+  text-align-last: center;
+}
+
+.speed option {
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+.track {
+  position: relative;
+  height: 2.75rem;
+  border-radius: 0.25rem;
+  direction: ltr;
+}
+
+.track:has(:focus-visible) {
+  outline: 3px solid var(--coral);
+  outline-offset: 2px;
+}
+
+.track-bars,
+.track-line {
+  position: absolute;
+  inset: 0;
+  color: var(--on-cloth);
+  opacity: 0.32;
+}
+
+.track-bars {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.track-bars i {
+  width: 0.2rem;
+  max-width: 0.9%;
+  border-radius: 1rem;
+  background: currentColor;
+}
+
+.track-line {
+  inset-block: calc(50% - 0.1875rem);
+  border-radius: 1rem;
+  background: currentColor;
+}
+
+.track .track-done {
+  opacity: 1;
+  clip-path: inset(0 calc(100% - var(--at)) 0 0);
+}
+
+.track-head {
+  position: absolute;
+  inset-block: 0;
+  left: var(--at);
+  width: 0.25rem;
+  margin-left: -0.125rem;
+  border-radius: 1rem;
+  background: var(--key);
+}
+
+.track:has(.track-line) .track-head {
+  inset-block: calc(50% - 0.625rem);
+  width: 0.375rem;
+  margin-left: -0.1875rem;
+}
+
+/* The same ribbon as in the text. */
+.track-mark {
+  position: absolute;
+  top: -0.375rem;
+  width: 0.5rem;
+  height: 0.875rem;
+  margin-left: -0.25rem;
+  background: var(--coral);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%);
+}
+
+/* Draws nothing itself, but keeps everything a slider can do. */
+.track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.track input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 2.75rem;
+}
+
+.track input::-webkit-slider-runnable-track {
+  height: 2.75rem;
 }
 
 /* Watching */
@@ -1546,17 +1938,16 @@ kbd {
   padding: 0.5rem;
 }
 
-.controls input {
-  accent-color: var(--brand);
-}
-
-.controls .place {
+.controls .track {
+  --on-cloth: var(--brand);
   flex: 1;
   min-width: 3rem;
 }
 
-.controls .volume {
-  width: 5rem;
+.controls .leaf {
+  --size: 2.75rem;
+  --key: var(--brand);
+  --on-key: var(--on-brand);
 }
 
 .controls .time {
@@ -1570,8 +1961,48 @@ kbd {
   padding-inline: 0.375rem;
 }
 
-.controls [aria-pressed="false"] {
+.player [aria-pressed="false"] {
   opacity: 0.5;
+}
+
+/* The controls of a video, under it or over it. */
+.player {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  padding: 0.75rem 1rem 0.5rem;
+  background: var(--cloth);
+}
+
+.player .track {
+  grid-column: 1 / -1;
+  height: 2.25rem;
+}
+
+.player .times {
+  justify-content: flex-start;
+}
+
+.player-main,
+.player-more,
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.player-main .leaf {
+  margin-inline: 0.25rem;
+}
+
+.player-more {
+  justify-content: flex-end;
+}
+
+.volume input {
+  width: 5rem;
+  accent-color: var(--on-cloth);
 }
 
 .follow {
@@ -1701,7 +2132,7 @@ kbd {
 }
 
 .full .reader-head,
-.full .controls {
+.full .player {
   position: absolute;
   inset-inline: 0;
   z-index: 1;
@@ -1715,19 +2146,19 @@ kbd {
   background: linear-gradient(rgb(0 0 0 / 0.75), transparent);
 }
 
-.full .controls {
+.full .player {
   bottom: 0;
-  padding-block: 2rem max(0.75rem, env(safe-area-inset-bottom));
-  background: linear-gradient(transparent, rgb(0 0 0 / 0.75));
+  padding-block: 3.5rem max(0.75rem, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.8) 4rem);
 }
 
-.full .controls .time {
+.full .times {
   color: inherit;
 }
 
 .caption {
   position: absolute;
-  inset: auto 1rem calc(4.5rem + env(safe-area-inset-bottom));
+  inset: auto 1rem calc(8.5rem + env(safe-area-inset-bottom));
   z-index: 2;
   display: flex;
   justify-content: center;
@@ -1751,7 +2182,7 @@ kbd {
 }
 
 .idle .reader-head,
-.idle .controls {
+.idle .player {
   opacity: 0;
   pointer-events: none;
 }
@@ -1786,7 +2217,7 @@ kbd {
     font-size: 0.8125rem;
   }
 
-  .controls .place {
+  .controls .track {
     flex: 1 0 100%;
     order: -1;
   }
@@ -1795,12 +2226,22 @@ kbd {
     margin-inline: auto;
   }
 
-  .controls .volume {
+  .volume {
     display: none;
   }
 
+  .player {
+    padding-inline: 0.75rem;
+    column-gap: 0;
+  }
+
+  .player-main,
+  .player-more {
+    gap: 0;
+  }
+
   .caption {
-    bottom: calc(7.5rem + env(safe-area-inset-bottom));
+    bottom: calc(8.5rem + env(safe-area-inset-bottom));
   }
 }
 
@@ -1908,26 +2349,6 @@ kbd {
   .maker .keys,
   .watch .button .wide {
     display: none;
-  }
-}
-
-/* On a phone, the place in the recording gets a row of its own. */
-@media (max-width: 40rem) {
-  .recorder {
-    flex-wrap: wrap;
-  }
-
-  .recorder input {
-    order: -1;
-    flex: 1 0 100%;
-  }
-
-  .recorder a {
-    margin-inline-start: auto;
-  }
-
-  .reader:not(.has-panel):has(.recorder) {
-    padding-bottom: 7rem;
   }
 }
 
@@ -2382,7 +2803,7 @@ kbd {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   overflow-wrap: anywhere;
 }
 
@@ -3018,7 +3439,7 @@ td {
   }
 
   .reader {
-    padding: 0 0 5rem;
+    padding: 0 0 6rem;
   }
 
   .reader-head {
@@ -3036,6 +3457,33 @@ td {
   .sheet {
     --fold: 1.75rem;
     box-shadow: none;
+  }
+
+  .audio-mode {
+    padding: 0;
+  }
+
+  .lesson-title h1 {
+    font-size: 1.25rem;
+  }
+
+  .room-head h1 {
+    font-size: 1.0625rem;
+  }
+
+  .mini {
+    left: 0.75rem;
+  }
+
+  /* The text fades out under the button, rather than being cut by it. */
+  .reader:has(.mini)::after {
+    content: "";
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 9;
+    height: calc(5.5rem + env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, var(--sheet) 70%);
+    pointer-events: none;
   }
 
   .legend {
@@ -3181,15 +3629,45 @@ td {
   }
 }
 
-@media (max-width: 26rem) {
-  .recorder .hint {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .has-panel .panel {
     animation: rise 0.16s ease-out;
+  }
+
+  .mini-bar {
+    animation: unfold 0.2s ease-out;
+    transform-origin: 1.75rem center;
+  }
+
+  .desk {
+    animation: rise 0.2s ease-out;
+  }
+
+  .beat i {
+    animation: beat 0.9s ease-in-out infinite alternate;
+  }
+
+  .beat i:nth-child(2) {
+    animation-delay: -0.5s;
+  }
+
+  .beat i:nth-child(3) {
+    animation-delay: -0.8s;
+  }
+
+  @keyframes unfold {
+    from {
+      clip-path: inset(0 calc(100% - 3.5rem) 0 0 round 2rem);
+    }
+    to {
+      clip-path: inset(0 round 2rem);
+    }
+  }
+
+  @keyframes beat {
+    from {
+      transform: scaleY(0.45);
+    }
   }
 
   @keyframes rise {

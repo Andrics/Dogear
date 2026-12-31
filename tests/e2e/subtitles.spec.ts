@@ -136,8 +136,10 @@ test('makes subtitles for a recording, found from the library', async ({ page })
 
   // The reader follows the recording with them.
   await page.getByRole('link', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Listen' }).click()
   await page.getByRole('button', { name: 'Forward 5 seconds' }).click()
   await expect(page.locator('.reading')).toHaveText('Hasta luego.')
+  await page.getByRole('button', { name: 'Reader options' }).click()
   await page.getByRole('link', { name: 'Edit subtitles' }).click()
   await expect(lines(page)).toHaveCount(2)
 

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
-import { addPicture, begin, choose, STORY, wav, word } from './helpers'
+import { addPicture, audioMode, begin, choose, STORY, wav, word } from './helpers'
 
 const clip = 'tests/fixtures/clip.webm'
 const srt = (...lines: string[]) =>
@@ -64,6 +64,7 @@ test('replaces a text and keeps the words, and undoes it', async ({ page }, info
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.locator('.text')).toContainText('El perro come.')
   await expect(word(page, 'gato')).toHaveClass(/s1/)
+  await audioMode(page)
   await expect(page.getByLabel('Edit subtitles')).toBeVisible()
 })
 
@@ -84,8 +85,8 @@ test('replaces the audio and keeps the timing, or not', async ({ page }, info) =
   await page.screenshot({ path: info.outputPath('audio.png'), fullPage: true })
   await saveIt(page)
   await page.getByRole('link', { name: 'Cuento' }).click()
-  // A phone has no room for it, so it's only there.
-  await expect(page.getByText('/ 0:01')).toBeAttached()
+  await audioMode(page)
+  await expect(page.getByText('/ 0:01')).toBeVisible()
   await expect(page.getByLabel('Edit subtitles')).toBeVisible()
 
   await edit(page)
@@ -97,8 +98,8 @@ test('replaces the audio and keeps the timing, or not', async ({ page }, info) =
   await keep.uncheck()
   await saveIt(page)
   await page.getByRole('link', { name: 'Cuento' }).click()
-  // A phone has no room for it, so it's only there.
-  await expect(page.getByText('/ 0:02')).toBeAttached()
+  await audioMode(page)
+  await expect(page.getByText('/ 0:02')).toBeVisible()
   await expect(page.locator('.text')).toContainText('El gato duerme.')
   await expect(page.getByLabel('Make subtitles')).toBeVisible()
 })
