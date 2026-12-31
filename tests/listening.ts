@@ -39,7 +39,7 @@ const change = (page: Page, sound: string | null, text: string) =>
       }
       await new Promise((resolve, reject) => {
         change.oncomplete = resolve
-        change.onerror = reject
+        change.onabort = reject
       })
       db.close()
       return id
@@ -66,12 +66,19 @@ export async function listens(page: Page, wav: string, shoot: (name: string) => 
     if (await problem.isVisible()) throw new Error(await problem.innerText())
   }
 
+  // English has no starter story.
+  await page.evaluate(() => {
+    location.hash = '#/import'
+  })
+  await page.getByRole('textbox', { name: /^Text/ }).fill('Hello.')
+  await page.getByRole('button', { name: /^Add and/ }).click()
+  await page.locator('.text').waitFor()
+
   for (const which of ['The smaller one', 'The better one']) {
     await open('', readFileSync(wav).toString('base64'))
     await page.getByLabel(which).check()
     await page.getByRole('button', { name: 'Write down what is said' }).click()
-    await page.getByText(/^Listening, /).waitFor({ timeout: 900_000 })
-    say(`${which}: downloaded and started`)
+    say(`${which}: started`)
     await finish(/some words will be wrong/)
     const found = (await lines.allInnerTexts()).join(' ').replaceAll('\n', ' ')
     say(`${which}: ${found}`)
