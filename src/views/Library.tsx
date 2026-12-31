@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon'
 import { LevelFlair } from '../components/LevelFlair'
 import { chooseAudio } from '../components/MediaField'
 import { MissingNotice } from '../components/Missing'
+import { SplitAgainNotice } from '../components/SplitAgain'
 import { Thumbnail } from '../components/Thumbnail'
 import { toast, toastError } from '../components/Toast'
 import { UpdateNotice } from '../components/Update'
@@ -89,6 +90,7 @@ export function Library() {
 
       <UpdateNotice />
       <MissingNotice key={lang} />
+      {lang === 'ja' && <SplitAgainNotice />}
 
       {started && (
         <a className="continue" href={open(started)}>

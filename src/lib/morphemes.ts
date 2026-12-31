@@ -28,7 +28,7 @@ export const hasKanji = (text: string) => KANJI.test(text)
 
 export const toHiragana = (text: string) =>
   text.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
-const toKatakana = (text: string) =>
+export const toKatakana = (text: string) =>
   text.replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60))
 
 // Endings that belong to the verb or adjective before them. です and だ stand on their own.

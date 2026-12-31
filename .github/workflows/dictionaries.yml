@@ -12,6 +12,7 @@ on:
       - "dictionaries/**"
       - "stories/**"
       - "src/lib/dictfile.ts"
+      - "src/lib/importers.ts"
       - "src/lib/languages.ts"
       - "src/lib/text.ts"
       - "src/lib/accents.ts"
@@ -44,11 +45,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      # These take seconds, so a problem with them shows before the long part.
+      # These take less time, so a problem with them shows before the long part.
       - name: Make the stories
         run: |
+          sudo apt-get update --quiet
+          sudo apt-get install --quiet --yes --no-install-recommends ffmpeg
           stories/get.sh story-originals
           node stories/build.ts story-originals site/stories
+          rm -rf story-originals
       - name: Get the originals
         env:
           GH_TOKEN: ${{ github.token }}

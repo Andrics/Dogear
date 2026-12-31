@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { db } from '../db'
 import { createStore, getSettings, loadVocabulary } from '../store'
 import { readVideo } from '../videos'
+import { cutsVersion, syncCuts } from './cuts'
 import { authorizeUrl, createVerifier, DropboxRemote, redeemCode } from './dropbox'
 import { cleanUp, remoteVersion, syncOnce } from './engine'
 import { cleanUpPictures, picturesVersion, syncPictures } from './pictures'
@@ -54,6 +55,8 @@ let unsent = true
 let knownVersion = ''
 let unsentPictures = true
 let knownPictures = ''
+let unsentCuts = true
+let knownCuts = ''
 let timer: ReturnType<typeof setTimeout> | undefined
 
 const read = async <T>(key: string) => (await db.meta.get(key))?.value as T | undefined
@@ -73,6 +76,7 @@ async function run() {
   update({ busy: true, error: '' })
   try {
     if (!(await runLessons(connection))) return
+    await runCuts(connection)
     // After lessons and words are safe, so that a problem with a picture never holds them up.
     await runPictures(connection)
   } finally {
@@ -109,6 +113,20 @@ async function runLessons(connection: DropboxRemote): Promise<boolean> {
     return false
   }
   return true
+}
+
+async function runCuts(connection: DropboxRemote) {
+  if (connection !== remote) return
+  try {
+    if (!unsentCuts && (await cutsVersion(connection)) === knownCuts) return
+    unsentCuts = false
+    const result = await syncCuts(db, connection)
+    knownCuts = result.version
+    if (result.received) await loadVocabulary(getSettings().lang)
+  } catch (error) {
+    unsentCuts = true
+    if (connection === remote) await explain(error)
+  }
 }
 
 async function runPictures(connection: DropboxRemote) {
@@ -193,6 +211,7 @@ async function forget() {
   remote = null
   knownVersion = ''
   knownPictures = ''
+  knownCuts = ''
   await db.meta.delete('dropbox')
   videoStatus.set(NO_VIDEOS)
   update({ connected: false })
@@ -215,6 +234,7 @@ export async function connect(code: string) {
   remote = new DropboxRemote(APP_KEY, token)
   unsent = true
   unsentPictures = true
+  unsentCuts = true
   update({ connected: true, error: '' })
   await syncNow()
 }
@@ -236,7 +256,9 @@ export async function startSync() {
     const changed = Object.keys(parts)
     const pictures = changed.some((part) => part.includes('/pictures/'))
     const others = changed.some((part) => WATCHED.test(part))
-    if (!pictures && !others) return
+    const cuts = changed.some((part) => part.includes('/cuts/'))
+    if (!pictures && !cuts && !others) return
+    unsentCuts ||= cuts
     unsentPictures ||= pictures
     unsent ||= others
     clearTimeout(timer)
@@ -244,7 +266,7 @@ export async function startSync() {
   })
   document.addEventListener('visibilitychange', () => {
     // Leaving is the last chance to send, and coming back the first to receive.
-    if (!document.hidden || unsent || unsentPictures) void syncNow()
+    if (!document.hidden || unsent || unsentPictures || unsentCuts) void syncNow()
   })
   window.addEventListener('online', () => void syncNow())
   setInterval(() => !document.hidden && void syncNow(), CHECK_EVERY)

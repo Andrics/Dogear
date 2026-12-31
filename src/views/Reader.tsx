@@ -12,6 +12,7 @@ import {
   selectedIn,
   selectedTokens,
   setStage,
+  useRefit,
   WordArea,
 } from '../components/LessonText'
 import { LessonTitle } from '../components/LessonTitle'
@@ -66,7 +67,9 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
   const shown = useShown(lang)
   /** Places are only stored while the lesson still has this text. */
   const seen = useMemo(() => ({ id: lesson.id, text }), [lesson.id, text])
-  const paragraphs = useMemo(() => parseText(text, lang), [text, lang])
+  const { cuts } = vocabulary
+  // biome-ignore lint/correctness/useExhaustiveDependencies: corrections change the words
+  const paragraphs = useMemo(() => parseText(text, lang), [text, lang, cuts])
   const pages = useMemo(() => paginate(paragraphs), [paragraphs])
   const pageIndex = pageOf(pages, lesson.position)
   const page = pages[pageIndex]
@@ -413,6 +416,11 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
     resume.current = false
   }, [])
 
+  const refit = useRefit(vocabulary, setSelection, () => {
+    setCarried(null)
+    closeWord()
+  })
+
   const spoken = reading === null ? -1 : (lines.get(reading) ?? -1)
   const readingLine = lines.get(lesson.position) ?? 0
 
@@ -604,6 +612,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
                 onClose={closeWord}
                 onExtend={extend}
                 canExtend={{ grow: extended(1) !== null, shrink: extended(-1) !== null }}
+                onFixed={refit}
               />
             </Popup>
           )}
@@ -713,7 +722,9 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
                   </p>
                 ))}
               </WordArea>
-              {isLast && lesson.credit && <StoryCredit credit={lesson.credit} />}
+              {isLast && lesson.credit && (
+                <StoryCredit lessonId={lesson.id} credit={lesson.credit} />
+              )}
               <footer className="turn">
                 <button
                   type="button"
@@ -755,6 +766,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
                   grow: extended(1) !== null,
                   shrink: extended(-1) !== null,
                 }}
+                onFixed={refit}
               />
             ) : (
               <Legend newWords={newWords.length} />

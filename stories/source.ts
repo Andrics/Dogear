@@ -1,4 +1,5 @@
-// Reads the stories of the Global African Storybook Project. Its format is described at
+// Reads the stories of the Global African Storybook Project, and the pages of Global Storybooks
+// that show them with their recordings. The format of the first is described at
 // https://github.com/global-asp/global-asp#source-format: a title, then the text of each page
 // after a line with ##, and last a page that says who made it.
 import { language } from '../src/lib/languages.ts'
@@ -55,7 +56,8 @@ export function readTable(source: string): Map<string, Listed> {
   const found = new Map<string, Listed>()
   for (const line of source.split('\n')) {
     const cells = line.split(' | ').map((cell) => cell.trim())
-    const [id = '', title = ''] = cells
+    const [first = '', title = ''] = cells
+    const id = first.replace(/^\[(\d+)\]\(.+\)$/, '$1')
     if (!/^\d{4}$/.test(id)) continue
     const license = cells.slice(2).find((cell) => /^\[?(CC[- ])?BY\b/.test(cell)) ?? ''
     const [, name = license, url = ''] = license.match(/^\[(.+?)\]\((.+?)\)/) ?? []
@@ -82,3 +84,40 @@ export function jpegSize(data: Uint8Array): { width: number; height: number } | 
   }
   return null
 }
+
+/** Reads the page of a story on Global Storybooks, which has the text that its recording says. */
+export function readPage(html: string, lang: string): SourceStory {
+  const plain = (part = '') =>
+    part
+      .replace(/<[^>]+>/g, '')
+      .replaceAll('&nbsp;', '\u00a0')
+      .replaceAll('&amp;', '&')
+      .trim()
+  const by = (label: string) =>
+    plain(html.match(new RegExp(`alt="${label} by"></span>(.*?)</h3>`))?.[1])
+  const texts = html.matchAll(/ level\d-txt def"><h3[^>]*>(.*?)<\/h3>/gs)
+  return {
+    title: plain(html.match(/<h1[^>]*><span class="def"[^>]*>(.*?)<\/span>/s)?.[1]),
+    pages: [...texts].map(([, text]) => joinLines(plain(text), lang)),
+    about: {
+      text: by('Written'),
+      illustration: by('Illustrated'),
+      translation: by('Translated'),
+      voice: by('Read'),
+      license: html.match(/rel="license" href="([^"]+)"/)?.[1] ?? '',
+    },
+  }
+}
+
+/** Reads who recorded each language. */
+export const readReaders = (source: string) =>
+  new Map(
+    [...source.matchAll(/^([a-z]{2,3}) \| [^|]+ \| (.+)$/gm)].map(([, lang, name]) => [
+      lang as string,
+      (name as string).trim(),
+    ]),
+  )
+
+/** Both names, when the recordings and the website don't agree on who is heard. */
+export const oneOrBoth = (a: string, b: string) =>
+  a.split(' ')[0] === b.split(' ')[0] ? b : `${a} or ${b}`

@@ -1,15 +1,18 @@
 // Stories people download inside the app. Each becomes a lesson like any other.
 import { db } from './db'
 import { download, fetchOffer, fetchPublished, type Show } from './dictionaries'
+import { fileName } from './lib/lesson'
 import { type Image, jpeg, type Picture } from './lib/pictures'
 import {
+  type PublishedFile,
   STORIES_FORMAT,
   type StoryFile,
   type StoryList,
   type StoryOffer,
   storyLessonId,
 } from './lib/stories'
-import { storyLesson } from './lib/storylesson'
+import { storyLesson, withTiming } from './lib/storylesson'
+import { thisDevice } from './store'
 
 export const allStories = (lang: string) => `stories-${lang}`
 
@@ -24,6 +27,9 @@ export async function getStories(lang: string, signal?: AbortSignal): Promise<St
 
 export const sizeOf = (stories: StoryOffer[]) =>
   stories.reduce((n, { size, cover }) => n + size + cover.size, 0)
+
+export const voicesSize = (stories: StoryOffer[]) =>
+  stories.reduce((n, { audio }) => n + (audio?.size ?? 0), 0)
 
 async function store(offer: StoryOffer, lang: string, story: StoryFile, cover: Uint8Array) {
   const lessonId = storyLessonId(lang, offer.id)
@@ -42,21 +48,69 @@ async function store(offer: StoryOffer, lang: string, story: StoryFile, cover: U
   })
 }
 
-/** Downloads stories one after the other. Those that are done stay when it's cancelled. */
-export function downloadStories(id: string, stories: StoryOffer[], lang: string): Promise<boolean> {
+async function storeVoice(
+  offer: StoryOffer & { audio: PublishedFile },
+  lang: string,
+  story: StoryFile,
+  sound: Uint8Array<ArrayBuffer>,
+) {
+  if (!story.voice) return
+  const lessonId = storyLessonId(lang, offer.id)
+  const { cues: _, ...voice } = story.voice
+  const name = `${fileName(story.title) || 'story'}.mp3`
+  const blob = new Blob([sound], { type: 'audio/mpeg' })
+  await db.transaction('rw', db.lessons, db.recordings, async () => {
+    const lesson = await db.lessons.get(lessonId)
+    // It may have been deleted in the meantime, or got a recording of the person's own.
+    if (!lesson || (await db.recordings.get(lessonId))) return
+    await db.lessons.put(withTiming(lesson, offer, story, thisDevice()))
+    await db.recordings.put({ lessonId, name, blob, voice })
+  })
+}
+
+/**
+ * Downloads stories one after the other, with their recordings when `voices` is set. What is on
+ * this device already isn't downloaded again. Those that are done stay when it's cancelled.
+ */
+export function downloadStories(
+  id: string,
+  stories: StoryOffer[],
+  lang: string,
+  voices = false,
+): Promise<boolean> {
   return download(id, async (signal, show) => {
-    const total = sizeOf(stories)
+    const ids = stories.map((s) => storyLessonId(lang, s.id))
+    const here = new Set((await db.lessons.bulkGet(ids)).map((l) => l?.id))
+    const read = new Set((await db.recordings.bulkGet(ids)).map((r) => r?.lessonId))
+    const work = stories.map((offer, i) => {
+      const { audio } = offer
+      return {
+        offer,
+        text: !here.has(ids[i]),
+        voiced: voices && audio && !read.has(ids[i]) ? { ...offer, audio } : null,
+      }
+    })
+    const total = work.reduce(
+      (n, { offer, text, voiced }) =>
+        n +
+        (text || voiced ? offer.size : 0) +
+        (text ? offer.cover.size : 0) +
+        (voiced?.audio.size ?? 0),
+      0,
+    )
     let done = 0
-    const get = async (offer: { file: string; size: number; sha256: string }) => {
+    const get = async (offer: PublishedFile) => {
       const showAll: Show = ({ received }) =>
         show({ received: done + received, total, storing: false })
       const file = await fetchOffer(offer, signal, showAll, 'stories')
       done += offer.size
       return file
     }
-    for (const offer of stories) {
+    for (const { offer, text, voiced } of work) {
+      if (!text && !voiced) continue
       const story: StoryFile = JSON.parse(new TextDecoder().decode(await get(offer)))
-      await store(offer, lang, story, await get(offer.cover))
+      if (text) await store(offer, lang, story, await get(offer.cover))
+      if (voiced) await storeVoice(voiced, lang, story, await get(voiced.audio))
     }
   })
 }

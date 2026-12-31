@@ -2,10 +2,18 @@
 // traditional characters, and is the same word. In Japanese the same text can be split in more than
 // one way: with the downloaded word splitter 食べました is one word, and without it 食, べ, ま and した are four.
 // Whatever a word was saved as has to keep its colour when the splitting changes.
+import { madeWords, recuts } from './cuts.ts'
 import { foldHanzi } from './hanzi.ts'
 import { hasKanji } from './morphemes.ts'
 import { IGNORED, type Term } from './terms.ts'
-import { type PhraseMatch, roughWords, type Token } from './text.ts'
+import {
+  findPhrases,
+  type PhraseMatch,
+  type Phrases,
+  roughTokens,
+  roughWords,
+  type Token,
+} from './text.ts'
 
 const lettersOf = (term: Term) => term.parts.join('')
 
@@ -16,6 +24,8 @@ const stage = ({ status }: Term) => (status === IGNORED ? 6 : status)
 export class SavedJapanese extends Map<string, Term> {
   private readonly letters = new Map<string, Term>()
   private readonly found = new Map<string, Term | undefined>()
+  /** Words that the person joined or split. */
+  private readonly made = madeWords('ja')
 
   constructor(terms: Term[]) {
     super()
@@ -44,6 +54,8 @@ export class SavedJapanese extends Map<string, Term> {
     const pieces = roughWords(norm, 'ja')
     if (pieces.length < 2) return undefined
     const main = pieces.filter(hasKanji)
+    // Knowing 東京 and 都 says nothing about 東京都, when someone made that a word of its own.
+    if (this.made.has(norm) && main.length !== 1) return undefined
     const saved = (main.length > 0 ? main : pieces).map((piece) => super.get(piece))
     if (!saved.every((term) => term !== undefined)) return undefined
     return saved.reduce(leastKnown)
@@ -89,8 +101,9 @@ export class SavedChinese extends Map<string, Term> {
  */
 export function savedParts(
   parts: string[],
-  saved: { words: Map<string, Term>; phrases: unknown },
+  saved: { words: Map<string, Term>; phrases: unknown; recut?: Map<string, Term> },
 ): string[] {
+  if (saved.recut) return saved.recut.get(parts.join(' '))?.parts ?? parts
   if (!(saved.phrases instanceof SavedRuns)) return parts
   const [only] = parts
   const term =
@@ -143,4 +156,53 @@ export class SavedRuns {
     }
     return matches
   }
+}
+
+/**
+ * Saved words and phrases of languages with spaces, which also knows the ones that corrections cut
+ * differently now: whoever saved aujourd'hui still sees it when the text has it as two words.
+ */
+export function savedWords(terms: Term[], lang: string) {
+  const words = new Map<string, Term>()
+  const phrases = new Map<string, Term[]>()
+  /** Saved words by the parts they have now. */
+  const recut = new Map<string, Term>()
+  const moved: { parts: string[]; term: Term }[] = []
+  const own = new Set<string>()
+  for (const term of terms) {
+    const first = term.parts[0] as string
+    own.add(term.parts.join(' '))
+    if (term.parts.length === 1) words.set(first, term)
+    else phrases.set(first, [...(phrases.get(first) ?? []), term])
+    for (const tokens of recuts(roughTokens(term.text, lang), lang)) {
+      moved.push({ parts: tokens.flatMap((t) => (t.norm ? [t.norm] : [])), term })
+    }
+  }
+  if (moved.length === 0) return { words, phrases }
+
+  const others = new Map<string, { parts: string[]; term: Term }[]>()
+  for (const { parts, term } of moved) {
+    const key = parts.join(' ')
+    const first = parts[0]
+    if (!first || own.has(key) || recut.has(key)) continue
+    recut.set(key, term)
+    if (parts.length === 1) words.set(first, term)
+    else others.set(first, [...(others.get(first) ?? []), { parts, term }])
+  }
+  for (const [first, saved] of phrases) {
+    const both = [
+      ...saved.map((term) => ({ parts: term.parts, term })),
+      ...(others.get(first) ?? []),
+    ]
+    others.set(first, both)
+  }
+  const all: Phrases<Term> = {
+    find: (tokens) =>
+      findPhrases(tokens, others).map(({ start, end, phrase }) => ({
+        start,
+        end,
+        phrase: phrase.term,
+      })),
+  }
+  return { words, phrases: all, recut }
 }
