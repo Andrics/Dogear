@@ -49,6 +49,10 @@ One more download finds whole words in Japanese lessons and shows furigana or ro
 
 Another small one, of about 2 MB, knows the pitch accent of 300,000 words. Tap a word, and a line above its kana shows where the voice is high and where it falls. The number next to it is the part of the word after which it falls, as in most dictionaries, and 0 means that it doesn't. A bent word such as 食べました shows the accent of 食べる. Many compound words, such as 図書館, have no accent yet. Both downloads are in Settings and in the reader's options while you're learning Japanese.
 
+### Read Chinese
+
+Read any lesson in simplified or traditional characters, whichever it was written in, with pinyin or zhuyin above them. The reader's **Aa** menu has both choices, and they need no download. A word you saved in one kind of characters counts in the other too. Words that can be read in several ways are read by what stands around them, which is right most of the time but not always.
+
 ### Listen
 
 Your device reads lessons aloud sentence by sentence. If you have a recording, add it. With subtitles, the text follows the audio.

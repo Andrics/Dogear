@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { ChineseOptions } from '../components/ChineseOptions'
 import { FeedbackAddress } from '../components/FeedbackAddress'
 import { toast, toastError } from '../components/Toast'
 import { db } from '../db'
@@ -117,6 +118,12 @@ export function Settings() {
       <DictionarySettings />
 
       {settings.lang === 'ja' && <JapaneseSettings />}
+      {settings.lang === 'zh' && (
+        <section className="settings" aria-label="Chinese">
+          <h2>Chinese</h2>
+          <ChineseOptions />
+        </section>
+      )}
 
       <DeepLSettings />
 
@@ -195,8 +202,12 @@ export function Settings() {
           <a href="https://andrics.github.io/Dogear/ipadic-notice.txt">its notice</a>). Pitch
           accents come from <a href="https://clrd.ninjal.ac.jp/unidic/en/">UniDic</a> by the UniDic
           Consortium (<a href="https://andrics.github.io/Dogear/unidic-notice.txt">its notice</a>).
-          Translations come from <a href="https://mymemory.translated.net">MyMemory</a>, or from
-          DeepL with your own key.
+          Simplified and traditional characters are converted with{' '}
+          <a href="https://github.com/BYVoid/OpenCC">OpenCC</a> (
+          <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>), and pinyin
+          comes from <a href="https://github.com/zh-lx/pinyin-pro">pinyin-pro</a>. Translations come
+          from <a href="https://mymemory.translated.net">MyMemory</a>, or from DeepL with your own
+          key.
         </p>
         <p className="hint">
           The easy stories come from{' '}

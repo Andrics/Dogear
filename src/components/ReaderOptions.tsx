@@ -1,5 +1,6 @@
 import { type Settings, updateSettings, useSettings } from '../store'
 import { AccentsOffer } from './AccentsDownload'
+import { ChineseOptions } from './ChineseOptions'
 import { SplitterDownload } from './SplitterDownload'
 
 /** How the reader looks and behaves. Each option is one row. */
@@ -47,6 +48,7 @@ export function ReaderOptions({ lang }: { lang: string }) {
           <AccentsOffer />
         </>
       )}
+      {lang === 'zh' && <ChineseOptions />}
       <label className="setting">
         <span>
           Start new words at 1

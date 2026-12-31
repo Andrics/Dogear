@@ -3,10 +3,11 @@ import { starterLessons } from './data/starters'
 import { db, type Lesson, type Recording, type Video } from './db'
 import { mergeBookmarks } from './lib/bookmarks'
 import { type Lookup, lookUp } from './lib/dictionary'
+import { foldHanzi, hanzi, loadHanzi } from './lib/hanzi'
 import type { Image, Picture, Shape } from './lib/pictures'
 import { type Activity, type Count, localDate, type Study } from './lib/progress'
 import type { Kind, Mode } from './lib/review'
-import { JapaneseRuns, SavedJapanese } from './lib/saved'
+import { SavedChinese, SavedJapanese, SavedRuns } from './lib/saved'
 import { isSentence, newSentence, type SentenceCard, sentenceId } from './lib/sentences'
 import { KNOWN, newTerm, type Term } from './lib/terms'
 import type { Phrases } from './lib/text'
@@ -27,6 +28,10 @@ export interface Settings {
   autoLevel: boolean
   /** What to show above Japanese words. */
   readings: 'none' | 'furigana' | 'romaji'
+  /** What to show above Chinese words. */
+  chineseReadings: 'none' | 'pinyin' | 'zhuyin'
+  /** Which characters to show Chinese in, whatever it was written with. */
+  characters: 'original' | 'simplified' | 'traditional'
   reviewMode: Mode
   reviewKind: Kind
   /** Cards in one review session. 0 is all of them. */
@@ -70,6 +75,8 @@ const DEFAULTS: Settings = {
   autoLookup: true,
   autoLevel: true,
   readings: 'none',
+  chineseReadings: 'none',
+  characters: 'original',
   reviewMode: 'flip',
   reviewKind: 'all',
   reviewSize: 20,
@@ -141,11 +148,12 @@ function buildVocabulary(
   sentences: Map<string, SentenceCard>,
 ): Vocabulary {
   const terms = [...saved]
-  if (lang === 'ja') {
+  const chinese = lang === 'zh' && hanzi()
+  if (lang === 'ja' || chinese) {
     return {
       lang,
-      words: new SavedJapanese(terms),
-      phrases: new JapaneseRuns(terms),
+      words: chinese ? new SavedChinese(terms) : new SavedJapanese(terms),
+      phrases: chinese ? new SavedRuns(terms, foldHanzi) : new SavedRuns(terms),
       all: new Map(terms.map((term) => [term.id, term])),
       sentences,
     }
@@ -168,6 +176,7 @@ export const useVocabulary = () =>
   useSyncExternalStore(vocabularyStore.subscribe, vocabularyStore.get)
 
 export async function loadVocabulary(lang: string) {
+  if (lang === 'zh') await loadHanzi()
   const [terms, sentences] = await Promise.all([
     db.terms.where('lang').equals(lang).toArray(),
     db.sentences.where('lang').equals(lang).toArray(),

@@ -10,6 +10,7 @@ import { useDifficulty } from '../difficulty'
 import { DIFFICULTIES, type NoLevel } from '../lib/difficulty'
 import { language } from '../lib/languages'
 import { lessonPath, previewOf, progressOf } from '../lib/lesson'
+import { useShown } from '../look'
 import { useRecount } from '../splitter'
 import type { Vocabulary } from '../store'
 
@@ -33,6 +34,7 @@ function Info({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Vocabulary }
   const only = useMemo(() => [lesson], [lesson])
   useRecount(only)
   const level = useDifficulty(only)(lesson)
+  const shown = useShown(lang)
   const counts = useWordCounts(lesson, vocabulary)
   const preview = useMemo(() => previewOf(text), [text])
   const more = useLiveQuery(async () => {
@@ -60,9 +62,9 @@ function Info({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Vocabulary }
         <a className="round quiet" href="#/library" aria-label="Back to the library">
           <Icon name="back" />
         </a>
-        <Thumbnail title={lesson.title} lang={lang} picture={more.picture} />
+        <Thumbnail title={shown(lesson.title)} lang={lang} picture={more.picture} />
         <div>
-          <h1 lang={lang}>{lesson.title}</h1>
+          <h1 lang={lang}>{shown(lesson.title)}</h1>
           <p className="hint">{facts.join(' · ')}</p>
         </div>
       </header>
@@ -117,7 +119,7 @@ function Info({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Vocabulary }
         <section>
           <h2>Preview</h2>
           <p className="preview" lang={lang} dir={language(lang).rtl ? 'rtl' : 'ltr'}>
-            {preview}
+            {shown(preview)}
           </p>
         </section>
       )}

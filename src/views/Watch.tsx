@@ -23,6 +23,7 @@ import { importFile } from '../lib/importers'
 import { language } from '../lib/languages'
 import type { Status } from '../lib/terms'
 import { type Paragraph, parseText, type Sentence } from '../lib/text'
+import { type Look, useLook, useShown } from '../look'
 import { accept } from '../platform'
 import { stopSpeaking } from '../speech'
 import {
@@ -60,6 +61,7 @@ const SAVE_EVERY = 30_000
 function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | null }) {
   const { lesson, vocabulary, video } = props
   const { lang, text, cues } = lesson
+  const shown = useShown(lang)
   const settings = useSettings()
   const { opened, open } = useOpened(lesson.id)
   /** Places are only stored while the lesson still has this text. */
@@ -341,7 +343,7 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
         <a className="round quiet" href="#/library" aria-label="Back to the library">
           <Icon name="back" />
         </a>
-        <h1 lang={lang}>{lesson.title}</h1>
+        <h1 lang={lang}>{shown(lesson.title)}</h1>
         {!full && text && (
           <>
             <a
@@ -585,6 +587,8 @@ const Line = memo(function Line(props: {
   selection: Selection | null
 }) {
   const { paragraph, vocabulary, selection } = props
+  const { characters } = useLook(vocabulary.lang)
+  const look = useMemo((): Look => ({ readings: 'none', characters }), [characters])
   return paragraph.sentences.map((sentence, i) => {
     const mine = selection?.sentence === sentence.index
     return (
@@ -596,6 +600,7 @@ const Line = memo(function Line(props: {
         from={mine ? selection.from : -1}
         to={mine ? selection.to : -1}
         reading={false}
+        look={look}
       />
     )
   })
