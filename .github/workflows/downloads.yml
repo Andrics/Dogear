@@ -1,0 +1,42 @@
+name: Downloads
+
+# Counts the downloads of both apps once a day, for the badges in the readme. The counts are kept
+# on a branch of their own, which always has a single commit.
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "updates/downloads.ts"
+      - ".github/workflows/downloads.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: downloads
+
+jobs:
+  count:
+    name: Count the downloads
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/badges"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          node updates/downloads.ts "$RUNNER_TEMP/releases.json" "$RUNNER_TEMP/badges"
+          git switch --orphan badges
+          cp "$RUNNER_TEMP"/badges/*.json .
+          git add windows.json android.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Count the downloads"
+          git push --force origin badges

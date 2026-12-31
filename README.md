@@ -11,8 +11,8 @@ Tap a word to see what it means. Dogear remembers which words you know, so every
 [**Download for Windows**](https://github.com/Andrics/Dogear/releases/latest/download/Dogear-Setup.exe) &nbsp;•&nbsp; [**Download for Android**](https://github.com/Andrics/Dogear/releases/latest/download/Dogear.apk) &nbsp;•&nbsp; [Run it in your browser](docs/guide.md#run-it-in-your-browser)
 
 [![Latest version](https://img.shields.io/github/v/release/Andrics/Dogear?style=for-the-badge&label=latest&color=2f6fbb)](https://github.com/Andrics/Dogear/releases/latest)
-[![Windows downloads](https://img.shields.io/github/downloads/Andrics/Dogear/Dogear-Setup.exe?displayAssetName=false&style=for-the-badge&label=Windows%20downloads&color=7a4fb5)](https://github.com/Andrics/Dogear/releases)
-[![Android downloads](https://img.shields.io/github/downloads/Andrics/Dogear/Dogear.apk?displayAssetName=false&style=for-the-badge&label=Android%20downloads&color=7a4fb5)](https://github.com/Andrics/Dogear/releases)
+[![Windows downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FAndrics%2FDogear%2Fbadges%2Fwindows.json&style=for-the-badge)](https://github.com/Andrics/Dogear/releases)
+[![Android downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FAndrics%2FDogear%2Fbadges%2Fandroid.json&style=for-the-badge)](https://github.com/Andrics/Dogear/releases)
 [![Tests](https://img.shields.io/github/actions/workflow/status/Andrics/Dogear/release.yml?branch=main&style=for-the-badge&logo=github&label=tests)](https://github.com/Andrics/Dogear/actions/workflows/release.yml)
 [![License](https://img.shields.io/github/license/Andrics/Dogear?style=for-the-badge&color=d4a72c)](LICENSE)
 

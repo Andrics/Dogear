@@ -2,9 +2,9 @@
 // The apps read the update.json of the latest release to see whether they are behind, to say what
 // they are missing, and to check what they downloaded.
 //
-//   node updates/describe.ts 1.2.3 release    describes the two apps in the folder "release"
+//   node updates/describe.ts 1.2.3 release    names and describes the two apps in "release"
 import { createHash } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export interface Changes {
@@ -30,8 +30,17 @@ export function readChangelog(text: string): Changes[] {
   })
 }
 
-const describe = (folder: string, file: string) => {
-  const content = readFileSync(join(folder, file))
+/** What the builds call the apps. */
+export const BUILT = { windows: 'Dogear-Setup.exe', android: 'Dogear.apk' }
+
+/** What a release calls them, so that people can tell which version they downloaded. */
+export const fileNames = (version: string) => ({
+  windows: `Dogear-${version}-Windows-Setup.exe`,
+  android: `Dogear-${version}-Android.apk`,
+})
+
+const describe = (path: string, file: string) => {
+  const content = readFileSync(path)
   return {
     file,
     size: content.length,
@@ -39,17 +48,21 @@ const describe = (folder: string, file: string) => {
   }
 }
 
-/** Apps that are already out read this, so only ever add to it. */
+/**
+ * Describes the apps that were built into a folder. Apps that are already out read this, so only
+ * ever add to it. They download each file by the name it has here.
+ */
 export function describeRelease(version: string, folder: string, changelog: Changes[]) {
   if (changelog[0]?.version !== version) {
     throw new Error(`CHANGELOG.md has to start with what is new in ${version}`)
   }
+  const names = fileNames(version)
   return {
     version,
     // Someone may have skipped a few versions, but nobody reads fifty.
     changelog: changelog.slice(0, 10),
-    windows: describe(folder, 'Dogear-Setup.exe'),
-    android: describe(folder, 'Dogear.apk'),
+    windows: describe(join(folder, BUILT.windows), names.windows),
+    android: describe(join(folder, BUILT.android), names.android),
   }
 }
 
@@ -61,5 +74,8 @@ if (import.meta.main) {
   writeFileSync(join(folder, 'update.json'), `${text}\n`)
   const list = changelog[0]?.changes.map((change) => `- ${change}\n`).join('')
   writeFileSync(join(folder, 'whats-new.md'), `## What's new\n\n${list}\n`)
+  const names = fileNames(version)
+  renameSync(join(folder, BUILT.windows), join(folder, names.windows))
+  renameSync(join(folder, BUILT.android), join(folder, names.android))
   console.log(text)
 }

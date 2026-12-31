@@ -27,7 +27,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `src/platform.ts`, `src/speech.ts` | What differs between a browser and the apps                                                          |
 | `src/updates.ts`                     | Updating the apps from inside, with `desktop/updates.js` and `UpdatesPlugin.java`                    |
 | `src/notifications.ts`               | What notifications the person wants. `desktop/notifications.js` and `Notices.java` show them         |
-| `updates`                            | Describes each release for the installed apps                                                       |
+| `updates`                            | Describes each release for the installed apps, and keeps the readme's links and download counts                                                       |
 | `desktop`                          | The window and installer for Windows                                                                 |
 | `src/lib/difficulty.ts`            | How hard a lesson is                                                                                 |
 | `levels`                           | Makes the lists of common words for that, and measures how well it works                             |
@@ -72,4 +72,4 @@ It is a part of its own, so it can be taken out:
 
 ## Publishing a new version
 
-Run `npm version minor --no-git-tag-version` in a pull request, and write what is new at the top of [CHANGELOG.md](../CHANGELOG.md), as a list in plain words. The apps show it under **What's new** when they offer the update, and the release's page has it too. A test fails when it's missing. Merging it builds and tests both apps, then publishes them together as one release. The release's `update.json` tells the installed apps about the new version, and how to check that what they downloaded is the released file.
+Run `npm version minor --no-git-tag-version` in a pull request, and write what is new at the top of [CHANGELOG.md](../CHANGELOG.md), as a list in plain words. The apps show it under **What's new** when they offer the update, and the release's page has it too. A test fails when it's missing. Merging it builds and tests both apps, then publishes them together as one release, with the version in the file names. After that it points the download links in the readme and the guide at the new files, in a commit of its own. The release's `update.json` tells the installed apps about the new version, and how to check that what they downloaded is the released file.
