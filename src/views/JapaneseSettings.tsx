@@ -1,14 +1,23 @@
+import { offeredAccents, removeAccents, useStoredAccents } from '../accents'
+import { AccentsButton } from '../components/AccentsDownload'
 import { SplitterButton, useOfferedSize } from '../components/SplitterDownload'
 import { toast, toastError } from '../components/Toast'
 import { megabytes } from '../dictionaries'
-import { isBroken, isOutdated, removeSplitter, tryAgain, useSplitter } from '../splitter'
+import {
+  isBroken,
+  isOutdated,
+  offeredSplitter,
+  removeSplitter,
+  tryAgain,
+  useSplitter,
+} from '../splitter'
 import { type Settings, updateSettings, useSettings } from '../store'
 
 /** Only shown to people who are learning Japanese. */
 export function JapaneseSettings() {
   const { readings } = useSettings()
   const splitter = useSplitter()
-  const size = useOfferedSize(splitter === null)
+  const size = useOfferedSize(splitter === null, offeredSplitter)
   if (splitter === undefined) return null
   return (
     <section className="settings" aria-label="Japanese">
@@ -64,6 +73,43 @@ export function JapaneseSettings() {
           <option value="romaji">Romaji</option>
         </select>
       </label>
+      <AccentSetting />
     </section>
+  )
+}
+
+function AccentSetting() {
+  const accents = useStoredAccents()
+  const size = useOfferedSize(accents === null, offeredAccents)
+  if (accents === undefined) return null
+  return (
+    <div className="setting">
+      <span>
+        Pitch accents
+        <small>
+          {accents
+            ? `On this device, ${megabytes(accents.size)}. Tap a word to see its accent.`
+            : `${size ? `${megabytes(size)}. ` : ''}Shows where the voice goes up and down in a word when you tap it.`}
+        </small>
+      </span>
+      <div className="dictionary-actions">
+        {accents ? (
+          <button
+            type="button"
+            className="quiet"
+            aria-label="Remove the Japanese pitch accents"
+            onClick={() =>
+              removeAccents()
+                .then(() => toast(`Removed. That freed ${megabytes(accents.size)}.`))
+                .catch(toastError)
+            }
+          >
+            Remove
+          </button>
+        ) : (
+          <AccentsButton label="Download" />
+        )}
+      </div>
+    </div>
   )
 }

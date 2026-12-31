@@ -45,6 +45,8 @@ Download illustrated children's stories in 27 languages, sorted by how much text
 
 One more download finds whole words in Japanese lessons and shows furigana or romaji above them.
 
+Another small one, of about 2 MB, knows the pitch accent of 300,000 words. Tap a word, and a line above its kana shows where the voice is high and where it falls. The number next to it is the part of the word after which it falls, as in most dictionaries, and 0 means that it doesn't. A bent word such as 食べました shows the accent of 食べる. Many compound words, such as 図書館, have no accent yet. Both downloads are in Settings and in the reader's options while you're learning Japanese.
+
 ### Listen
 
 Your device reads lessons aloud sentence by sentence. If you have a recording, add it. With subtitles, the text follows the audio.

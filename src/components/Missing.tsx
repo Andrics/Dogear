@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react'
+import { useStoredAccents } from '../accents'
 import { db } from '../db'
 import { getCatalog, megabytes, useDownload } from '../dictionaries'
 import type { Catalog } from '../lib/dictfile'
@@ -7,6 +8,7 @@ import { language } from '../lib/languages'
 import { hasVoice } from '../speech'
 import { useSplitter, works } from '../splitter'
 import { createStore, updateSettings, useSettings } from '../store'
+import { AccentsMissing } from './AccentsDownload'
 import { DictionaryDownload } from './DictionaryDownload'
 import { SplitterDownload } from './SplitterDownload'
 import { toastError } from './Toast'
@@ -24,8 +26,9 @@ export function MissingNotice() {
   const later = useSyncExternalStore(closed.subscribe, closed.get)
   const dictionary = useLiveQuery(async () => !!(await db.dictionaries.get(lang)), [lang])
   const splitter = useSplitter()
+  const accents = useStoredAccents()
   const voice = useVoice(lang)
-  if (dictionary === undefined || splitter === undefined) return null
+  if (dictionary === undefined || splitter === undefined || accents === undefined) return null
 
   const { name } = language(lang)
   const target = language(translateTo).name
@@ -39,6 +42,7 @@ export function MissingNotice() {
         <SplitterDownload />
       </div>,
     ],
+    ['accents', lang === 'ja' && !accents, <AccentsMissing key="accents" />],
     [
       'voice',
       voice === false,

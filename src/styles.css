@@ -1313,6 +1313,39 @@ input[type="range"] {
   font-weight: 400;
 }
 
+.accents {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.accents li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+.accent {
+  display: inline-flex;
+  font-family: var(--read);
+}
+
+.accent > span {
+  padding: 0.1em 0.1em 0;
+  border-top: 2px solid transparent;
+}
+
+.accent > .high {
+  border-top-color: var(--coral);
+}
+
+.accent > .falls {
+  border-right: 2px solid var(--coral);
+}
+
 .senses > div {
   display: grid;
   gap: 0.25rem;

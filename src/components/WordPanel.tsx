@@ -18,6 +18,7 @@ import {
   useVocabulary,
 } from '../store'
 import { translate } from '../translate'
+import { Accents } from './Accents'
 import { DictionaryDownload } from './DictionaryDownload'
 import { Icon } from './Icon'
 import { SaveSentence } from './SaveSentence'
@@ -272,6 +273,8 @@ export function Definitions(props: {
         // biome-ignore lint/suspicious/noArrayIndexKey: two entries can share a word and reading
         <Senses key={i} {...entry} lang={lang} onUse={props.onUse} />
       ))}
+      {/* Without an entry, the word itself may still have an accent. */}
+      {lang === 'ja' && missing && !entries?.length && <Accents word={text} />}
       {(error || nothing || props.translateTo !== 'en') && (
         <Translation text={text} lang={lang} to={props.translateTo} onUse={props.onUse} />
       )}
@@ -291,6 +294,7 @@ function Senses(props: Entry & { lang: string; onUse: (meaning: string) => void 
       <h3 lang={props.lang}>
         {props.word} {props.reading && <span className="spoken">{props.reading}</span>}
       </h3>
+      {props.lang === 'ja' && <Accents word={props.word} reading={props.reading} />}
       {props.senses.map((sense, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the list never changes once shown
         <div key={i}>
