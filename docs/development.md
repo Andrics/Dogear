@@ -24,6 +24,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `stories`                            | Picks the stories that may be shared, and makes their files                                          |
 | `src/videos.ts`                      | Opening videos, from where they are or from a synced copy                                                                |
 | `src/youtube`                        | Downloading from YouTube, with `desktop/youtube` and the Android app's `youtube` folder              |
+| `src/listening`                      | Making and timing subtitles by listening, with `desktop/listening` and the Android app's `listening` folder |
 | `src/platform.ts`, `src/speech.ts` | What differs between a browser and the apps                                                          |
 | `src/updates.ts`                     | Updating the apps from inside, with `desktop/updates.js` and `UpdatesPlugin.java`                    |
 | `src/notifications.ts`               | What notifications the person wants. `desktop/notifications.js` and `Notices.java` show them         |
@@ -69,6 +70,16 @@ It is a part of its own, so it can be taken out:
 
 1. Delete `src/youtube`, `desktop/youtube`, `desktop/vite.config.ts`, `android/app/src/main/java/io/github/andrics/dogear/youtube`, `android/app/src/androidTest`, `tests/fixtures/youtube` and the tests with `youtube` in their name.
 2. Search for `youtube` (in any case) and `mux` in what is left, and remove those lines. Each place is a few lines long. Keep `uri` in `src/videos.ts` and the serving of `app://dogear/videos/` if videos that people already downloaded should still play.
+
+## Automatic subtitles
+
+The apps listen with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Neither the engine nor its models are part of the app. They are downloaded when someone first uses them, and `src/listening/data/models.json` has the address, size and SHA-256 of every file. Nothing with another hash is ever kept or run.
+
+The page reads the sound of a recording and decides what to listen to (`src/listening/listen.ts`), so it works the same in both apps. The apps only find speech and understand it: `desktop/listening/engine.js` in a process of its own, and `SherpaOnnx.java` on Android. To time a text that is there already, `src/listening/timing.ts` compares its letters with those that were heard.
+
+To use a newer sherpa-onnx, change `models.json`. The entries for Android point at one library inside the release's `static-link-onnxruntime` package, by its place in that file, so that only this part is downloaded. Compare `Configs.java` with the [Kotlin code](https://github.com/k2-fsa/sherpa-onnx/tree/master/sherpa-onnx/kotlin-api) of the same version too, because the library reads all of those fields by name.
+
+The automatic tests use a stand-in, since each model is hundreds of megabytes. To try the real ones, see `tests/listening.ts`.
 
 ## Publishing a new version
 

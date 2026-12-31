@@ -61,6 +61,14 @@ for (const l of langs) {
   const { cues, heard } = timeLines(truth.map((t) => t.text), pieces)
   const off = cues.flatMap((c, i) => (c ? [Math.abs(c.start - truth[i]!.start)] : [])).sort((a, b) => a - b)
   const offEnd = cues.flatMap((c, i) => (c ? [Math.abs(c.end - truth[i]!.end)] : [])).sort((a, b) => a - b)
+  // Where speech starts in each clip by itself, since loudness alone takes noise for speech.
+  for (const [i, t] of truth.entries()) {
+    const alone = startEngine({ library: join(root, 'engine', 'sherpa-onnx.node'), vad: join(root, 'vad.onnx'), model: join(root, 'model'), kind: model.split('-')[0]!, lang, threads: Number(threads) })
+    const clip = all.slice(Math.round(t.start * RATE), Math.round(t.end * RATE))
+    const speech = [...(await alone.voice(clip)), ...(await alone.voice(null))]
+    const c = cues[i]
+    console.log('LINE', lang, i, 'loud', t.start.toFixed(2), t.end.toFixed(2), 'speech', (t.start + (speech[0]?.[0] ?? 0) / RATE).toFixed(2), (t.start + (speech.at(-1)?.[1] ?? 0) / RATE).toFixed(2), 'found', c?.start.toFixed(2), c?.end.toFixed(2), t.text.slice(0, 20))
+  }
   const q = (x: number[], p: number) => (x[Math.floor(x.length * p)] ?? Number.NaN).toFixed(2)
   console.log(`RESULT ${model} ${lang} audio=${(at / RATE).toFixed(0)}s load=${((began - loading) / 1000).toFixed(1)}s rtf=${(took / (at / RATE)).toFixed(3)} ${cjk ? 'cer' : 'wer'}=${(wrong * 100).toFixed(1)}% timed=${off.length}/${truth.length} heard=${(heard * 100).toFixed(0)}% start p50=${q(off, 0.5)} p90=${q(off, 0.9)} max=${off.at(-1)?.toFixed(2)} end p50=${q(offEnd, 0.5)} p90=${q(offEnd, 0.9)} rss=${(process.resourceUsage().maxRSS / 1e6).toFixed(2)}GB`)
   for (const x of linesFrom(pieces, lang).slice(0, 5)) console.log(`   ${x.start.toFixed(2)}-${x.end.toFixed(2)} ${x.text}`)

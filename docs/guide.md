@@ -69,6 +69,15 @@ Open a video from your device with its subtitles. They scroll along below it, or
 
 Press **Make subtitles** in the library or under **Add something**. If a video or a recording has none, paste its text and tap as each line starts, or type the lines as you listen. You can fix, split and move lines, and save them as an SRT file for any player.
 
+The Windows and Android apps can also do it for you. Open **Let Dogear do it** on the same page:
+
+- **Write down what is said** makes the lines when you have no text.
+- **Time these lines** finds when each line of your own text is spoken.
+
+This works in all the languages of Dogear and stays on your device, also without internet once the download is there. The first time, you choose between a better model (672 MB or 1 GB, depending on the language) and a smaller one (375 MB) that makes more mistakes. The better ones need a device with a lot of memory, and Dogear says so when yours has less. You can remove them in Settings. Keep Dogear open while it listens. It can take from a few minutes to about as long as the recording itself on an older device, and you can read something else meanwhile.
+
+**Automatic subtitles have mistakes**, more so with music, noise, or several people talking at once. Check them as you listen, especially before you learn words from them. For songs, tick the box for music.
+
 ### Download from YouTube
 
 The Windows and Android apps can make a lesson of a YouTube video that you're allowed to download, such as your own or one with a Creative Commons license. Before the first download, Dogear explains what that means and asks you to agree. You are responsible for what you download.
@@ -200,6 +209,7 @@ The browser version can't use DeepL, because DeepL doesn't answer web pages.
 - The Windows and Android apps ask GitHub whether there is a newer version when they start. You can turn this off in Settings. If you turn on notifications about new versions, they also ask once a day while they're closed. Updates are downloaded from GitHub too, only when you press Download.
 - A sentence is sent to MyMemory only when you press Translate, or drag over words while watching a video. With a DeepL key of your own, it goes to DeepL instead, and to MyMemory only for languages DeepL doesn't have.
 - When you download from YouTube, YouTube sees your internet address and which video you ask for, like when you watch it there. Nothing is signed in, and no cookies are kept. On Windows, Dogear also asks GitHub for a newer yt-dlp, at most once a day and only when you use the downloader.
+- When you download a model for automatic subtitles, it comes from Hugging Face, GitHub and npm, which see your internet address. The recordings themselves never leave your device.
 - Some voices, depending on your device, read text aloud through the maker's servers.
 - If you connect Dropbox to sync, your words, lessons, their pictures and progress go to a folder in your own Dropbox. So do your videos, if you turn that on.
 

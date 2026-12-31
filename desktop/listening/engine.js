@@ -34,15 +34,6 @@ const KINDS = {
     },
     tokens: at('tokens.txt'),
   }),
-  qwen: (at) => ({
-    qwen3Asr: {
-      convFrontend: at('conv_frontend.onnx'),
-      encoder: at('encoder.int8.onnx'),
-      decoder: at('decoder.int8.onnx'),
-      tokenizer: at('tokenizer'),
-      maxNewTokens: 256,
-    },
-  }),
 }
 
 /** Half of the processor's threads are as good as all of them, and leave some for the rest. */
