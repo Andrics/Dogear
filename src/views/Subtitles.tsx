@@ -1,10 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { setBackHandler } from '../back'
+import { HeadMenu } from '../components/HeadMenu'
 import { Icon } from '../components/Icon'
 import { chooseAudio } from '../components/MediaField'
 import { toast, toastError } from '../components/Toast'
-import { Track } from '../components/Track'
+import { Speed, Track } from '../components/Track'
 import { Missing, useOpened } from '../components/VideoSource'
 import { useStoredVideo } from '../components/VideoSync'
 import { WithLesson } from '../components/WithLesson'
@@ -27,12 +28,14 @@ import {
 } from '../lib/subtitles'
 import { Automatic } from '../listening/Automatic'
 import { applyTo, doneMessage, takeResult } from '../listening/job'
+import { canListen } from '../listening/native'
 import { saveFile } from '../platform'
 import { lagOf, setSpeed } from '../smoothspeed'
 import { stopSpeaking } from '../speech'
 import { attachRecording } from '../store'
 import { KEPT_OTHER, swapContent } from '../swap'
 import { attachVideo, chooseVideo } from '../videos'
+import { useWave } from '../waves'
 
 /** Makes and changes subtitles for the video or the recording of a lesson. */
 export function Subtitles({ id }: { id: string }) {
@@ -96,6 +99,9 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
     return first === -1 ? lines.length : first
   })
   const [editing, setEditing] = useState(false)
+  const [menu, setMenu] = useState(false)
+  /** How often automatic subtitles were asked for in the menu. */
+  const [asked, setAsked] = useState(0)
   const past = useRef<{ lines: Line[]; at: number }[]>([])
 
   const latest = useRef(lines)
@@ -159,6 +165,7 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
       const first = next.findIndex((l) => l.start === null)
       change(next, first === -1 ? next.length : first)
       setEditing(false)
+      setAsked(0)
       toast(doneMessage(purpose, left))
     }),
   )
@@ -179,9 +186,12 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
     if (player.current) player.current.currentTime = Math.max(0, to)
   }
 
+  const canPlay = !!src && !problem
   const current = lines[at]
   const startNow = () => {
-    if (current) change(startAt(lines, at, tapped()), at + 1)
+    if (!current) return
+    change(startAt(lines, at, tapped()), at + 1)
+    setEditing(false)
   }
   const endNow = () => {
     // The line being spoken is the one before the one that is waiting.
@@ -194,22 +204,44 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
     setEditing(true)
   }
 
+  const wave = useWave(lesson.id, !!recording && canPlay)
+  const [cues, sizes] = useMemo(() => {
+    const drawn = lines.filter((l) => l.start !== null && l.end !== null)
+    if (drawn.length === 0) return []
+    return [
+      drawn.map((l) => ({ start: l.start as number, end: l.end as number })),
+      drawn.map((l) => l.text.length),
+    ]
+  }, [lines])
+
   const timed = lines.filter((l) => l.start !== null).length
+  const allTimed = lines.length > 0 && timed === lines.length
   const spoken = lines.findLastIndex(
     (l) => l.start !== null && time >= l.start && time < (l.end ?? 0),
   )
 
-  const list = useRef<HTMLOListElement>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: opening a line makes it taller
+  const room = useRef<HTMLDivElement>(null)
+  const settled = useRef(false)
+  /** The line to keep in view. When all are timed, that is the one being spoken. */
+  const focus = current ? at : spoken
   useEffect(() => {
-    list.current?.querySelector(`[data-line="${at}"]`)?.scrollIntoView({ block: 'nearest' })
-  }, [at, editing])
+    const smooth = settled.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    settled.current = true
+    room.current?.querySelector(`[data-line="${focus}"]`)?.scrollIntoView({
+      block: editing ? 'nearest' : 'center',
+      behavior: smooth ? 'smooth' : 'instant',
+    })
+  }, [focus, editing])
+  useEffect(() => {
+    if (asked > 0) room.current?.scrollTo({ top: 0 })
+  }, [asked])
 
   // Rebuilt on every render on purpose, so these always see the current state.
   useEffect(() => {
     setBackHandler(() => {
-      if (!editing) return false
-      setEditing(false)
+      if (menu) setMenu(false)
+      else if (editing) setEditing(false)
+      else return false
       return true
     })
     return () => setBackHandler(null)
@@ -222,13 +254,16 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
       if ((e.ctrlKey || e.metaKey) && key === 'z') undo()
       else if (e.ctrlKey || e.metaKey || e.altKey) return
       // Space always times the line, even when a button was pressed last.
-      else if (key === ' ') startNow()
-      else if (key === 'e') endNow()
+      else if (key === ' ') {
+        if (current) startNow()
+        else if (lines.length === 0 && canPlay) add()
+      } else if (key === 'e') endNow()
       else if (key === 'p') toggle()
       else if (key === 'arrowleft') seek(now() - 2)
       else if (key === 'arrowright') seek(now() + 2)
       else if (key === 'arrowup') setAt(Math.max(0, at - 1))
       else if (key === 'arrowdown') setAt(Math.min(lines.length, at + 1))
+      else if (key === 'escape' && menu) setMenu(false)
       else if (key === 'escape') setEditing(false)
       else return
       e.preventDefault()
@@ -253,24 +288,71 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
     if (left > 0) toast(`Saved without ${left} ${left === 1 ? 'line' : 'lines'} not timed yet`)
   }
 
-  const canPlay = !!src && !problem
+  const lessonAddress = `#/${video ? 'watch' : 'read'}/${lesson.id}`
   return (
     <main className="watch maker">
       <header className="reader-head">
-        <a
-          className="round quiet"
-          href={`#/${video ? 'watch' : 'read'}/${lesson.id}`}
-          aria-label="Done"
-        >
+        <a className="round quiet" href={lessonAddress} aria-label="Back to the lesson">
           <Icon name="back" />
         </a>
-        <h1>Subtitles</h1>
-        <button type="button" disabled={past.current.length === 0} onClick={undo}>
-          Undo
+        <div className="maker-title">
+          <h1>Subtitles</h1>
+          {lines.length > 0 && (
+            <p className="hint">
+              {timed} of {lines.length} timed
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          className="round quiet"
+          aria-label="Undo"
+          title="Undo"
+          disabled={past.current.length === 0}
+          onClick={undo}
+        >
+          <Icon name="undo" />
         </button>
-        <button type="button" onClick={() => exportFile().catch(toastError)}>
-          Save as file
-        </button>
+        <HeadMenu label="More" button={<Icon name="more" />} open={menu} onOpen={setMenu}>
+          <div className="menu-list">
+            <button
+              type="button"
+              className="quiet"
+              onClick={() => {
+                setMenu(false)
+                exportFile().catch(toastError)
+              }}
+            >
+              <Icon name="download" />
+              Save as a file
+            </button>
+            {canListen && canPlay && allTimed && (
+              <button
+                type="button"
+                className="quiet"
+                onClick={() => {
+                  setMenu(false)
+                  setAsked(asked + 1)
+                }}
+              >
+                <Icon name="headphones" />
+                Let Dogear do it
+              </button>
+            )}
+          </div>
+          <dl className="keys">
+            {KEYS.map(([keys, does]) => (
+              <div key={does}>
+                <dt>
+                  {keys.map((key) => (
+                    <kbd key={key}>{key}</kbd>
+                  ))}
+                </dt>
+                <dd>{does}</dd>
+              </div>
+            ))}
+          </dl>
+        </HeadMenu>
       </header>
 
       <div className="stage-area">
@@ -326,8 +408,140 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
             }}
           />
         )}
+      </div>
+
+      <div className="room" ref={room}>
         {canPlay && (
-          <section className="controls" aria-label="Player controls">
+          <Automatic
+            lesson={lesson}
+            hasText={lines.some((l) => l.text.trim())}
+            needed={!allTimed}
+            asked={asked}
+            onStart={async () => {
+              player.current?.pause()
+              await save()
+            }}
+          />
+        )}
+        <ol className="maker-lines">
+          {lines.map((line, i) => (
+            <li
+              key={line.id}
+              className="line"
+              data-line={i}
+              aria-current={i === at ? 'true' : undefined}
+              data-spoken={i === spoken || undefined}
+            >
+              <button
+                type="button"
+                className="quiet pick"
+                aria-expanded={i === at && editing}
+                aria-label={i === at && editing ? 'Close this line' : undefined}
+                onClick={() => {
+                  setEditing(i !== at || !editing)
+                  setAt(i)
+                  if (line.start !== null && i !== at) seek(line.start)
+                }}
+              >
+                <span className="when">
+                  {line.start === null ? 'Not timed' : precise(line.start)}
+                </span>
+                {i === at && editing ? (
+                  <Icon name="check" />
+                ) : (
+                  <span lang={lang} dir="auto" className="what">
+                    {line.text || '…'}
+                  </span>
+                )}
+              </button>
+              {i === at - 1 && canPlay && !editing && line.start !== null && !line.ended && (
+                <button type="button" className="soft ends-now" onClick={endNow}>
+                  Ends now
+                </button>
+              )}
+              {i === at && editing && (
+                <LineEditor
+                  key={line.id}
+                  line={line}
+                  lang={lang}
+                  canPlay={canPlay}
+                  isLast={i === lines.length - 1}
+                  onText={(text) => change(lines.map((l, j) => (j === i ? { ...l, text } : l)))}
+                  onStart={(to) => change(startAt(lines, i, to))}
+                  onEnd={(to) => change(endAt(lines, i, to))}
+                  onPlay={() => {
+                    seek(line.start ?? 0)
+                    play()
+                  }}
+                  now={now}
+                  onSplit={(cut) => change(splitLine(lines, i, cut))}
+                  onJoin={() => change(joinNext(lines, i, lang))}
+                  onShift={() => {
+                    if (line.start === null) return
+                    change(shiftAll(lines, now() - line.start))
+                    toast('All lines moved along')
+                  }}
+                  onRemove={() => {
+                    setEditing(false)
+                    change(lines.toSpliced(i, 1))
+                  }}
+                />
+              )}
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      {canPlay && (
+        <section className="desk maker-desk" aria-label="Player" onMouseDown={keepTyping}>
+          <Track
+            time={time}
+            length={length}
+            wave={recording ? wave : null}
+            cues={cues}
+            sizes={sizes}
+            onSeek={seek}
+          />
+          <p className="times">
+            <span>{clock(time)}</span>
+            <span className="sr-only"> / </span>
+            <span>{clock(length)}</span>
+          </p>
+          {editing ? null : current ? (
+            <button type="button" className="leaf tap-now" onClick={startNow}>
+              <small>This line starts now</small>
+              <span className="next-line" lang={lang} dir="auto">
+                {current.text || '…'}
+              </span>
+            </button>
+          ) : lines.length === 0 ? (
+            <button type="button" className="leaf tap-now" onClick={add}>
+              <small>Press play, and when someone speaks</small>
+              <span className="next-line">Add a line</span>
+            </button>
+          ) : (
+            <a className="leaf tap-now" href={lessonAddress}>
+              <small>Every line is timed. Tap one to change it.</small>
+              <span className="next-line">Done</span>
+            </a>
+          )}
+          <Speed
+            value={rate}
+            onChange={(next) => {
+              setRate(next)
+              if (player.current) setSpeed(player.current, next)
+            }}
+          />
+          <div className="deck-main">
+            <button
+              type="button"
+              className="round quiet"
+              aria-label="Back 2 seconds"
+              title="Back 2 seconds"
+              onClick={() => seek(now() - 2)}
+            >
+              <Icon name="back2" />
+            </button>
             <button
               type="button"
               className="leaf"
@@ -336,146 +550,48 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
             >
               <Icon name={playing ? 'pause' : 'play'} />
             </button>
-            <button type="button" aria-label="Back 2 seconds" onClick={() => seek(now() - 2)}>
-              −2
-            </button>
-            <button type="button" aria-label="Forward 2 seconds" onClick={() => seek(now() + 2)}>
-              +2
-            </button>
-            <Track time={time} length={length} onSeek={seek} />
-            <span className="time">
-              {clock(time)} / {clock(length)}
-            </span>
-            <select
-              aria-label="Speed"
-              value={rate}
-              onChange={(e) => {
-                const next = Number(e.target.value)
-                setRate(next)
-                if (player.current) setSpeed(player.current, next)
-              }}
-            >
-              {[0.5, 0.75, 1, 1.25, 1.5].map((r) => (
-                <option key={r} value={r}>
-                  {r}×
-                </option>
-              ))}
-            </select>
-          </section>
-        )}
-      </div>
-
-      {canPlay && (
-        <Automatic
-          lesson={lesson}
-          hasText={lines.some((l) => l.text.trim())}
-          onStart={async () => {
-            player.current?.pause()
-            await save()
-          }}
-        />
-      )}
-
-      <section className="tap" aria-label="Timing">
-        <p className="next-line" lang={lang} dir="auto">
-          {current ? current.text || '…' : ''}
-          {!current && (
-            <span lang="en" className="hint">
-              {lines.length === 0
-                ? 'Press play, and then Add a line when someone speaks.'
-                : 'Every line is timed. Pick one below to change it.'}
-            </span>
-          )}
-        </p>
-        <div className="panel-row">
-          <button
-            type="button"
-            className="primary start-now"
-            disabled={!current || !canPlay}
-            onClick={startNow}
-          >
-            This line starts now
-          </button>
-          <button
-            type="button"
-            disabled={!canPlay || at === 0 || lines[at - 1]?.start === null}
-            onClick={endNow}
-          >
-            Line before ends now
-          </button>
-          <button type="button" disabled={!canPlay} onClick={add}>
-            <Icon name="plus" />
-            Add a line
-          </button>
-          <span className="hint">
-            {timed} of {lines.length} timed
-          </span>
-        </div>
-        <p className="hint keys">
-          <kbd>Space</kbd> starts now, <kbd>E</kbd> ends now, <kbd>P</kbd> play or pause,{' '}
-          <kbd>←</kbd> <kbd>→</kbd> 2 seconds, <kbd>↑</kbd> <kbd>↓</kbd> choose a line.
-        </p>
-      </section>
-
-      <ol className="transcript maker-lines" ref={list}>
-        {lines.map((line, i) => (
-          <li
-            key={line.id}
-            className="line"
-            data-line={i}
-            aria-current={i === at ? 'true' : undefined}
-            data-spoken={i === spoken || undefined}
-          >
             <button
               type="button"
-              className="quiet pick"
-              aria-expanded={i === at && editing}
-              onClick={() => {
-                setEditing(i !== at || !editing)
-                setAt(i)
-                if (line.start !== null && i !== at) seek(line.start)
-              }}
+              className="round quiet"
+              aria-label="Forward 2 seconds"
+              title="Forward 2 seconds"
+              onClick={() => seek(now() + 2)}
             >
-              <span className="when">
-                {line.start === null ? 'Not timed' : precise(line.start)}
-              </span>
-              <span lang={lang} dir="auto" className="what">
-                {line.text || '…'}
-              </span>
+              <Icon name="forward2" />
             </button>
-            {i === at && editing && (
-              <LineEditor
-                key={line.id}
-                line={line}
-                lang={lang}
-                canPlay={canPlay}
-                isLast={i === lines.length - 1}
-                onText={(text) => change(lines.map((l, j) => (j === i ? { ...l, text } : l)))}
-                onStart={(to) => change(startAt(lines, i, to))}
-                onEnd={(to) => change(endAt(lines, i, to))}
-                onPlay={() => {
-                  seek(line.start ?? 0)
-                  play()
-                }}
-                now={now}
-                onSplit={(cut) => change(splitLine(lines, i, cut))}
-                onJoin={() => change(joinNext(lines, i, lang))}
-                onShift={() => {
-                  if (line.start === null) return
-                  change(shiftAll(lines, now() - line.start))
-                  toast('All lines moved along')
-                }}
-                onRemove={() => {
-                  setEditing(false)
-                  change(lines.toSpliced(i, 1))
-                }}
-              />
-            )}
-          </li>
-        ))}
-      </ol>
+          </div>
+          {lines.length > 0 ? (
+            <button
+              type="button"
+              className="round quiet"
+              aria-label="Add a line here"
+              title="Add a line here"
+              onClick={add}
+            >
+              <Icon name="plus" />
+            </button>
+          ) : (
+            <span />
+          )}
+        </section>
+      )}
     </main>
   )
+}
+
+const KEYS: [string[], string][] = [
+  [['Space'], 'This line starts now'],
+  [['E'], 'The line before ends now'],
+  [['P'], 'Play or pause'],
+  [['←', '→'], '2 seconds back or forward'],
+  [['↑', '↓'], 'Choose a line'],
+  [['Ctrl', 'Z'], 'Undo'],
+]
+
+/** On a phone, a button would close the keyboard, and everything would move under the finger. */
+function keepTyping(e: React.MouseEvent) {
+  const onButton = (e.target as HTMLElement).closest('button')
+  if (onButton && window.matchMedia('(pointer: coarse)').matches) e.preventDefault()
 }
 
 /** Shown when there is nothing to play yet, or the recording can't be played. */
@@ -530,14 +646,36 @@ function LineEditor(props: {
   /** Where the text cursor was, since pressing a button takes it away. */
   const [cursor, setCursor] = useState(0)
   const isNew = useRef(line.text === '')
+  const [more, setMore] = useState(false)
+  const tools = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (more) tools.current?.scrollIntoView({ block: 'nearest' })
+  }, [more])
 
   useEffect(() => {
     if (isNew.current) field.current?.focus()
   }, [])
 
+  const act = (name: string, hint: string, run: () => void, disabled = false) => (
+    <button
+      type="button"
+      className="quiet"
+      disabled={disabled}
+      onClick={() => {
+        setMore(false)
+        run()
+      }}
+    >
+      <span>
+        {name}
+        {hint && <small>{hint}</small>}
+      </span>
+    </button>
+  )
   const canSplit = !!line.text.slice(0, cursor).trim() && !!line.text.slice(cursor).trim()
   return (
-    <div className="line-editor">
+    // biome-ignore lint/a11y/noStaticElementInteractions: only keeps the keyboard of a phone open
+    <div className="line-editor" onMouseDown={keepTyping}>
       <textarea
         ref={field}
         lang={lang}
@@ -558,45 +696,54 @@ function LineEditor(props: {
           }
         }}
       />
-      {line.start !== null && line.end !== null && (
-        <div className="nudges">
-          <Nudge name="Start" time={line.start} onChange={props.onStart} />
-          <Nudge name="End" time={line.end} onChange={props.onEnd} />
-        </div>
-      )}
-      <div className="panel-row">
-        <button type="button" disabled={!canPlay || line.start === null} onClick={props.onPlay}>
-          <Icon name="play" />
-          Play it
-        </button>
-        <button type="button" disabled={!canPlay} onClick={() => props.onStart(now())}>
-          Start here
-        </button>
+      <div className="nudges">
+        {line.start !== null && line.end !== null && (
+          <>
+            {canPlay && (
+              <button
+                type="button"
+                className="round soft"
+                aria-label="Play this line"
+                title="Play this line"
+                onClick={props.onPlay}
+              >
+                <Icon name="play" />
+              </button>
+            )}
+            <Nudge name="Start" time={line.start} onChange={props.onStart} />
+            <Nudge name="End" time={line.end} onChange={props.onEnd} />
+          </>
+        )}
         <button
           type="button"
-          disabled={!canPlay || line.start === null}
-          onClick={() => props.onEnd(now())}
+          className="round quiet"
+          aria-label="More for this line"
+          title="More for this line"
+          aria-expanded={more}
+          onClick={() => setMore(!more)}
         >
-          End here
-        </button>
-        <button
-          type="button"
-          disabled={!canSplit}
-          title="Put the cursor where the line should split"
-          onClick={() => props.onSplit(cursor)}
-        >
-          Split at the cursor
-        </button>
-        <button type="button" disabled={props.isLast} onClick={props.onJoin}>
-          Join with the next
-        </button>
-        <button type="button" disabled={!canPlay || line.start === null} onClick={props.onShift}>
-          Start here, and move all lines along
-        </button>
-        <button type="button" onClick={props.onRemove}>
-          Delete
+          <Icon name="more" />
         </button>
       </div>
+      {more && (
+        <div className="menu-list" ref={tools}>
+          {canPlay && act('Start here', 'Where the player is now', () => props.onStart(now()))}
+          {canPlay &&
+            line.start !== null &&
+            act('End here', 'Where the player is now', () => props.onEnd(now()))}
+          {act(
+            'Split in two',
+            canSplit ? 'At the text cursor' : 'First put the text cursor where to split',
+            () => props.onSplit(cursor),
+            !canSplit,
+          )}
+          {!props.isLast && act('Join with the next line', '', props.onJoin)}
+          {canPlay &&
+            line.start !== null &&
+            act('Move all lines', 'So that this one starts where the player is now', props.onShift)}
+          {act('Delete', '', props.onRemove)}
+        </div>
+      )}
     </div>
   )
 }
@@ -605,7 +752,6 @@ function Nudge(props: { name: string; time: number; onChange: (time: number) => 
   const { name, time, onChange } = props
   return (
     <span className="nudge">
-      <span className="hint">{name}</span>
       <button
         type="button"
         aria-label={`${name} a little earlier`}
@@ -613,7 +759,10 @@ function Nudge(props: { name: string; time: number; onChange: (time: number) => 
       >
         −
       </button>
-      <output>{precise(time)}</output>
+      <span>
+        <span className="hint">{name}</span>
+        <output>{precise(time)}</output>
+      </span>
       <button
         type="button"
         aria-label={`${name} a little later`}

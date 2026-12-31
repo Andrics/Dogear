@@ -93,7 +93,11 @@ Open a video from your device with its subtitles. They scroll along below it, or
 
 ### Make subtitles
 
-Press **Make subtitles** in the library or under **Add something**. If a video or a recording has none, paste its text and tap as each line starts, or type the lines as you listen. You can fix, split and move lines, and save them as an SRT file for any player.
+Press **Make subtitles** in the library or under **Add something**. If a video or a recording has none, paste its text, press play, and press the large button as each line starts. It shows the line that comes next. Without a text, add a line when someone speaks and type it.
+
+- **Ends now** next to a line ends it early, for a pause before the next one.
+- Tap a line to change its text or its start and end. The three dots there split, join, move or delete it.
+- The three dots at the top save the subtitles as an SRT file for any player, and list the keys on a computer.
 
 The Windows and Android apps can also do it for you. Open **Let Dogear do it** on the same page:
 

@@ -151,7 +151,7 @@ test('goes on while something else is open, and keeps the result', async ({ page
   await addSound(page)
   await page.getByRole('button', { name: 'Write down what is said' }).click()
   await expect(page.getByText(/^Listening, 0:0/)).toBeVisible()
-  await page.getByRole('link', { name: 'Done' }).click()
+  await page.getByRole('link', { name: 'Back to the lesson' }).click()
   await finish(page)
   await page.waitForTimeout(100)
   await finish(page)
