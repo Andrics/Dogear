@@ -111,6 +111,17 @@ test('writes down what is said, and can take it back', async ({ page }) => {
   await expect(lines(page)).toHaveCount(0)
 })
 
+test('listens to the sound of a video', async ({ page }) => {
+  await page.addInitScript(() => Object.assign(window, { showOpenFilePicker: undefined }))
+  await installedApp(page, { models: ['parakeet'] })
+  await begin(page)
+  await page.goto('/#/subtitles')
+  await choose(page, 'Choose a video', 'tests/fixtures/clip.webm')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByRole('button', { name: 'Write down what is said' }).click()
+  await expect(lines(page)).toHaveText([/El gato va al mercado\./, /Vuelve a casa\./])
+})
+
 test('times a text that is there already', async ({ page }) => {
   await installedApp(page, { models: ['small'], said: ['el gato fa al mercado', 'vuelbe a casa'] })
   await addSound(page, 'El gato va al mercado.\nVuelve a casa.\nEsto nadie lo dice nunca.')
