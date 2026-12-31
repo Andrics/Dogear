@@ -3,8 +3,16 @@ import { AppDatabase, type Lesson } from '../../src/db'
 import { createBackup, mergeBackup, parseBackup } from '../../src/lib/backup'
 import { replaceContent } from '../../src/lib/lesson'
 import { type Credit, isCredit, levelOf, type StoryFile } from '../../src/lib/stories'
-import { pairSentences, storyLesson } from '../../src/lib/storylesson'
-import { jpegSize, readStory, readTable } from '../../stories/source'
+import { pairSentences, storyLesson, withTiming } from '../../src/lib/storylesson'
+import {
+  jpegSize,
+  oneOrBoth,
+  readPage,
+  readReaders,
+  readStory,
+  readTable,
+} from '../../stories/source'
+import { faultOf, pausesOf, timeLines } from '../../stories/voices'
 
 const credit: Credit = {
   text: 'Ana',
@@ -94,6 +102,83 @@ Index # | Title | License
   })
 })
 
+describe('reading the recordings', () => {
+  const by = 'https://creativecommons.org/licenses/by/4.0/'
+
+  it('reads the text, the people and the license from the page of a story', () => {
+    const cover = (label: string, name: string) =>
+      `<h3><span class="tooltip"><img src="x.svg" alt="${label} by"></span> ${name}</h3>`
+    const page = (text: string) => `
+      <div class="column level2-txt def"><h3 dir="rtl">\n\t${text}\n</h3></div>
+      <div class="column level2-txt l1"><h3>\nIn English.\n</h3></div>`
+    const html = `<h1><span class="def">La vache</span></h1>
+      ${cover('Written', 'Ana')}${cover('Illustrated', 'Ben')}
+      ${cover('Translated', 'Chloé')}${cover('Read', 'Dora')}
+      ${page('«&nbsp;Bonjour&nbsp;», dit\nla vache.\nElle part.')}${page('Fin.')}
+      <a rel="license" href="${by}">`
+    expect(readPage(html, 'fr')).toEqual({
+      title: 'La vache',
+      pages: ['«\u00a0Bonjour\u00a0», dit la vache.\nElle part.', 'Fin.'],
+      about: {
+        text: 'Ana',
+        illustration: 'Ben',
+        translation: 'Chloé',
+        voice: 'Dora',
+        license: by,
+      },
+    })
+  })
+
+  it('reads the license of each recording and who is heard', () => {
+    const source = `
+ISO code | Language name | Reader
+-------- | ------------- | ------
+fr | French | Ana Lee
+pt | Portuguese (Brazil) | Ben\t\t
+
+[0001](http://x.org) | [One](http://x.org) | one | [CC BY](${by})
+[0002](http://x.org) | [Two](http://x.org) | two | [CC BY-NC](https://z.org)`
+    expect([...readReaders(source)]).toEqual([
+      ['fr', 'Ana Lee'],
+      ['pt', 'Ben'],
+    ])
+    expect([...readTable(source)].map(([id, l]) => [id, l.license])).toEqual([
+      ['0001', 'CC BY'],
+      ['0002', 'CC BY-NC'],
+    ])
+    expect(oneOrBoth('Ana Lee', 'Ana Maria')).toBe('Ana Maria')
+    expect(oneOrBoth('Ana Lee', 'Eva Roy')).toBe('Ana Lee or Eva Roy')
+  })
+
+  it('refuses recordings that are cut off, too long or missing', () => {
+    const pages = ['Una vaca muy grande.', 'Come hierba en el campo.', 'Se duerme bajo un árbol.']
+    expect(faultOf(2, [2.4, 2.8, 2.7], pages)).toBeNull()
+    expect(faultOf(2, [2.4, 0.4, 2.7], pages)).toContain('page 2')
+    expect(faultOf(2, [2.4, 2.8, 30], pages)).toContain('page 3')
+    expect(faultOf(25, [2.4, 2.8, 2.7], pages)).toContain('title')
+    expect(faultOf(2, [2.4, 2.8], pages)).toContain('2 recordings for 3 pages')
+  })
+
+  it('finds pauses, and ends lines at them', () => {
+    const rate = 1000
+    const sound = Int16Array.from({ length: 4 * rate }, (_, i) => {
+      const quiet = (i >= 1500 && i < 2000) || (i >= 500 && i < 560)
+      return quiet ? 3 : i % 2 ? 9000 : -9000
+    })
+    const pauses = pausesOf(sound, rate)
+    expect(pauses).toHaveLength(1)
+    expect(pauses[0]?.start).toBeCloseTo(1.5)
+    expect(pauses[0]?.end).toBeCloseTo(2)
+    const cues = timeLines(['Una vaca come.', 'Otra vaca duerme.'], 4, pauses)
+    expect(cues.map((c) => [c.start, c.end].map((n) => Number(n.toFixed(2))))).toEqual([
+      [0, 1.75],
+      [1.75, 4],
+    ])
+    // Without a pause it goes by the letters.
+    expect(timeLines(['abcd', 'abcd'], 4, [])[0]?.end).toBe(2)
+  })
+})
+
 describe('a story as a lesson', () => {
   it('gives sentences their English only where they pair up', () => {
     expect(pairSentences(story.pages, 'ja')).toEqual([
@@ -124,6 +209,29 @@ describe('a story as a lesson', () => {
     expect(replaceContent(lesson, { text: '私の日記。' }, 'pc').credit).toBeUndefined()
   })
 
+  it('gets the timing of its recording, unless the person changed the text', () => {
+    const cues = story.pages.map((_, i) => ({ start: i, end: i + 1 }))
+    const voice = { name: 'Dora', license: 'CC BY', licenseUrl: credit.url, url: credit.url, cues }
+    const spoken = { ...story, voice }
+    const plain = { ...storyLesson(offer, story, 'ja'), position: 2, furthest: 3, updatedAt: 70 }
+    const timed = withTiming(plain, offer, spoken, 'pc')
+    expect(timed).toMatchObject({ cues, position: 2, furthest: 3, updatedAt: 70, credit })
+    expect(timed.translations).toEqual(plain.translations)
+    expect(timed.text).toBe(plain.text)
+
+    const mine = replaceContent(plain, { text: `${plain.text}\n終わり。` }, 'pc')
+    expect(withTiming(mine, offer, spoken, 'pc')).toBe(mine)
+
+    // An edition of before the recordings, with other words.
+    const older = { ...plain, text: plain.text.replace('大きい', '小さい'), title: '子牛' }
+    expect(withTiming(older, offer, spoken, 'pc')).toMatchObject({
+      text: plain.text,
+      title: '牛',
+      cues,
+      credit,
+    })
+  })
+
   it('only accepts credits with safe links', () => {
     expect(isCredit(credit)).toBe(true)
     expect(isCredit({ ...credit, url: 'javascript:alert(1)' })).toBe(false)
@@ -150,6 +258,21 @@ describe('stories on two devices', () => {
     await carry(two, one)
     await carry(one, two)
     for (const db of [one, two]) expect(await only(db)).toMatchObject({ furthest: 3, position: 2 })
+  })
+
+  it('timing reaches a device that read on without it, and the place stays', async () => {
+    const cues = story.pages.map((_, i) => ({ start: i, end: i + 1 }))
+    const voice = { name: 'Dora', license: 'CC BY', licenseUrl: credit.url, url: credit.url, cues }
+    const plain = storyLesson(offer, story, 'ja', 0, 100)
+    await one.lessons.add({ ...plain, furthest: 3, position: 2, updatedAt: 200 })
+    await two.lessons.add(withTiming(plain, offer, { ...story, voice }, 'pc', 5000))
+    await carry(one, two)
+    await carry(two, one)
+    for (const db of [one, two]) {
+      expect(await only(db)).toMatchObject({ furthest: 3, position: 2, cues })
+      expect(await db.lessons.count()).toBe(1)
+    }
+    expect((await carry(two, one)).changed).toBe(false)
   })
 
   it('one that is downloaded again stays, although it was deleted before', async () => {

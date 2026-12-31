@@ -33,9 +33,31 @@ Any word, phrase or whole sentence can become a card to review, with its meaning
 
 Definitions come from Wiktionary or a dictionary you download, sentence translations from MyMemory, or from DeepL with your own key.
 
+### Fix words that are cut wrongly
+
+Languages written without spaces leave it to Dogear to find where words begin and end, and it isn't always right. Tap a word, choose **Join or split**, and tap between two characters to join them or to split them there. Dogear remembers it for all your lessons in that language, or only for that sentence if you say so. Your saved words keep their colors. This works in every language, so you can also split a long word or join one with a hyphen.
+
+**Settings** lists your corrections, where you can take them back. They are in your backups, and they sync.
+
+Updating Dogear doesn't change the words of lessons you have opened. When there is a newer way of finding Japanese words, the library asks whether to split those lessons again.
+
 ### Download dictionaries
 
 Get one for each language you want, inside the app, and look words up without internet. Japanese comes with kana and Chinese with pinyin. No dictionary is included, so the app stays small, and removing one frees its space.
+
+### Add your own dictionaries
+
+If you have dictionaries as files, add them under **Your own dictionaries** in Settings. Dogear reads:
+
+- **Yomitan** dictionaries, as the `.zip` they come in.
+- **StarDict** dictionaries, packed as `.zip`, `.tar.xz`, `.tar.bz2` or `.tar.gz`. If yours is unpacked, choose its `.ifo`, `.idx` and `.dict` files together, and `.syn` if there is one.
+- **Lists of words** in a `.txt` or `.tsv` file, with a word, a tab and its meaning on each line.
+
+Choose the language first. Yomitan dictionaries often say themselves which one they are for, and then that counts. A big dictionary can take a minute or more to read, and you can stop it halfway.
+
+You can have several for one language. The word panel shows the name of each one above its meanings, and **Move up** in Settings decides which comes first. Adding a newer edition replaces the older one. They only show text: pictures, sounds, examples and notes are left out, and so are Yomitan's lists of frequencies, characters and pitch accents. Many dictionaries only list the basic form of a word. Japanese forms are always found, and in other languages it helps to have the dictionary that Dogear offers as well, because it knows many forms.
+
+Your own dictionaries stay on the device you add them to. They aren't in backups and don't sync.
 
 ### Know what is missing
 
@@ -45,21 +67,23 @@ If something isn't there for the language you're learning, the library tells you
 
 Download illustrated children's stories in 27 languages, sorted by how much text they have, one by one or all at once. Many sentences come with their English translation.
 
+In twelve languages, most of the stories that Global Storybooks recorded can also be read to you by a person: Arabic, Chinese, English, French, German, Italian, Korean, Persian, Polish, Portuguese, Spanish and Turkish. Recordings are downloads of their own, about 1.3 MB each, so take only the ones you want: **With recording** gets the story and its voice together, and **Add recording** adds the voice to a story you already have. The line being read lights up, and reviews can play the original sentence. All other stories use the voice of your device.
+
 ### Read Japanese
 
-One more download finds whole words in Japanese lessons and shows furigana or romaji above them.
+One more download finds whole words in Japanese lessons and shows furigana or romaji above them. Choose which behind the gear in the reader.
 
 Another small one, of about 2 MB, knows the pitch accent of 300,000 words. Tap a word, and a line above its kana shows where the voice is high and where it falls. The number next to it is the part of the word after which it falls, as in most dictionaries, and 0 means that it doesn't. A bent word such as 食べました shows the accent of 食べる. Many compound words, such as 図書館, have no accent yet. Both downloads are in Settings and in the reader's options while you're learning Japanese.
 
 ### Read Chinese
 
-Read any lesson in simplified or traditional characters, whichever it was written in, with pinyin or zhuyin above them. Pinyin gives the pronunciation of the mainland, and zhuyin that of Taiwan. With zhuyin, text is also read aloud by a Taiwanese voice if your device has one, and otherwise Dogear tells you that a mainland one is used. The reader's **Aa** menu has both choices, and they need no download. A word you saved in one kind of characters counts in the other too. Words that can be read in several ways are read by what stands around them, which is right most of the time but not always.
+Read any lesson in simplified or traditional characters, whichever it was written in, with pinyin or zhuyin above them. Pinyin gives the pronunciation of the mainland, and zhuyin that of Taiwan. With zhuyin, text is also read aloud by a Taiwanese voice if your device has one, and otherwise Dogear tells you that a mainland one is used. Both choices are behind the gear in the reader, and they need no download. A word you saved in one kind of characters counts in the other too. Words that can be read in several ways are read by what stands around them, which is right most of the time but not always.
 
 ### Listen
 
 Press the headphones in the corner of a lesson to open a small player. Your device reads lessons aloud sentence by sentence. If you have a recording, add it, and the player plays that instead.
 
-A lesson with a recording also has **audio mode**, with the text above a larger player. With subtitles, the text moves along and the line being spoken stands out. You can go from line to line, repeat one until you catch it, change the speed and leave bookmarks, which show on the player too. Tap a word to look it up, and the recording waits until you close it.
+A lesson with a recording also has **audio mode**, with the text above a larger player that draws the sound of the recording. With subtitles, the text moves along and the line being spoken stands out. You can go from line to line, repeat one until you catch it, change the speed and leave bookmarks, which show on the player too. Tap a word to look it up, and the recording waits until you close it. Slower and faster playback keeps the pitch of voices and music, for videos too.
 
 To keep a recording outside Dogear or play it in another app, choose **Save audio as a file** in the lesson's menu in the library.
 
@@ -69,7 +93,11 @@ Open a video from your device with its subtitles. They scroll along below it, or
 
 ### Make subtitles
 
-Press **Make subtitles** in the library or under **Add something**. If a video or a recording has none, paste its text and tap as each line starts, or type the lines as you listen. You can fix, split and move lines, and save them as an SRT file for any player.
+Press **Make subtitles** in the library or under **Add something**. If a video or a recording has none, paste its text, press play, and press the large button as each line starts. It shows the line that comes next. Without a text, add a line when someone speaks and type it.
+
+- **Ends now** next to a line ends it early, for a pause before the next one.
+- Tap a line to change its text or its start and end. The three dots there split, join, move or delete it.
+- The three dots at the top save the subtitles as an SRT file for any player, and list the keys on a computer.
 
 The Windows and Android apps can also do it for you. Open **Let Dogear do it** on the same page:
 
@@ -119,6 +147,8 @@ The timing comes from [FSRS](https://github.com/open-spaced-repetition/awesome-f
 
 The stats page shows the time you spent reading, listening, watching and reviewing, the words you read and learned, your daily goal and your days in a row.
 
+It counts the words you know in two ways. The big number counts each form, so “go” and “went” are two. The number next to it puts the forms of one word together. That needs a small list for your language, of 0.1 to 12 MB, which the page offers, or the word splitter for Japanese. We compared it with texts that people analysed by hand: for most languages it is within 5%, and in Finnish it counts a little too many. Words made from another one, such as “teacher” from “teach”, stay apart. Arabic, Hebrew, Korean and Latin have no second number yet, because it would be wrong or its data can't be shared.
+
 ### Get reminded
 
 In the Windows and Android apps, choose a time and days for a reminder to study, in your own words. It stays quiet on days when you already have. Dogear can also tell you about new versions this way. Both are off until you turn them on.
@@ -157,7 +187,7 @@ If you've been using Dogear in a browser, its words don't move over on their own
 
 [**Download Dogear for Android**](https://github.com/Andrics/Dogear/releases/download/v0.9.0/Dogear-0.9.0-Android.apk) on your phone and open the file. Your phone may ask you to allow installing apps from your browser. The app works on its own and doesn't need your computer.
 
-When a newer version is out, Dogear says so in the library and in **Settings**. Open **What's new** to see what it brings. Press **Download**, then **Install**. Your phone asks you to confirm, and the first time also to allow installing from Dogear. If it stays on **Installing** for more than a minute, close that screen and press **Install** again. Your lessons and words stay. Version 0.5.0 and older can't do this yet, so download and open the newer file once.
+When a newer version is out, Dogear says so in the library and in **Settings**. Open **What's new** to see what it brings. Press **Download**, then **Install**. Your phone asks you to confirm, and the first time also to allow installing from Dogear. Dogear closes to update, and you can open it again after a few seconds. If nothing happens for a minute, press **Try again**. Your lessons and words stay. Version 0.5.0 and older can't do this yet, so download and open the newer file once.
 
 Uninstalling Dogear from your phone erases them there, so sync or save a backup first.
 
@@ -184,7 +214,7 @@ You need a Dropbox account. A free one is enough. On each device:
 2. Sign in to the same Dropbox account and allow access. Dogear can only see its own folder there.
 3. Paste the code into Dogear and press **Connect**.
 
-Dogear then syncs by itself while it's open and online. If you use two devices at once, the changes from both are kept, and the latest change to a word wins. Lesson pictures come along too. Audio you added stays on the device you added it to.
+Dogear then syncs by itself while it's open and online. If you use two devices at once, the changes from both are kept, and the latest change to a word wins. Lesson pictures and corrected words come along too. Audio you added stays on the device you added it to.
 
 Videos only sync if you want them to, because they are large and a free Dropbox holds 2 GB. Turn on **Sync videos on this device** in Settings, on each device that should send and fetch them. For a single video, use **Sync this video** in the menu of its lesson in the library. That choice counts on all your devices and wins over the setting. Keep Dogear open while a video is on its way. If it's interrupted, it goes on from there next time.
 
@@ -206,8 +236,8 @@ The browser version can't use DeepL, because DeepL doesn't answer web pages.
 
 ## What leaves your device
 
-- The word you tap, or see in a review without a saved meaning, is sent to Wiktionary, unless a dictionary you downloaded has it. You can turn this off in Settings, and then it's only sent when you ask.
-- Opening Settings checks GitHub for dictionaries, and so does the library while it warns you that one is missing. Opening Easy stories checks it for stories and shows their pictures. That is also where they are downloaded from.
+- The word you tap, or see in a review without a saved meaning, is sent to Wiktionary, unless a dictionary on your device has it. You can turn this off in Settings, and then it's only sent when you ask.
+- Opening Settings checks GitHub for dictionaries, and so does the library while it warns you that one is missing. Opening Easy stories checks it for stories and shows their pictures. Recordings are only downloaded when you ask for them. That is also where they are downloaded from.
 - The Windows and Android apps ask GitHub whether there is a newer version when they start. You can turn this off in Settings. If you turn on notifications about new versions, they also ask once a day while they're closed. Updates are downloaded from GitHub too, only when you press Download.
 - A sentence is sent to MyMemory only when you press Translate, or drag over words while watching a video. With a DeepL key of your own, it goes to DeepL instead, and to MyMemory only for languages DeepL doesn't have.
 - When you download from YouTube, YouTube sees your internet address and which video you ask for, like when you watch it there. Nothing is signed in, and no cookies are kept. On Windows, Dogear also asks GitHub for a newer yt-dlp, at most once a day and only when you use the downloader.

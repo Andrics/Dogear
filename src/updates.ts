@@ -16,7 +16,7 @@ interface Updater {
   check(): Promise<Found | null>
   download(onProgress: (received: number) => void): Promise<Answer>
   cancel(): Promise<unknown>
-  /** On Windows this closes Dogear. Android asks the person to confirm. */
+  /** This closes Dogear when it works. Android asks the person to confirm first. */
   install(): Promise<Answer>
 }
 
@@ -65,7 +65,7 @@ export interface Updates {
   current: string
   checking: boolean
   offer: { version: string; size: number; news: Changes[] } | null
-  /** `installing` only shows on Windows, until Dogear closes. */
+  /** `installing` lasts until Dogear closes, or until the person says no to Android. */
   stage: 'offered' | 'downloading' | 'ready' | 'installing'
   received: number
 }
@@ -156,11 +156,16 @@ export async function downloadUpdate() {
 
 export const cancelUpdate = () => void updater?.cancel()
 
+let attempts = 0
+
+/** On Android this can be asked again while it seems stuck, which starts over. */
 export async function installUpdate() {
-  if (!updater || store.get().stage !== 'ready') return
-  if (!isNative) update({ stage: 'installing' })
+  const { stage } = store.get()
+  if (!updater || (stage !== 'ready' && !(isNative && stage === 'installing'))) return
+  const attempt = ++attempts
+  update({ stage: 'installing' })
   const { problem } = await updater.install()
-  if (!problem) return
+  if (!problem || attempt !== attempts) return
   update({ stage: problem === 'damaged' ? 'offered' : 'ready' })
-  throw new Error(MESSAGES[problem])
+  if (problem !== 'cancelled') throw new Error(MESSAGES[problem])
 }

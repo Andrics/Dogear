@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { heard, listenIn } from '../hearing'
 import { addPicture, audioMode, begin, choose, openStory, STORY, wav, word } from './helpers'
 
 test.beforeEach(({ page }) => {
@@ -11,8 +12,9 @@ const TITLE = 'Un título muy largo que nunca cabría entero en lo alto de un te
 const LINES = ['El gato va al mercado.', 'Compra un libro.', 'Vuelve a casa.', 'Duerme.']
 
 /** A recording of 12 seconds with a line every 3. */
-async function addRecording(page: Page, timed = true) {
+async function addRecording(page: Page, timed = true, sound = wav(12)) {
   await begin(page)
+  await listenIn(page)
   await page.goto('/#/import')
   const srt = LINES.map(
     (line, i) => `${i + 1}\n00:00:0${i * 3},000 --> 00:00:0${i * 3 + 2},000\n${line}\n`,
@@ -26,7 +28,7 @@ async function addRecording(page: Page, timed = true) {
         }
       : { name: `${TITLE}.txt`, mimeType: 'text/plain', buffer: Buffer.from(LINES.join('\n\n')) },
   )
-  await choose(page, 'Choose audio', { name: 'a.wav', mimeType: 'audio/wav', buffer: wav(12) })
+  await choose(page, 'Choose audio', { name: 'a.wav', mimeType: 'audio/wav', buffer: sound })
   await page.getByRole('button', { name: 'Add and read' }).click()
   await expect(word(page, 'mercado')).toBeVisible()
 }
@@ -140,4 +142,43 @@ test('audio mode works from the keyboard', async ({ page, isMobile }) => {
   await expect(word(page, 'gato')).toHaveClass(/s3/)
   await page.keyboard.press('Escape')
   await expect(page.locator('.room')).toHaveCount(0)
+})
+
+test('keeps the pitch at every speed', async ({ page }) => {
+  await addRecording(page, true, wav(12, { hz: 440 }))
+  await audioMode(page)
+  const near = () => expect.poll(() => heard(page)).toBeGreaterThan(425)
+  const speed = page.getByLabel('Speed')
+  await speed.selectOption('0.7')
+  await button(page, 'Play').click()
+  await near()
+  await page.waitForTimeout(700)
+  expect(Math.abs((await heard(page)) - 440)).toBeLessThan(12)
+  for (const rate of ['1.5', '1', '0.8']) {
+    await speed.selectOption(rate)
+    await page.getByLabel('Position').fill('2')
+    await page.waitForTimeout(900)
+    expect(Math.abs((await heard(page)) - 440), `at ${rate}`).toBeLessThan(12)
+  }
+  await button(page, 'Pause').click()
+  // Everything rests after a while, and has to wake up again.
+  await page.waitForTimeout(1800)
+  const { time } = await audio(page)
+  await button(page, 'Play').click()
+  await expect.poll(async () => (await audio(page)).time).toBeGreaterThan(time + 0.5)
+})
+
+test('draws the recording from its sound, with or without subtitles', async ({ page }) => {
+  await addRecording(page, false, wav(12, { hz: 440, from: 6 }))
+  await audioMode(page)
+  const heights = () =>
+    page
+      .locator('.track-bars:not(.track-done) i')
+      .evaluateAll((bars) => bars.map((bar) => (bar as HTMLElement).style.height))
+  const drawn = [...new Array(48).fill('18%'), ...new Array(48).fill('100%')]
+  await expect.poll(heights).toEqual(drawn)
+  // It's kept, so the next time it's there at once.
+  await page.reload()
+  await audioMode(page)
+  await expect.poll(heights).toEqual(drawn)
 })

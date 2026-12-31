@@ -1,5 +1,5 @@
 import { strFromU8, unzipSync } from 'fflate'
-import { cleanText } from './text'
+import { cleanText } from './text.ts'
 
 export interface Cue {
   /** Seconds. */

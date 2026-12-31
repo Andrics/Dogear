@@ -2,6 +2,19 @@
 
 The apps show this to people when they are offered an update, so it is written for them. See [Publishing a new version](docs/development.md#publishing-a-new-version).
 
+## 0.10.0
+
+- Listen to easy stories read by a person. Twelve languages have up to 29 recorded stories each, and the line being read lights up. Recordings are separate downloads, so the app stays small.
+- Join or split words that were cut wrongly: tap one, then Join or split. Dogear remembers it for all your lessons, or only for that sentence, and syncs it to your other devices. Settings lists your corrections, so you can take them back.
+- Updating Dogear never changes the words of a lesson you already opened. When there is a newer way of finding Japanese words, it asks first.
+- Stats can also count the words you know with their forms put together, so “go” and “went” are one word. It works for 24 languages, after a small download, and says so where it can't be done reliably. The number you know stays as it is.
+- Add your own dictionaries from files, in Settings: Yomitan, StarDict, or a simple list of words. You can have several for one language and choose which one shows first.
+- Recordings and videos sound cleaner when you play them slower or faster. Voices and music keep their pitch without sounding torn.
+- The player in audio mode draws the real sound of a recording, so you can see the quiet and loud parts, also without subtitles.
+- Making subtitles is simpler: one large button for the line that comes next, the player below, and everything else behind the three dots. It looks like audio mode now, and on a computer the lines are next to the video.
+- The reader's options are behind a gear instead of Aa. What shows above Japanese and Chinese words is chosen there, or next to a video, and no longer in Settings.
+- On Android, updating no longer uses the phone's installer screen, which could stay on Installing without an end. This helps from the update after this one.
+
 ## 0.9.0
 
 - Subtitles by themselves: Dogear can listen to a recording or a video and write down what is said, or find when each line of your own text is spoken. It works offline in the Windows and Android apps, after a download of 375 MB to 1 GB that you can remove again. Look for Let Dogear do it where you make subtitles, and check the lines, since it makes mistakes.

@@ -2,12 +2,13 @@ import { useSyncExternalStore } from 'react'
 import { starterLessons } from './data/starters'
 import { db, type Lesson, type Recording, type Video } from './db'
 import { mergeBookmarks } from './lib/bookmarks'
+import { type Cut, cutId, cutsOf, setCuts } from './lib/cuts'
 import { type Lookup, lookUp } from './lib/dictionary'
 import { foldHanzi, hanzi, loadHanzi } from './lib/hanzi'
 import type { Image, Picture, Shape } from './lib/pictures'
 import { type Activity, type Count, localDate, type Study } from './lib/progress'
 import type { Kind, Mode } from './lib/review'
-import { SavedChinese, SavedJapanese, SavedRuns } from './lib/saved'
+import { SavedChinese, SavedJapanese, SavedRuns, savedWords } from './lib/saved'
 import { isSentence, newSentence, type SentenceCard, sentenceId } from './lib/sentences'
 import { KNOWN, newTerm, type Term } from './lib/terms'
 import type { Phrases } from './lib/text'
@@ -49,6 +50,8 @@ export interface Settings {
   findUpdates: boolean
   /** Warnings about something missing that were put away for good, as `language:kind`. */
   hiddenWarnings: string[]
+  /** Which dictionary to show first, by id. Those that are missing here come in their usual order. */
+  dictionaryOrder: string[]
   /** The version whose notice in the library was closed. */
   skippedVersion: string
   /** Show a notification when there is a newer version, even while the app is closed. */
@@ -63,6 +66,11 @@ export interface Settings {
   syncVideos: boolean
   /** The shape picked last, so that the pictures in a library match without effort. */
   pictureShape: Shape
+  /**
+   * The answer to splitting lessons again with a newer way of finding words, which only counts
+   * for that one.
+   */
+  splitAgain: { version: string; yes: boolean } | null
 }
 
 const DEFAULTS: Settings = {
@@ -88,6 +96,7 @@ const DEFAULTS: Settings = {
   followCaptions: true,
   findUpdates: true,
   hiddenWarnings: [],
+  dictionaryOrder: [],
   skippedVersion: '',
   notifyUpdates: false,
   reminder: false,
@@ -96,6 +105,7 @@ const DEFAULTS: Settings = {
   reminderText: '',
   syncVideos: false,
   pictureShape: 'classic',
+  splitAgain: null,
 }
 
 export function createStore<T>(initial: T) {
@@ -139,7 +149,11 @@ export interface Vocabulary {
   /** Phrases by their first word. */
   phrases: Phrases<Term>
   all: Map<string, Term>
+  /** Saved words by the parts they have since they were joined or split. */
+  recut?: Map<string, Term>
   sentences: Map<string, SentenceCard>
+  /** How the person corrected words. It's the same list until something about them changes. */
+  cuts: Cut[]
 }
 
 function buildVocabulary(
@@ -148,26 +162,20 @@ function buildVocabulary(
   sentences: Map<string, SentenceCard>,
 ): Vocabulary {
   const terms = [...saved]
+  const cuts = cutsOf(lang)
+  const all = new Map(terms.map((term) => [term.id, term]))
   const chinese = lang === 'zh' && hanzi()
   if (lang === 'ja' || chinese) {
     return {
       lang,
       words: chinese ? new SavedChinese(terms) : new SavedJapanese(terms),
       phrases: chinese ? new SavedRuns(terms, foldHanzi) : new SavedRuns(terms),
-      all: new Map(terms.map((term) => [term.id, term])),
+      all,
       sentences,
+      cuts,
     }
   }
-  const words = new Map<string, Term>()
-  const phrases = new Map<string, Term[]>()
-  const all = new Map<string, Term>()
-  for (const term of terms) {
-    all.set(term.id, term)
-    const first = term.parts[0] as string
-    if (term.parts.length === 1) words.set(first, term)
-    else phrases.set(first, [...(phrases.get(first) ?? []), term])
-  }
-  return { lang, words, phrases, all, sentences }
+  return { lang, ...savedWords(terms, lang), all, sentences, cuts }
 }
 
 const vocabularyStore = createStore<Vocabulary>(buildVocabulary('', [], new Map()))
@@ -177,10 +185,12 @@ export const useVocabulary = () =>
 
 export async function loadVocabulary(lang: string) {
   if (lang === 'zh') await loadHanzi()
-  const [terms, sentences] = await Promise.all([
+  const [terms, sentences, cuts] = await Promise.all([
     db.terms.where('lang').equals(lang).toArray(),
     db.sentences.where('lang').equals(lang).toArray(),
+    db.cuts.where('lang').equals(lang).toArray(),
   ])
+  setCuts(lang, cuts)
   vocabularyStore.set(buildVocabulary(lang, terms, new Map(sentences.map((s) => [s.id, s]))))
 }
 
@@ -190,6 +200,26 @@ function showTerms(changed: Term[], removed: string[] = []) {
   for (const id of removed) all.delete(id)
   for (const term of changed) if (term.lang === current.lang) all.set(term.id, term)
   vocabularyStore.set(buildVocabulary(current.lang, all.values(), current.sentences))
+}
+
+/** Remembers how letters are cut into words, or forgets it when there are no parts. */
+export async function saveCut(wanted: Omit<Cut, 'id' | 'at'>) {
+  const { lang, letters, parts, sentence } = wanted
+  if (parts && parts.join('') !== letters) throw new Error("This word can't be cut like that.")
+  const id = cutId(lang, letters, sentence)
+  // Later than every other one, whose result it corrects, even when another clock is ahead.
+  const at = cutsOf(lang).reduce((latest, c) => Math.max(latest, c.at + 1), Date.now())
+  const cut: Cut = { ...wanted, id, at }
+  showCut(cut)
+  await db.cuts.put(cut)
+  // A sync may have reloaded them just before this one was stored.
+  if (!cutsOf(lang).some((c) => c.id === id && c.at >= at)) await loadVocabulary(lang)
+}
+
+function showCut(cut: Cut) {
+  const { lang, all, sentences } = getVocabulary()
+  setCuts(cut.lang, [...cutsOf(cut.lang).filter((c) => c.id !== cut.id), cut])
+  if (lang === cut.lang) vocabularyStore.set(buildVocabulary(lang, all.values(), sentences))
 }
 
 let device = ''

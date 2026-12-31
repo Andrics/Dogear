@@ -31,8 +31,9 @@ import {
   type Term,
   waitLabel,
 } from '../lib/terms'
-import { findPhrases, type Token, tokenize } from '../lib/text'
+import { findPhrases, roughTokens, type Token, tokenize } from '../lib/text'
 import { dress, type Look, useLook, useShown } from '../look'
+import { setSpeed } from '../smoothspeed'
 import { speak, stopSpeaking } from '../speech'
 import { prepareSaved } from '../splitter'
 import {
@@ -386,7 +387,7 @@ function CardFace(props: {
     if (!clip || !media) return say(sentence)
     stopSpeaking()
     media.currentTime = clip.start
-    media.playbackRate = speechRate
+    setSpeed(media, speechRate)
     media.play().catch((error) => {
       // Stopping it at once isn't a failure. Otherwise the voice of the device takes over.
       if ((error as DOMException).name !== 'AbortError') say(sentence)
@@ -634,7 +635,13 @@ function place(term: Term) {
   const { context, lang, parts } = term
   const tokens = tokenize(context, lang)
   if (lang !== 'ja' && lang !== 'zh') {
-    return { tokens, match: findPhrases(tokens, new Map([[parts[0] as string, [term]]]))[0] }
+    const find = (tokens: Token[]) =>
+      findPhrases(tokens, new Map([[parts[0] as string, [term]]]))[0]
+    const match = find(tokens)
+    if (match) return { tokens, match }
+    // It may have been saved before its words were joined or split.
+    const rough = roughTokens(context, lang)
+    return { tokens: rough, match: find(rough) }
   }
   const [match] = new SavedRuns([term], lang === 'zh' ? foldHanzi : undefined).find(tokens)
   const word = parts.join('')

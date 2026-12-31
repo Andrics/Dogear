@@ -29,6 +29,19 @@ export function chooseFile(types: string): Promise<File | undefined> {
   })
 }
 
+/** The same for several files at once. None when they change their mind. */
+export function chooseFiles(types: string): Promise<File[]> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.multiple = true
+    input.accept = accept(types) ?? ''
+    input.onchange = () => resolve([...(input.files ?? [])])
+    input.oncancel = () => resolve([])
+    input.click()
+  })
+}
+
 /** Downloads a text file, or offers it to other apps through Android's share sheet. */
 export async function saveFile(name: string, content: string, type: string) {
   if (isNative) {

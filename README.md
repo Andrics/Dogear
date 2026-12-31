@@ -29,18 +29,25 @@ Dogear is free and open source, with no account, subscription or server. Your le
 
 - Paste text, or open e-books, subtitles, text files and saved web pages.
 - **Blue** words are new and **yellow** ones you're learning. Words you know stay plain.
-- See how much of a lesson you already know before you open it.
+- See how hard a lesson is, and how much of it you already know, before you open it.
 - No idea where to start? Download easy illustrated stories in 27 languages.
 
-<img src="docs/images/library.webp" alt="The library, with illustrated Spanish stories and how many words of each are known, seen and unknown">
+<img src="docs/images/library.webp" alt="The library, with illustrated Spanish stories, how hard each one is, and how many of its words are known, seen and unknown">
 
 ## Watch and listen
 
 - Play your own videos with subtitles you can tap.
-- Have lessons read aloud, or add a recording that the text follows.
+- Have lessons read aloud, add a recording that the text follows, or get stories read by a person.
+- Slow anything down without spoiling the sound.
 - No subtitles? Make them inside the app, or let it listen and write them for you, offline.
 
 <img src="docs/images/video.webp" alt="A video playing above its Spanish subtitles, with the current line highlighted">
+
+<p align="center">
+  <img src="docs/images/lesson-phone.webp" width="32%" alt="The first page of a Spanish story on a phone, with its picture and title above the text">
+  <img src="docs/images/audio-phone.webp" width="32%" alt="Audio mode on a phone, with the story above a large player that draws the sound of the recording">
+  <img src="docs/images/subtitles-phone.webp" width="32%" alt="Making subtitles on a phone, with one large button for the line that starts now">
+</p>
 
 ## Remember what you read
 
@@ -56,11 +63,11 @@ Save words and whole sentences, and review them just before you'd forget them. R
 
 Follow your study time, words read, daily goal and days in a row.
 
-<img src="docs/images/stats.webp" alt="A chart of the time spent reading, listening, watching and reviewing on each day of a month">
+<img src="docs/images/stats.webp" alt="The stats page, with the words known, days in a row, the daily goal and a chart of the time spent studying each day">
 
 ## And also
 
-- **Works offline** with dictionaries you download inside the app.
+- **Works offline** with dictionaries you download inside the app, or your own from Yomitan and StarDict.
 - **Syncs** your computer and phone through your own Dropbox, if you want.
 - **Translates** sentences with MyMemory, or DeepL with your own key.
 - **Reminds** you to study, at the times you choose.
@@ -97,11 +104,15 @@ The dictionaries aren't part of the app and have their own license, [CC BY-SA 4.
 
 Japanese pitch accents come from [UniDic](https://clrd.ninjal.ac.jp/unidic/en/) by the UniDic Consortium, under the BSD license.
 
+The lists that put forms like "go" and "went" together aren't part of the app either. They are made from [Simplemma](https://github.com/adbar/simplemma) by Adrien Barbaresi (MIT) and the sources it names, which [keep their own licenses](https://andrics.github.io/Dogear/forms-notice.txt), and from FrequencyWords.
+
 The lists of common words behind the difficulty of a lesson are part of the app, also under CC BY-SA 4.0. They are made from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave, which counted words in [OpenSubtitles](https://www.opensubtitles.org).
 
 Automatic subtitles are made with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) ([Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)), which finds speech with [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). The models aren't part of the app: [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA, in a smaller form made for sherpa-onnx, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and [Whisper](https://github.com/openai/whisper) by OpenAI (MIT).
 
-The easy stories aren't part of the app. They come from [African Storybook](https://www.africanstorybook.org) and the translators of the [Global African Storybook Project](https://github.com/global-asp/global-asp), under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/). Only stories whose text and pictures both allow it are offered, and each one names who made it on its last page.
+Slower and faster playback is done by [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) by Geraint Luff / Signalsmith Audio (MIT).
+
+The easy stories aren't part of the app. They come from [African Storybook](https://www.africanstorybook.org) and the translators of the [Global African Storybook Project](https://github.com/global-asp/global-asp), under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/). Only stories whose text and pictures both allow it are offered, and each one names who made it on its last page. The recordings of some come from [Global Storybooks](https://globalstorybooks.net), under the same license.
 
 The starter stories were written for this project and fall under the same license as the app. The pictures on this page show stories by several authors, who are [named here](docs/images/README.md).
 

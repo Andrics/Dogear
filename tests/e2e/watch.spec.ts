@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
+import { heard, listenIn } from '../hearing'
 import { begin, putVideo, word } from './helpers'
 
 const clip = readFileSync('tests/fixtures/clip.webm')
@@ -284,4 +285,21 @@ test('shows readings above Chinese subtitles, also on the full screen', async ({
   await expect(page.locator('.caption rt').first()).toHaveText('tā')
   await page.locator('.caption [data-t]').first().click()
   await expect(page.getByLabel('Meaning')).toBeVisible()
+})
+
+test('a slower video keeps its pitch, and its volume can change', async ({ page, isMobile }) => {
+  await putVideo(page, 'serie.webm', clip)
+  await begin(page)
+  await addVideo(page)
+  await ready(page)
+  await listenIn(page)
+  await page.getByLabel('Speed').selectOption('0.7')
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect.poll(() => heard(page)).toBeGreaterThan(0)
+  await page.waitForTimeout(700)
+  expect(Math.abs((await heard(page)) - 440)).toBeLessThan(12)
+  // Phones have their own buttons for it.
+  if (isMobile) return
+  await page.getByLabel('Volume').fill('0')
+  await expect.poll(() => heard(page)).toBe(0)
 })

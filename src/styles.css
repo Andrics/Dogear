@@ -688,7 +688,25 @@ input[type="checkbox"] {
 }
 
 .all-stories {
-  max-width: 24rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.all-stories .download {
+  width: min(24rem, 100%);
+}
+
+.story-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.story-actions > * {
+  text-align: center;
+  justify-content: center;
 }
 
 .story-credit {
@@ -1122,10 +1140,6 @@ input[type="range"] {
   font-size: 1.375rem;
 }
 
-.options-a {
-  font: 600 1.125rem var(--read);
-}
-
 .head-menu-items {
   position: absolute;
   inset: calc(100% - 0.5rem) 0.5rem auto auto;
@@ -1533,6 +1547,66 @@ input[type="range"] {
   font-size: 0.875rem;
 }
 
+.fix-words {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.fix-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.fix-line button {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  min-width: 0;
+  height: 2.75rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: none;
+}
+
+.fix-line button:hover {
+  background: var(--ground);
+}
+
+.fix-line button::before {
+  content: "";
+  height: 0.5rem;
+  border-left: 2px dotted var(--muted);
+}
+
+.fix-line button[aria-pressed="true"]::before {
+  height: 2rem;
+  border-left: 3px solid var(--coral);
+}
+
+.corrections {
+  display: grid;
+  padding: 0;
+  list-style: none;
+}
+
+.corrections li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.corrections small {
+  display: block;
+}
+
 .legend ul {
   display: grid;
   gap: 0.5rem;
@@ -1839,9 +1913,10 @@ kbd {
 
 .track-bars i {
   width: 0.2rem;
-  max-width: 0.9%;
+  max-width: 0.65%;
   border-radius: 1rem;
   background: currentColor;
+  transition: height 0.3s;
 }
 
 .track-line {
@@ -1951,36 +2026,6 @@ kbd {
 .missing p {
   max-width: 30rem;
   overflow-wrap: anywhere;
-}
-
-.controls {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.5rem;
-}
-
-.controls .track {
-  --on-cloth: var(--brand);
-  flex: 1;
-  min-width: 3rem;
-}
-
-.controls .leaf {
-  --size: 2.75rem;
-  --key: var(--brand);
-  --on-key: var(--on-brand);
-}
-
-.controls .time {
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.controls select {
-  padding-inline: 0.375rem;
 }
 
 .player [aria-pressed="false"] {
@@ -2222,32 +2267,6 @@ kbd {
 }
 
 @media (max-width: 40rem) {
-  .controls {
-    flex-wrap: wrap;
-    column-gap: 0;
-  }
-
-  .controls .round {
-    width: 2.375rem;
-  }
-
-  .controls select {
-    padding: 0;
-  }
-
-  .controls .time {
-    font-size: 0.8125rem;
-  }
-
-  .controls .track {
-    flex: 1 0 100%;
-    order: -1;
-  }
-
-  .controls .time {
-    margin-inline: auto;
-  }
-
   .volume {
     display: none;
   }
@@ -2268,13 +2287,26 @@ kbd {
 }
 
 @media (max-width: 40rem) {
-  .story .download {
+  .story-actions {
     grid-column: 1 / -1;
+    flex-flow: row wrap;
+  }
+
+  .story-actions .download {
+    flex: 1 0 100%;
     width: auto;
   }
 }
 
-/* Making subtitles */
+/*
+ * Making subtitles. The lines move along like in audio mode, and the desk under them holds what
+ * is needed for each line. Everything else is in a menu.
+ */
+
+.maker {
+  max-width: 48rem;
+  background: var(--sheet);
+}
 
 .maker .stage-area video {
   max-height: 34dvh;
@@ -2284,24 +2316,102 @@ kbd {
   height: 0;
 }
 
+.maker .reader-head {
+  gap: 0.25rem;
+}
+
+.maker-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.maker .room {
+  padding: 0.5rem 0.75rem 6rem;
+  mask-image: linear-gradient(#000 calc(100% - 3rem), transparent);
+}
+
+.menu-list {
+  display: grid;
+}
+
+.menu-list button {
+  justify-content: flex-start;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.5rem;
+  color: var(--ink);
+  font: 1rem var(--ui);
+  text-align: start;
+}
+
+.menu-list button:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--reading);
+}
+
+.menu-list small {
+  display: block;
+}
+
+.line-editor .menu-list {
+  scroll-margin-bottom: 3rem;
+}
+
+.maker .head-menu-items {
+  padding: 0.5rem;
+}
+
+.keys {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0.5rem 0 0;
+  padding: 0.75rem 0.5rem 0.5rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.maker .keys > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.maker .keys dt {
+  order: 1;
+  display: flex;
+  gap: 0.25rem;
+}
+
+.maker .keys dd {
+  margin: 0;
+}
+
 .automatic {
   display: grid;
   gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
+  padding: 0.25rem 0.5rem 1rem;
+}
+
+.automatic.running {
+  position: sticky;
+  top: -0.5rem;
+  z-index: 1;
+  padding-top: 0.75rem;
+  background: var(--sheet);
 }
 
 .automatic summary {
-  min-height: 2.5rem;
-  padding-block: 0.5rem;
-  font-weight: 600;
+  width: fit-content;
+  list-style: none;
   cursor: pointer;
 }
 
-.automatic details[open] {
-  display: grid;
-  gap: 0.75rem;
+.automatic summary::-webkit-details-marker {
+  display: none;
 }
 
+.automatic details[open],
 .automatic details[open]::details-content {
   display: grid;
   gap: 0.75rem;
@@ -2333,92 +2443,231 @@ kbd {
   color: var(--muted);
 }
 
-.tap {
+.maker-lines {
   display: grid;
-  gap: 0.5rem;
-  padding: 0.25rem 0.75rem 0.75rem;
-}
-
-.next-line {
-  min-height: 1.5em;
-  font: 600 1.25rem / 1.4 var(--read);
-}
-
-.next-line .hint {
-  font: 1rem var(--ui);
-}
-
-.start-now {
-  min-height: 3.25rem;
-  padding-inline: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.125rem;
 }
 
 .maker-lines .line {
-  display: block;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0;
   padding: 0;
-}
-
-.maker-lines .line[aria-current] {
-  background: var(--ground);
-}
-
-.maker-lines [data-spoken] .what {
-  background: var(--reading);
+  border-radius: 1rem 0 1rem 1rem;
 }
 
 .maker-lines .pick {
-  justify-content: flex-start;
+  flex: 1;
   align-items: baseline;
+  justify-content: flex-start;
   gap: 0.75rem;
-  width: 100%;
-  padding: 0.375rem 0.5rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
   color: var(--ink);
   text-align: start;
 }
 
+.maker-lines .pick[aria-expanded="true"] {
+  align-items: center;
+  justify-content: space-between;
+}
+
 .maker-lines .when {
   flex: none;
-  width: 4.5rem;
+  width: 4rem;
   color: var(--muted);
 }
 
 .maker-lines .what {
-  font: 1.0625rem / 1.5 var(--read);
+  font: 1.125rem / 1.5 var(--read);
+  overflow-wrap: anywhere;
+}
+
+.maker-lines [data-spoken] .when {
+  color: var(--coral);
+  font-weight: 700;
+}
+
+.maker-lines .pick:hover {
+  border-color: transparent;
+}
+
+.maker-lines .ends-now {
+  margin-inline-end: 0.5rem;
+  padding-inline: 1rem;
+  color: var(--ink);
 }
 
 .line-editor {
+  flex: 1 0 100%;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
-  padding: 0.25rem 0.5rem 0.75rem;
-}
-
-.maker-lines .line-editor button {
-  min-width: 0;
-  min-height: 2.5rem;
-  padding: 0.375rem 0.75rem;
-  color: var(--ink);
+  padding: 0 0.75rem 0.75rem;
 }
 
 .nudges {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.nudges > .round {
+  flex: none;
+  min-width: 0;
+  width: 2.5rem;
+  color: var(--ink);
+}
+
+.nudges > .soft,
+.nudge {
+  background: var(--sheet);
+}
+
+.nudges > [aria-expanded] {
+  margin-inline-start: auto;
 }
 
 .nudge {
-  display: inline-flex;
+  flex: 1 1 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  min-width: 6.5rem;
+  max-width: 9.5rem;
   align-items: center;
-  gap: 0.5rem;
+  border-radius: 2rem;
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 40rem) {
-  .start-now {
-    width: 100%;
+.nudge .hint {
+  display: block;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.nudge output {
+  line-height: 1.2;
+}
+
+.maker-lines .nudge button {
+  min-width: 0;
+  min-height: 2.75rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 1.25rem;
+}
+
+.maker-desk {
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  padding: 1rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+}
+
+.maker-desk > :is(.track, .times, .tap-now) {
+  grid-column: 1 / -1;
+}
+
+.maker-desk .speed {
+  justify-self: start;
+  width: 3.5rem;
+}
+
+.maker-desk > .round {
+  justify-self: end;
+}
+
+.maker-desk .deck-main {
+  gap: 0.75rem;
+}
+
+.maker-desk .deck-main .leaf {
+  --size: 3.25rem;
+  --fold: 1rem;
+  --key: var(--on-cloth);
+  --on-key: var(--cloth);
+}
+
+.tap-now {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  justify-content: start;
+  gap: 0.125rem;
+  width: 100%;
+  height: auto;
+  min-height: 4.75rem;
+  margin-block: 0.25rem;
+  padding: 0.625rem 1.25rem;
+  border-radius: 1.25rem 0 1.25rem 1.25rem;
+  text-align: start;
+  text-decoration: none;
+}
+
+.tap-now small {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.next-line {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font: 600 1.1875rem / 1.35 var(--read);
+}
+
+/* A wide window has room for the lines beside the video. */
+@media (min-width: 56rem) {
+  .maker:has(video:not(.sound-only)) {
+    display: grid;
+    grid-template: auto 1fr auto / 3fr 2fr;
+    column-gap: 1rem;
+    max-width: 80rem;
+    padding-inline: 1rem;
   }
 
+  .maker:has(video:not(.sound-only)) .reader-head {
+    grid-column: 1 / -1;
+  }
+
+  .maker:has(video:not(.sound-only)) .stage-area {
+    align-self: center;
+  }
+
+  .maker:has(video:not(.sound-only)) .stage-area video {
+    max-height: calc(100dvh - 21rem);
+    border-radius: 1rem;
+  }
+
+  .maker:has(video:not(.sound-only)) .room {
+    grid-area: 2 / 2 / 4 / 3;
+  }
+
+  .maker:has(video:not(.sound-only)) .desk {
+    margin-block: 1rem;
+    border-radius: 1.75rem;
+  }
+}
+
+/* Nothing may cover the controls. */
+.app:has(.maker-desk) .toaster {
+  bottom: calc(17rem + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 40rem) {
   .maker .keys,
   .watch .button .wide {
+    display: none;
+  }
+
+  /* The keyboard takes half of the screen, so only the player stays while typing. */
+  .maker:has(textarea:focus) .maker-desk > :is(.track, .times) {
     display: none;
   }
 }
@@ -3034,6 +3283,18 @@ kbd {
   font: 600 4.5rem / 1 var(--read);
 }
 
+.form-count {
+  max-width: 22rem;
+}
+
+.hero .form-count strong {
+  font-size: 2.75rem;
+}
+
+.form-count > button {
+  margin-top: 0.625rem;
+}
+
 .hero dl {
   display: flex;
   flex-wrap: wrap;
@@ -3353,6 +3614,16 @@ td {
   display: grid;
   padding: 0;
   list-style: none;
+}
+
+.own-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dictionary-name {
+  margin-top: 0.5rem;
+  font-weight: 600;
 }
 
 .dictionary-actions {

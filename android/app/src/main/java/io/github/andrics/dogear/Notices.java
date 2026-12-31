@@ -147,6 +147,19 @@ final class Notices {
         }
     }
 
+    /** Remembers which version is being installed, since Dogear closes before that is done. */
+    static void expect(Context context, String version) {
+        saved(context).edit().putString("expected", version).commit();
+    }
+
+    /** Offers a way back after an update, which leaves Dogear closed. */
+    static void welcomeBack(Context context) {
+        String version = Releases.current(context);
+        if (!saved(context).getString("expected", "").equals(version)) return;
+        saved(context).edit().remove("expected").apply();
+        show(context, UPDATE, "Dogear is now version " + version, "Tap to open it again.");
+    }
+
     static boolean allowed(Context context) {
         return NotificationManagerCompat.from(context).areNotificationsEnabled();
     }

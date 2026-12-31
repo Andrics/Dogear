@@ -87,6 +87,7 @@ test('translates a sentence that was saved without a meaning while reviewing', a
   await word(page, 'gato').click()
   await page.getByRole('button', { name: 'Save sentence' }).click()
   await expect(page.getByLabel('What the sentence means')).toHaveValue('')
+  await expect.poll(() => stored(page)).toBe(1)
 
   await daysLater(page, 2)
   await page.getByRole('button', { name: 'Start reviewing' }).click()

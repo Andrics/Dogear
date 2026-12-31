@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { expect, type Page, test } from '@playwright/test'
-import { begin, word } from './helpers'
+import { audioMode, begin, choose, wav, word } from './helpers'
 
 const describe = (file: string, data: Buffer) => ({
   file: `stories/${file}`,
@@ -8,7 +8,7 @@ const describe = (file: string, data: Buffer) => ({
   sha256: createHash('sha256').update(data).digest('hex'),
 })
 
-/** Publishes two stories. Pictures wait while `held` is set. */
+/** Publishes two stories, the first with a recording. Pictures wait while `held` is set. */
 async function publish(page: Page, state: { held?: Promise<void>; damaged?: boolean } = {}) {
   const jpeg = Buffer.from(
     await page.evaluate(() => {
@@ -23,6 +23,19 @@ async function publish(page: Page, state: { held?: Promise<void>; damaged?: bool
   )
   const files = new Map<string, Buffer>([['cover.jpg', jpeg]])
   const cover = { ...describe('cover.jpg', jpeg), width: 40, height: 40 }
+  const sound = wav(9)
+  files.set('gato.mp3', sound)
+  const link = 'https://example.org/story'
+  const voice = {
+    name: 'Dora Reader',
+    license: 'CC BY 3.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
+    url: link,
+    cues: [
+      { start: 2, end: 5 },
+      { start: 5, end: 9 },
+    ],
+  }
   const stories = ['El gato', 'La vaca'].map((title, i) => {
     const id = `000${i + 1}`
     const data = Buffer.from(
@@ -39,8 +52,9 @@ async function publish(page: Page, state: { held?: Promise<void>; damaged?: bool
           license: 'CC BY 4.0',
           licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
           project: 'African Storybook',
-          url: 'https://example.org/story',
+          url: link,
         },
+        ...(i === 0 && { voice }),
       }),
     )
     files.set(`${id}.json`, data)
@@ -52,6 +66,7 @@ async function publish(page: Page, state: { held?: Promise<void>; damaged?: bool
       pages: 2,
       author: 'Ana Writer',
       cover,
+      ...(i === 0 && { audio: describe('gato.mp3', sound) }),
       ...describe(`${id}.json`, data),
     }
   })
@@ -103,6 +118,61 @@ test('downloads a story, reads it with its English, and names who made it', asyn
   await page.goto('/#/library')
   const lesson = page.getByRole('listitem').filter({ hasText: 'El gato' })
   await expect(lesson.locator('.thumb img')).toBeVisible()
+})
+
+test('adds the recording of a story later, and names who is heard', async ({ page, context }) => {
+  await begin(page)
+  await publish(page)
+  await page.goto('/#/stories')
+  await page.getByRole('button', { name: 'Download the story El gato' }).click()
+  await page.getByRole('link', { name: 'Read El gato' }).click()
+  await expect(page.locator('.story-credit')).not.toContainText('Read by')
+
+  await page.goto('/#/stories')
+  await expect(page.getByRole('button', { name: /recording.*La vaca/ })).toHaveCount(0)
+  await page.getByRole('button', { name: /^Add recording .*El gato$/ }).click()
+  await expect(page.getByText('El gato has its recording')).toBeVisible()
+  await expect(page.getByRole('button', { name: /recording/ })).toHaveCount(0)
+
+  await context.setOffline(true)
+  await page.getByRole('link', { name: 'Read El gato' }).click()
+  await expect(page.locator('.story-credit')).toContainText(
+    'Read by Dora Reader. Recording from Global Storybooks, under CC BY 3.0',
+  )
+  await audioMode(page)
+  await page.getByRole('button', { name: 'Next line' }).click()
+  await expect(page.locator('.room [aria-current]')).toHaveText('El gato duerme.')
+  await word(page, 'duerme').click()
+  await page.getByRole('button', { name: 'Translate sentence' }).click()
+  await expect(page.getByText('It sleeps.')).toBeVisible()
+})
+
+test('downloads a story with its recording at once', async ({ page }) => {
+  await begin(page)
+  await publish(page)
+  await page.goto('/#/stories')
+  const row = page.getByRole('listitem').filter({ hasText: 'The cat, by Ana Writer' })
+  await row.getByRole('button', { name: /^With recording/ }).click()
+  await expect(row.getByRole('link', { name: 'Read El gato' })).toBeVisible()
+  await expect(row.getByRole('button')).toHaveCount(0)
+  await row.getByRole('link').click()
+  await expect(page.locator('.story-credit')).toContainText('Read by Dora Reader')
+})
+
+test("never offers to replace a person's own recording", async ({ page }) => {
+  await begin(page)
+  await publish(page)
+  await page.goto('/#/stories')
+  const row = page.getByRole('listitem').filter({ hasText: 'The cat, by Ana Writer' })
+  await row.getByRole('button', { name: 'Download the story El gato' }).click()
+  await expect(row.getByRole('button', { name: /^Add recording/ })).toBeVisible()
+  await page.goto('/#/library')
+  await page.getByLabel('Options for El gato').click()
+  await choose(page, 'Add audio', { name: 'mine.wav', mimeType: 'audio/wav', buffer: wav(3) })
+  await expect(page.getByText('Audio added')).toBeVisible()
+  await page.goto('/#/stories')
+  await expect(row.getByRole('link', { name: 'Read El gato' })).toBeVisible()
+  await expect(row.getByRole('button')).toHaveCount(0)
 })
 
 test('downloads all stories at once, and one again after it was deleted', async ({ page }) => {

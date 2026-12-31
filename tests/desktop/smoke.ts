@@ -24,6 +24,8 @@ import { dirname, join, parse, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { type ElectronApplication, _electron as electron, type Page } from '@playwright/test'
 import { RELEASES } from '../../desktop/update-file.js'
+import { KLEINES_XZ } from '../fixtures/kleines.ts'
+import { playsSlower } from '../hearing.ts'
 import { addRecording } from '../recording.ts'
 import { LATER, serveReleases } from '../releases.ts'
 
@@ -282,6 +284,27 @@ async function savesAudio(app: ElectronApplication, page: Page) {
   console.log('Saved the audio of a lesson as a file')
 }
 
+/** Adds a StarDict dictionary, packed in the way that takes the most to open. */
+async function addsDictionary(page: Page) {
+  await page.evaluate(() => {
+    location.hash = '#/settings'
+  })
+  await page.getByLabel('Language of the dictionary').selectOption('de')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Add from files' }).click()
+  await (await chooser).setFiles({
+    name: 'kleines.tar.xz',
+    mimeType: 'application/x-xz',
+    buffer: Buffer.from(KLEINES_XZ, 'base64'),
+  })
+  const remove = page.getByRole('button', { name: 'Remove Kleines Wörterbuch' })
+  await remove.scrollIntoViewIfNeeded()
+  assert.match(await page.getByText(/^German, /).innerText(), /3 words/)
+  await remove.click()
+  await remove.waitFor({ state: 'detached' })
+  console.log('Added a dictionary from a file, and removed it')
+}
+
 /** Everything about the YouTube downloader that works without asking YouTube for anything. */
 async function preparesDownloads(app: ElectronApplication, page: Page) {
   const films = mkdtempSync(join(tmpdir(), 'dogear-films-'))
@@ -441,6 +464,7 @@ try {
   }
   await page.getByText('clip.webm').waitFor()
   await page.getByRole('button', { name: 'Add and watch' }).click()
+  await playsSlower(page)
   await playsVideo(page)
   await page.getByRole('button', { name: 'Full screen' }).click()
   await page.locator('.caption').filter({ hasText: 'Un gato' }).waitFor()
@@ -453,6 +477,7 @@ try {
   await preparesDownloads(app, page)
   await isReadyToListen(page)
   await savesAudio(app, page)
+  await addsDictionary(page)
 
   // DeepL is stood in for, so what matters here is where the key ends up.
   await page.evaluate(() => {

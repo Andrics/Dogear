@@ -28,20 +28,23 @@ export function UpdateSteps() {
       </button>
     )
   }
+  const installing = stage === 'installing'
   return (
     <>
       <button
         type="button"
         className="primary"
-        disabled={stage === 'installing'}
+        disabled={installing && !isNative}
         onClick={() => installUpdate().catch(toastError)}
       >
-        {isNative ? 'Install' : 'Restart and update'}
+        {!isNative ? 'Restart and update' : installing ? 'Try again' : 'Install'}
       </button>
       <span className="hint">
-        {isNative
-          ? 'Your phone asks you to confirm. The first time, it also asks you to allow installing from Dogear. If it stays on Installing for more than a minute, close that screen and press Install again.'
-          : 'Dogear closes, updates and opens again by itself.'}
+        {!isNative
+          ? 'Dogear closes, updates and opens again by itself.'
+          : installing
+            ? 'Dogear closes when the update goes in. Open it again after a few seconds. If nothing happens for a minute, press Try again.'
+            : 'Your phone asks you to confirm, and then Dogear closes to update. The first time, it also asks you to allow installing from Dogear.'}
       </span>
     </>
   )

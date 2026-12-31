@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto'
 import { expect, type FileChooser, type Locator, type Page } from '@playwright/test'
+import { ENGINE } from '../../src/lib/splitpack'
 
 /** Stands in for the dictionary and translation services, so tests never use the network. */
 export async function mockServices(page: Page) {
@@ -65,10 +67,13 @@ export async function audioMode(page: Page) {
   await page.getByRole('button', { name: 'Audio mode' }).click()
 }
 
-/** A silent recording. */
-export function wav(seconds: number): Buffer {
+/** A recording that is silent, or has a tone from a moment on. */
+export function wav(seconds: number, tone?: { hz: number; from?: number }): Buffer {
   const rate = 8000
   const data = Buffer.alloc(rate * seconds, 128)
+  for (let i = (tone?.from ?? 0) * rate; tone && i < data.length; i++) {
+    data[i] = 128 + Math.round(60 * Math.sin((2 * Math.PI * tone.hz * i) / rate))
+  }
   const head = Buffer.alloc(44)
   head.write('RIFF', 0)
   head.writeUInt32LE(36 + data.length, 4)
@@ -161,3 +166,52 @@ export async function addPicture(page: Page) {
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Picture saved')).toBeVisible()
 }
+
+/**
+ * Offers a Japanese word splitter that only knows these sentences, and finds nothing in others.
+ * Without any it can't start. The real one is tried out where it is packed, and in the Android app.
+ */
+export async function publishSplitter(page: Page, known: Record<string, object[]> | null) {
+  const headers = { 'Access-Control-Allow-Origin': '*' }
+  const pack = Buffer.from('Stands in for the real splitter')
+  const splitter = {
+    lang: 'ja',
+    file: 'ja-words.dogear',
+    engine: ENGINE,
+    size: pack.length,
+    sha256: createHash('sha256').update(pack).digest('hex'),
+  }
+  const worker = `
+    const known = ${JSON.stringify(known)}
+    onmessage = ({ data }) => postMessage(known
+      ? { words: (data.sentences ?? []).map((s) => known[s] ?? [{ text: s }]) }
+      : { error: 'Out of memory' })
+  `
+  await page.route('https://andrics.github.io/Dogear/catalog.json', (route) =>
+    route.fulfill({ headers, json: { format: 1, dictionaries: [], splitters: [splitter] } }),
+  )
+  await page.route('https://andrics.github.io/Dogear/ja-words.dogear', (route) =>
+    route.fulfill({ headers, body: pack }),
+  )
+  await page.route('**/splitter.worker*', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: worker }),
+  )
+}
+
+/** The page changes at once, and what was chosen is stored a moment later. Poll it before a reload. */
+export const storedSettings = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<Record<string, unknown>>((resolve, reject) => {
+        const open = indexedDB.open('dogear')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const get = open.result.transaction('meta').objectStore('meta').get('settings')
+          get.onerror = () => reject(get.error)
+          get.onsuccess = () => {
+            open.result.close()
+            resolve(get.result?.value)
+          }
+        }
+      }),
+  )

@@ -25,16 +25,18 @@ export function MissingNotice() {
   const { lang, translateTo, hiddenWarnings } = useSettings()
   const later = useSyncExternalStore(closed.subscribe, closed.get)
   const dictionary = useLiveQuery(async () => !!(await db.dictionaries.get(lang)), [lang])
+  const own = useLiveQuery(() => db.ownDictionaries.where('lang').equals(lang).count(), [lang])
   const splitter = useSplitter()
   const accents = useStoredAccents()
   const voice = useVoice(lang)
   const mainlandInstead = useMainlandInstead()
-  if (dictionary === undefined || splitter === undefined || accents === undefined) return null
+  if (dictionary === undefined || own === undefined) return null
+  if (splitter === undefined || accents === undefined) return null
 
   const { name } = language(lang)
   const target = language(translateTo).name
   const warnings: [kind: string, applies: boolean, text: ReactNode][] = [
-    ['dictionary', !dictionary, <NoDictionary key="dictionary" lang={lang} />],
+    ['dictionary', !dictionary && own === 0, <NoDictionary key="dictionary" lang={lang} />],
     [
       'words',
       lang === 'ja' && !works(splitter),
@@ -63,7 +65,8 @@ export function MissingNotice() {
     ],
     [
       'english',
-      translateTo !== 'en',
+      // There is no telling what language someone's own dictionary explains things in.
+      translateTo !== 'en' && own === 0,
       <p key="english">
         <strong>Meanings are in English.</strong> The dictionaries have no {target}. To get {target}
         , press Translate under a word.
@@ -115,7 +118,7 @@ function NoDictionary({ lang }: { lang: string }) {
         <strong>No {name} dictionary on this device.</strong>{' '}
         {exists
           ? 'Until you download it, words can only be looked up online.'
-          : "There is none to download yet, so words can only be looked up online, and some won't be found."}
+          : "There is none to download yet, so words can only be looked up online, and some won't be found. If you have one as a file, you can add it in Settings."}
       </p>
       {exists && (
         <DictionaryDownload

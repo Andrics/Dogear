@@ -7,6 +7,7 @@ import {
   type Selection,
   selectedIn,
   setStage,
+  useRefit,
   WordArea,
 } from '../components/LessonText'
 import { LessonTitle } from '../components/LessonTitle'
@@ -29,6 +30,7 @@ import type { Status } from '../lib/terms'
 import { type Paragraph, parseText, type Sentence, sizeOf } from '../lib/text'
 import { useLook, useShown } from '../look'
 import { accept } from '../platform'
+import { setSpeed } from '../smoothspeed'
 import { stopSpeaking } from '../speech'
 import {
   count,
@@ -70,7 +72,9 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
   const { opened, open } = useOpened(lesson.id)
   /** Places are only stored while the lesson still has this text. */
   const seen = useMemo(() => ({ id: lesson.id, text }), [lesson.id, text])
-  const paragraphs = useMemo(() => (text ? parseText(text, lang) : []), [text, lang])
+  const { cuts } = vocabulary
+  // biome-ignore lint/correctness/useExhaustiveDependencies: corrections change the words
+  const paragraphs = useMemo(() => (text ? parseText(text, lang) : []), [text, lang, cuts])
   const sentences = useMemo(
     () => new Map(paragraphs.flatMap((p) => p.sentences.map((s) => [s.index, s] as const))),
     [paragraphs],
@@ -191,7 +195,7 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new source resets these
   useEffect(() => {
     if (!player.current) return
-    player.current.playbackRate = settings.videoRate
+    setSpeed(player.current, settings.videoRate)
     player.current.volume = settings.videoVolume
   }, [settings.videoRate, settings.videoVolume, src])
 
@@ -217,6 +221,7 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
     if (resume.current && playOn) play()
     resume.current = false
   }
+  const refit = useRefit(vocabulary, setSelection, () => popup && close())
   const toggle = () => {
     if (popup) close()
     else if (player.current?.paused) play()
@@ -566,6 +571,7 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
                 grow: sentence.tokens.slice(selection.to + 1).some((t) => t.norm),
                 shrink: selection.to > selection.from,
               }}
+              onFixed={refit}
             />
           ) : (
             <TranslationPanel
