@@ -37,7 +37,7 @@ Get one for each language you want, inside the app, and look words up without in
 
 ### Know what is missing
 
-If something isn't there for the language you're learning, the library tells you: no dictionary on this device, no voice to read aloud, Japanese words that are still cut into pieces, or meanings that only come in English. Downloads are offered right there. **Not now** hides the warning until you start Dogear again, and **Don't show again** puts it away for that language only. **Settings** can bring hidden warnings back.
+If something isn't there for the language you're learning, the library tells you: no dictionary on this device, no voice to read aloud, a mainland voice standing in for a Taiwanese one while you use zhuyin, Japanese words that are still cut into pieces, or meanings that only come in English. Downloads are offered right there. **Not now** hides the warning until you start Dogear again, and **Don't show again** puts it away for that language only. **Settings** can bring hidden warnings back.
 
 ### Start with easy stories
 
@@ -51,7 +51,7 @@ Another small one, of about 2 MB, knows the pitch accent of 300,000 words. Tap a
 
 ### Read Chinese
 
-Read any lesson in simplified or traditional characters, whichever it was written in, with pinyin or zhuyin above them. Pinyin gives the pronunciation of the mainland, and zhuyin that of Taiwan. With zhuyin, text is also read aloud by a Taiwanese voice if your device has one. The reader's **Aa** menu has both choices, and they need no download. A word you saved in one kind of characters counts in the other too. Words that can be read in several ways are read by what stands around them, which is right most of the time but not always.
+Read any lesson in simplified or traditional characters, whichever it was written in, with pinyin or zhuyin above them. Pinyin gives the pronunciation of the mainland, and zhuyin that of Taiwan. With zhuyin, text is also read aloud by a Taiwanese voice if your device has one, and otherwise Dogear tells you that a mainland one is used. The reader's **Aa** menu has both choices, and they need no download. A word you saved in one kind of characters counts in the other too. Words that can be read in several ways are read by what stands around them, which is right most of the time but not always.
 
 ### Listen
 

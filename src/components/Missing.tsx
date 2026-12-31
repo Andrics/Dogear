@@ -5,9 +5,9 @@ import { db } from '../db'
 import { getCatalog, megabytes, useDownload } from '../dictionaries'
 import type { Catalog } from '../lib/dictfile'
 import { language } from '../lib/languages'
-import { hasVoice } from '../speech'
 import { useSplitter, works } from '../splitter'
 import { createStore, updateSettings, useSettings } from '../store'
+import { useMainlandInstead, useVoice } from '../voices'
 import { AccentsMissing } from './AccentsDownload'
 import { DictionaryDownload } from './DictionaryDownload'
 import { SplitterDownload } from './SplitterDownload'
@@ -28,6 +28,7 @@ export function MissingNotice() {
   const splitter = useSplitter()
   const accents = useStoredAccents()
   const voice = useVoice(lang)
+  const mainlandInstead = useMainlandInstead()
   if (dictionary === undefined || splitter === undefined || accents === undefined) return null
 
   const { name } = language(lang)
@@ -49,6 +50,15 @@ export function MissingNotice() {
       <p key="voice">
         <strong>No {name} voice.</strong> This device can't read {name} aloud. You may be able to
         add a voice in its speech settings. Recordings and videos still play.
+      </p>,
+    ],
+    [
+      'taiwanese-voice',
+      mainlandInstead,
+      <p key="taiwanese-voice">
+        <strong>No Taiwanese voice.</strong> A mainland Chinese voice is used instead, so what you
+        hear can differ from the zhuyin. You may be able to add a Chinese (Taiwan) voice in this
+        device's speech settings.
       </p>,
     ],
     [
@@ -129,17 +139,4 @@ function useCatalog(): Catalog | undefined {
     })
   }, [])
   return catalog
-}
-
-/** Null for as long as it isn't known. */
-function useVoice(lang: string): boolean | null {
-  const [voice, setVoice] = useState<boolean | null>(null)
-  useEffect(() => {
-    let wanted = true
-    void hasVoice(lang).then((found) => wanted && setVoice(found))
-    return () => {
-      wanted = false
-    }
-  }, [lang])
-  return voice
 }

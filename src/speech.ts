@@ -20,14 +20,16 @@ export function stopSpeaking() {
 const TAIWAN = 'zh-TW'
 const fromTaiwan = (lang: string) => lang === 'zh' && getSettings().chineseReadings === 'zhuyin'
 
+const TAIWANESE = /^(zh|zho|cmn)-(.*-)?(tw|twn)$/
+const tag = (lang: string) => lang.replaceAll('_', '-').toLowerCase()
+
 function browserVoice(lang: string): SpeechSynthesisVoice | undefined {
   const { speech, code } = language(lang)
   const voices = window.speechSynthesis.getVoices()
-  const tag = (v: SpeechSynthesisVoice) => v.lang.replace('_', '-').toLowerCase()
   return (
-    (fromTaiwan(lang) && voices.find((v) => /^(zh|cmn)-(.*-)?tw$/.test(tag(v)))) ||
-    voices.find((v) => tag(v) === speech.toLowerCase()) ||
-    voices.find((v) => tag(v).split('-')[0] === code)
+    (fromTaiwan(lang) && voices.find((v) => TAIWANESE.test(tag(v.lang)))) ||
+    voices.find((v) => tag(v.lang) === speech.toLowerCase()) ||
+    voices.find((v) => tag(v.lang).split('-')[0] === code)
   )
 }
 
@@ -40,12 +42,32 @@ export async function hasVoice(lang: string): Promise<boolean | null> {
     )
   }
   if (!window.speechSynthesis) return false
-  // Some browsers list their voices late.
+  return (await browserVoices()).length > 0 ? !!browserVoice(lang) : null
+}
+
+/** Whether this device has a Chinese voice from Taiwan. Null when it doesn't say. */
+export async function hasTaiwaneseVoice(): Promise<boolean | null> {
+  if (isNative) {
+    // Asked about zh-TW, Android also says yes when it only has Chinese from elsewhere.
+    const { languages } = await TextToSpeech.getSupportedLanguages().catch(() => ({
+      languages: [] as string[],
+    }))
+    const chinese = languages.map(tag).filter((l) => /^(zh|zho|cmn)\b/.test(l))
+    return chinese.length > 0 ? chinese.some((l) => TAIWANESE.test(l)) : null
+  }
+  if (!window.speechSynthesis) return false
+  const voices = await browserVoices()
+  return voices.length > 0 ? voices.some((v) => TAIWANESE.test(tag(v.lang))) : null
+}
+
+/** Some browsers list their voices late. Empty when there are still none after a while. */
+async function browserVoices(): Promise<SpeechSynthesisVoice[]> {
   for (let i = 0; i < 10; i++) {
-    if (window.speechSynthesis.getVoices().length > 0) return !!browserVoice(lang)
+    const voices = window.speechSynthesis.getVoices()
+    if (voices.length > 0) return voices
     await new Promise((resolve) => setTimeout(resolve, 300))
   }
-  return null
+  return []
 }
 
 /**

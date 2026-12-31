@@ -19,6 +19,12 @@ const files: Record<string, Buffer> = {
   ja: packed('ja', { w: '食べる', r: 'たべる', s: [['ichidan verb', 'to eat']], c: ['v1'] }),
 }
 
+const notice = (page: Page, name: string) =>
+  page.getByRole('complementary', { name: `What is missing for ${name}` })
+
+const learn = (page: Page, code: string) =>
+  page.getByLabel("Language you're learning").selectOption(code)
+
 /** Publishes the dictionaries above. Half of each file waits until `release` is called. */
 class Publisher {
   held = false
@@ -163,11 +169,6 @@ test('gets a Japanese dictionary from the reader and shows readings', async ({ p
 })
 
 test.describe('what is missing for a language', () => {
-  const notice = (page: Page, name: string) =>
-    page.getByRole('complementary', { name: `What is missing for ${name}` })
-  const learn = (page: Page, code: string) =>
-    page.getByLabel("Language you're learning").selectOption(code)
-
   test.beforeEach(async ({ page }) => {
     // This device can only speak Spanish and Japanese.
     await page.addInitScript(() => {
@@ -234,5 +235,64 @@ test.describe('what is missing for a language', () => {
     await page.getByRole('button', { name: 'Add and read' }).click()
     await word(page, '학교에').click()
     await expect(page.getByText(/Korean writes small words and endings onto/)).toBeVisible()
+  })
+})
+
+test.describe('the voice for zhuyin', () => {
+  const start = async (page: Page, voices: string[]) => {
+    await page.addInitScript((langs) => {
+      Object.defineProperty(window, 'speechSynthesis', {
+        value: { getVoices: () => langs.map((lang) => ({ lang })), cancel: () => {} },
+      })
+    }, voices)
+    await begin(page)
+    await learn(page, 'zh')
+  }
+  const read = async (page: Page, readings: string) => {
+    await page.goto('/#/settings')
+    await page.getByLabel('Readings above words').selectOption(readings)
+  }
+  const library = async (page: Page) => {
+    await page.goto('/#/library')
+    await expect(page.getByRole('heading', { name: 'Chinese library' })).toBeVisible()
+    await expect(notice(page, 'Chinese')).toContainText('No Chinese dictionary')
+  }
+
+  test('warns when a mainland one is used instead', async ({ page }) => {
+    await start(page, ['zh-CN'])
+    await read(page, 'pinyin')
+    await library(page)
+    await expect(notice(page, 'Chinese')).not.toContainText('voice')
+
+    await read(page, 'zhuyin')
+    await expect(page.getByText('This device has no Taiwanese voice')).toBeVisible()
+    await library(page)
+    await expect(notice(page, 'Chinese')).toContainText('A mainland Chinese voice is used instead')
+    await notice(page, 'Chinese').getByRole('button', { name: "Don't show again" }).click()
+    await expect(notice(page, 'Chinese')).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Chinese library' })).toBeVisible()
+    await expect(notice(page, 'Chinese')).toHaveCount(0)
+
+    // The short line stays next to the choice itself.
+    await page.goto('/#/settings')
+    await expect(page.getByText('This device has no Taiwanese voice')).toBeVisible()
+    await read(page, 'pinyin')
+    await expect(page.getByText('This device has no Taiwanese voice')).toHaveCount(0)
+  })
+
+  test('says nothing when there is a Taiwanese one', async ({ page }) => {
+    await start(page, ['zh-CN', 'zh-TW'])
+    await read(page, 'zhuyin')
+    await library(page)
+    await expect(notice(page, 'Chinese')).not.toContainText('voice')
+  })
+
+  test('only says that there is none when there is no Chinese voice at all', async ({ page }) => {
+    await start(page, ['es-ES'])
+    await read(page, 'zhuyin')
+    await library(page)
+    await expect(notice(page, 'Chinese')).toContainText('No Chinese voice')
+    await expect(notice(page, 'Chinese')).not.toContainText('mainland')
   })
 })

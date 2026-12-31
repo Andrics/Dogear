@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { speak } from '../../src/speech'
+import { hasTaiwaneseVoice, speak } from '../../src/speech'
 import { updateSettings } from '../../src/store'
 
 let voices: string[] = []
@@ -36,4 +36,13 @@ it('reads with a voice from Taiwan when zhuyin is shown', async () => {
 it('keeps the usual voice when there is none from Taiwan', async () => {
   voices = ['zh-HK', 'zh-CN']
   expect(await voiceFor('zhuyin')).toEqual(['zh-CN', 'zh-CN'])
+})
+
+it('knows whether there is a voice from Taiwan', async () => {
+  voices = ['zh-CN', 'zh-HK']
+  expect(await hasTaiwaneseVoice()).toBe(false)
+  for (const taiwanese of ['zh-TW', 'zh_TW', 'cmn-Hant-TW']) {
+    voices = ['zh-CN', taiwanese]
+    expect(await hasTaiwaneseVoice()).toBe(true)
+  }
 })

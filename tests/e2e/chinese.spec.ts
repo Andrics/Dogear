@@ -14,6 +14,27 @@ const choose = async (page: Page, option: string, value: string) => {
   await page.getByLabel(option).selectOption({ label: value })
   await page.keyboard.press('Escape')
 }
+/** The page changes at once, and what was chosen is stored a moment later. */
+const stored = (page: Page, characters: string) =>
+  expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise((resolve, reject) => {
+            const open = indexedDB.open('dogear')
+            open.onerror = () => reject(open.error)
+            open.onsuccess = () => {
+              const get = open.result.transaction('meta').objectStore('meta').get('settings')
+              get.onerror = () => reject(get.error)
+              get.onsuccess = () => {
+                open.result.close()
+                resolve(get.result?.value.characters)
+              }
+            }
+          }),
+      ),
+    )
+    .toBe(characters)
 const above = (page: Page) => page.locator('.text rt')
 
 test('shows both kinds of characters with pinyin or zhuyin, and knows words in both', async ({
@@ -50,6 +71,7 @@ test('shows both kinds of characters with pinyin or zhuyin, and knows words in b
   await expect(page.getByRole('heading', { name: '老师' })).toBeVisible()
 
   // One word in the list, and the library counts it in both lessons.
+  await stored(page, 'simplified')
   await page.reload()
   await expect(same.or(page.locator('.text [data-t]').filter({ hasText: '学' }))).toHaveClass(/s3/)
   await page.goto('/#/words')
