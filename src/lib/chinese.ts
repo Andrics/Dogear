@@ -49,7 +49,7 @@ const GETS = /[到出分意失奖罪病知体以票胜名手逞当力]/
 const GETTING = /[获取所赢难求夺博心自]/
 const PERCEIVES = /[听看找做拿感见想办买说吃学记]/
 /** Before 得 as a word of its own, these leave it as děi: 我得走了. */
-const MUST = /^(?:[我你您他她它咱谁]|[我你他她它咱]们|大家|就|都|还|也|总|又|今天|明天|现在)$/
+const MUST = /^(?:[我你您他她它咱谁]|[我你他她它咱]们|大家|所以|就|都|还|也|总|又|今天|明天|现在)$/
 /** 儿 is a word part of its own here, and otherwise only an r at the end. */
 const CHILD = /[女婴幼孤男胎小少孩宠健生育新患]儿$/
 
@@ -230,3 +230,55 @@ function zhuyinSyllable(syllable: string): string | null {
 /** Pinyin with spaces between its syllables, in zhuyin. What isn't pinyin stays. */
 export const zhuyin = (reading: string) =>
   reading.replace(/[\p{L}\p{M}]+/gu, (syllable) => zhuyinSyllable(syllable) ?? syllable)
+
+/** What a sound of the mainland is in Taiwan, by character, and whole words that differ more. */
+export interface TaiwanTables {
+  /** `期ㄑㄧ` is ㄑㄧˊ. */
+  sounds: Map<string, string>
+  /** Zhuyin of each character, by the simplified word. */
+  words: Map<string, string[]>
+  longest: number
+}
+
+export function readTaiwan({ sounds, words }: { sounds: string; words: string }): TaiwanTables {
+  const list = words.split('|').map((line): [string, string[]] => {
+    const [word = '', ...zhuyin] = line.split(' ')
+    return [word, zhuyin]
+  })
+  return {
+    sounds: new Map(sounds.split('|').map((line) => line.split(' ') as [string, string])),
+    words: new Map(list),
+    longest: Math.max(0, ...list.map(([word]) => [...word].length)),
+  }
+}
+
+/**
+ * Turns mainland zhuyin into what is said in Taiwan. `ends` has the positions where words of the
+ * text end: a listed word may be a part of one, or several whole ones, but never cut two apart.
+ */
+export function inTaiwan(
+  characters: string[],
+  mainland: string[],
+  ends: Set<number>,
+  { sounds, words, longest }: TaiwanTables,
+): string[] {
+  const out = mainland.map((zhuyin, i) => sounds.get(`${characters[i]}${zhuyin}`) ?? zhuyin)
+  let from = 0
+  for (let at = 0; at < characters.length; ) {
+    if (ends.has(at)) from = at
+    let step = 1
+    for (let end = Math.min(characters.length, at + longest); end > at + 1; end--) {
+      let cut = false
+      for (let i = at + 1; i < end; i++) cut ||= ends.has(i)
+      if (cut && !(at === from && ends.has(end))) continue
+      const found = words.get(characters.slice(at, end).join(''))
+      if (!found) continue
+      for (const [i, zhuyin] of found.entries()) if (mainland[at + i]) out[at + i] = zhuyin
+      step = end - at
+      break
+    }
+    for (let i = at + 1; i < at + step; i++) if (ends.has(i)) from = i
+    at += step
+  }
+  return out
+}

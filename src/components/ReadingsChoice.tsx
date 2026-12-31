@@ -5,7 +5,7 @@ export const hasReadings = (lang: string) => lang === 'ja' || lang === 'zh'
 
 const CHOICES = {
   ja: { none: 'None', furigana: 'Furigana', romaji: 'Romaji' },
-  zh: { none: 'None', pinyin: 'Pinyin', zhuyin: 'Zhuyin (Bopomofo)' },
+  zh: { none: 'None', pinyin: 'Pinyin', zhuyin: 'Zhuyin (Taiwan)' },
 }
 
 /** Picks what shows above words. The children say what it is. */

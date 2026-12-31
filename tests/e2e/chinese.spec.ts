@@ -33,7 +33,7 @@ test('shows both kinds of characters with pinyin or zhuyin, and knows words in b
   await expect(page.getByRole('heading', { name: '學生' })).toBeVisible()
   await choose(page, 'Readings above words', 'None')
   await expect(page.locator('.text')).toHaveText('學生喜歡音樂。')
-  await choose(page, 'Readings above words', 'Zhuyin (Bopomofo)')
+  await choose(page, 'Readings above words', 'Zhuyin (Taiwan)')
   await expect(above(page).first()).toHaveText('ㄒㄩㄝˊ')
 
   // It is still the word that was saved, in this lesson and in one written the other way.

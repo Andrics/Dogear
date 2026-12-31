@@ -294,7 +294,9 @@ export function Definitions(props: {
 function Senses(props: Entry & { lang: string; onUse: (meaning: string) => void }) {
   const { readings } = useLook(props.lang)
   const reading =
-    readings === 'zhuyin' && props.reading ? hanzi()?.zhuyin(props.reading) : props.reading
+    readings === 'zhuyin' && props.reading
+      ? hanzi()?.zhuyinOf(props.word.split(' / ')[0] as string, props.reading)
+      : props.reading
   return (
     <div className="senses">
       <h3 lang={props.lang}>

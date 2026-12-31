@@ -205,9 +205,10 @@ export function Settings() {
           Simplified and traditional characters are converted with{' '}
           <a href="https://github.com/BYVoid/OpenCC">OpenCC</a> (
           <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>), and pinyin
-          comes from <a href="https://github.com/zh-lx/pinyin-pro">pinyin-pro</a>. Translations come
-          from <a href="https://mymemory.translated.net">MyMemory</a>, or from DeepL with your own
-          key.
+          comes from <a href="https://github.com/zh-lx/pinyin-pro">pinyin-pro</a>. Zhuyin follows
+          the word list of <a href="https://github.com/openvanilla/McBopomofo">McBopomofo</a>, as
+          spoken in Taiwan. Translations come from{' '}
+          <a href="https://mymemory.translated.net">MyMemory</a>, or from DeepL with your own key.
         </p>
         <p className="hint">
           The easy stories come from{' '}

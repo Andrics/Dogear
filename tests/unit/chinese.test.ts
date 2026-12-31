@@ -3,6 +3,7 @@ import { convert, fold, readingsOf, zhuyin } from '../../src/lib/chinese'
 import { hanzi, loadHanzi } from '../../src/lib/hanzi'
 import { check } from '../../src/lib/review'
 import { SavedChinese, SavedRuns, savedParts } from '../../src/lib/saved'
+import { readAloud, zhuyinOf } from '../../src/lib/spoken'
 import { newTerm, type Status } from '../../src/lib/terms'
 import { findPhrases, tokenize } from '../../src/lib/text'
 import { dress } from '../../src/look'
@@ -50,6 +51,7 @@ describe('pinyin', () => {
     ['他慢慢地走在地上。', 'tā màn màn de zǒu zài dì shàng'],
     ['他高兴地说，这块地很大。', 'tā gāo xìng de shuō zhè kuài dì hěn dà'],
     ['我得走了，他跑得很快。', 'wǒ děi zǒu le tā pǎo de hěn kuài'],
+    ['所以得去', 'suǒ yǐ děi qù'],
     ['听得到，得到了', 'tīng de dào dé dào le'],
     ['不得不取得成功', 'bù dé bù qǔ dé chéng gōng'],
     ['女儿在哪儿玩儿', 'nǚ ér zài nǎ r wán r'],
@@ -89,6 +91,38 @@ describe('zhuyin', () => {
     }
     // Sounds like "hm", which zhuyin has no letters for.
     expect([...missing].filter((s) => /[aeiouü]/.test(s.normalize('NFD')))).toEqual([])
+  })
+})
+
+describe('zhuyin of Taiwan', () => {
+  const say = (text: string) => readAloud(tokenize(text, 'zh'), 'zhuyin').filter(Boolean).join(' ')
+  it.each([
+    ['垃圾', 'ㄌㄜˋ ㄙㄜˋ'],
+    ['星期', 'ㄒㄧㄥ ㄑㄧˊ'],
+    ['危險', 'ㄨㄟˊ ㄒㄧㄢˇ'],
+    ['法國企業', 'ㄈㄚˋ ㄍㄨㄛˊ ㄑㄧˋ ㄧㄝˋ'],
+    ['朋友', 'ㄆㄥˊ ㄧㄡˇ'],
+    ['我和你', 'ㄨㄛˇ ㄏㄢˋ ㄋㄧˇ'],
+    ['和平', 'ㄏㄜˊ ㄆㄧㄥˊ'],
+    ['為了研究', 'ㄨㄟˋ ˙ㄌㄜ ㄧㄢˊ ㄐㄧㄡˋ'],
+    ['這隻貓', 'ㄓㄜˋ ㄓ ㄇㄠ'],
+    ['他跑得很快', 'ㄊㄚ ㄆㄠˇ ˙ㄉㄜ ㄏㄣˇ ㄎㄨㄞˋ'],
+    ['我覺得', 'ㄨㄛˇ ㄐㄩㄝˊ ˙ㄉㄜ'],
+    ['我們的桌子', 'ㄨㄛˇ ˙ㄇㄣ ˙ㄉㄜ ㄓㄨㄛ ˙ㄗ'],
+  ])('%s is %s', (text, expected) => {
+    expect(say(text)).toBe(expected)
+    expect(say(convert(text, 'simplified'))).toBe(expected)
+  })
+
+  it('leaves pinyin as it is on the mainland', () => {
+    expect(readAloud(tokenize('垃圾', 'zh'), 'pinyin')).toEqual(['lā', 'jī'])
+  })
+
+  it('is used for what the dictionary says too', () => {
+    expect(zhuyinOf('垃圾', 'lā jī')).toBe('ㄌㄜˋ ㄙㄜˋ')
+    expect(zhuyinOf('和', 'hé')).toBe('ㄏㄜˊ')
+    expect(zhuyinOf('和', 'huó')).toBe('ㄏㄨㄛˊ')
+    expect(zhuyinOf('A片', 'A piàn')).toBe('A ㄆㄧㄢˋ')
   })
 })
 
@@ -132,7 +166,7 @@ describe('how words are shown', () => {
       norm: '头发',
       ruby: [
         ['頭', 'ㄊㄡˊ'],
-        ['髮', '˙ㄈㄚ'],
+        ['髮', 'ㄈㄚˇ'],
       ],
     })
     expect(shown.map((t) => t.text).join('')).toBe('頭髮，很長')

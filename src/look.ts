@@ -43,16 +43,17 @@ export function dress(tokens: Token[], lang: string, { readings, characters }: L
   // Which character is meant and how it is read often follow from the words around it.
   const text = tokens.map((t) => t.text).join('')
   const written = [...shownAs(text, lang, characters)]
-  const pinyin = readings === 'none' ? [] : tables.readingsOf(tokens)
+  const read =
+    readings === 'pinyin' || readings === 'zhuyin' ? tables.readAloud(tokens, readings) : []
   let at = 0
   return tokens.map((token) => {
     const end = at + [...token.text].length
     const ruby: Ruby[] = []
     for (; at < end; at++) {
       const character = written[at] as string
-      const reading = pinyin[at]
+      const reading = read[at]
       const last = ruby.at(-1)
-      if (reading) ruby.push([character, readings === 'zhuyin' ? tables.zhuyin(reading) : reading])
+      if (reading) ruby.push([character, reading])
       else if (last && !last[1]) last[0] += character
       else ruby.push([character])
     }
