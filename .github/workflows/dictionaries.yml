@@ -14,6 +14,7 @@ on:
       - "src/lib/dictfile.ts"
       - "src/lib/languages.ts"
       - "src/lib/text.ts"
+      - "src/lib/accents.ts"
       - "src/lib/analyser.ts"
       - "src/lib/morphemes.ts"
       - "src/lib/splitpack.ts"
@@ -60,6 +61,11 @@ jobs:
           lindera="$(node -p "JSON.parse(fs.readFileSync('../node_modules/lindera-wasm/package.json')).version")"
           get ipadic.zip "https://github.com/lindera/lindera/releases/download/v$lindera/lindera-ipadic-$lindera.zip"
           unzip ipadic.zip
+          # UniDic 2.1.2, the last one small enough to be packed for Python.
+          get unidic.tar.gz https://files.pythonhosted.org/packages/55/2b/8cf7514cb57d028abcef625afa847d60ff1ffbf0049c36b78faa7c35046f/unidic-lite-1.0.8.tar.gz
+          echo "db9d4572d9fdd4d00a97949d4b0741ec480ee05a7e7e2e32f547500dae27b245  unidic.tar.gz" | sha256sum --check
+          mkdir unidic
+          tar --extract --gzip --file unidic.tar.gz --directory unidic --strip-components 3 unidic-lite-1.0.8/unidic_lite/dicdir/{sys.dic,BSD}
           gh release download --repo scriptin/jmdict-simplified --pattern 'jmdict-eng-[0-9]*.json.zip'
           unzip -p jmdict-eng-*.json.zip > jmdict.json
           wait $!

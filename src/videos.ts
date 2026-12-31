@@ -187,12 +187,26 @@ async function findFile(video: Video, ask: boolean): Promise<Blob | Unavailable>
   }
 }
 
-export async function openVideo(video: Video): Promise<OpenedVideo> {
+/**
+ * Whether the file at an address is still there, and its size. On a computer, only a video that
+ * Dogear downloaded has an address.
+ */
+async function checkPlace(uri: string): Promise<{ there: boolean; size?: number }> {
+  if (isNative) return Videos.check({ uri })
+  const response = await fetch(uri, { method: 'HEAD' }).catch(() => null)
+  return response?.ok
+    ? { there: true, size: Number(response.headers.get('content-length')) }
+    : { there: false }
+}
+
+/** With `ask` off, the person is never asked for permission. */
+export async function openVideo(video: Video, ask = true): Promise<OpenedVideo> {
   if (video.uri) {
-    const { there } = await Videos.check({ uri: video.uri })
-    return there ? { src: Capacitor.convertFileSrc(video.uri), release: () => {} } : 'gone'
+    const { there } = await checkPlace(video.uri)
+    const src = isNative ? Capacitor.convertFileSrc(video.uri) : video.uri
+    return there ? { src, release: () => {} } : 'gone'
   }
-  const file = await findFile(video, true)
+  const file = await findFile(video, ask)
   if (typeof file === 'string') return file
   const src = URL.createObjectURL(file)
   return { src, release: () => URL.revokeObjectURL(src) }
@@ -208,11 +222,14 @@ export interface VideoSource {
 export async function readVideo(video: Video): Promise<VideoSource | Unavailable> {
   if (video.uri) {
     const { uri } = video
-    const { there, size } = await Videos.check({ uri })
+    const { there, size } = await checkPlace(uri)
     if (!there || !size) return 'gone'
     return {
       size,
       async read(start, end) {
+        if (!isNative) {
+          return (await fetch(uri, { headers: { Range: `bytes=${start}-${end - 1}` } })).blob()
+        }
         const { data } = await Videos.read({ uri, start, length: end - start })
         return (await fetch(`data:application/octet-stream;base64,${data}`)).blob()
       },

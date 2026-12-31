@@ -3,9 +3,11 @@ import { starterLessons } from './data/starters'
 import { db, type Lesson, type Recording, type Video } from './db'
 import { mergeBookmarks } from './lib/bookmarks'
 import { type Lookup, lookUp } from './lib/dictionary'
+import { foldHanzi, hanzi, loadHanzi } from './lib/hanzi'
 import type { Image, Picture, Shape } from './lib/pictures'
 import { type Activity, type Count, localDate, type Study } from './lib/progress'
-import { JapaneseRuns, SavedJapanese } from './lib/saved'
+import type { Kind, Mode } from './lib/review'
+import { SavedChinese, SavedJapanese, SavedRuns } from './lib/saved'
 import { isSentence, newSentence, type SentenceCard, sentenceId } from './lib/sentences'
 import { KNOWN, newTerm, type Term } from './lib/terms'
 import type { Phrases } from './lib/text'
@@ -26,7 +28,18 @@ export interface Settings {
   autoLevel: boolean
   /** What to show above Japanese words. */
   readings: 'none' | 'furigana' | 'romaji'
-  reviewMode: 'flip' | 'type'
+  /** What to show above Chinese words. */
+  chineseReadings: 'none' | 'pinyin' | 'zhuyin'
+  /** Which characters to show Chinese in, whatever it was written with. */
+  characters: 'original' | 'simplified' | 'traditional'
+  reviewMode: Mode
+  reviewKind: Kind
+  /** Cards in one review session. 0 is all of them. */
+  reviewSize: number
+  /** Offer Hard and Easy too, next to Forgot and Knew it. */
+  reviewFour: boolean
+  /** Say each word or sentence in a review without being asked. */
+  reviewSound: boolean
   videoRate: number
   videoVolume: number
   captions: boolean
@@ -34,6 +47,8 @@ export interface Settings {
   followCaptions: boolean
   /** See whether there is a newer version when the app starts. */
   findUpdates: boolean
+  /** Warnings about something missing that were put away for good, as `language:kind`. */
+  hiddenWarnings: string[]
   /** The version whose notice in the library was closed. */
   skippedVersion: string
   /** Show a notification when there is a newer version, even while the app is closed. */
@@ -60,12 +75,19 @@ const DEFAULTS: Settings = {
   autoLookup: true,
   autoLevel: true,
   readings: 'none',
+  chineseReadings: 'none',
+  characters: 'original',
   reviewMode: 'flip',
+  reviewKind: 'all',
+  reviewSize: 20,
+  reviewFour: false,
+  reviewSound: true,
   videoRate: 1,
   videoVolume: 1,
   captions: true,
   followCaptions: true,
   findUpdates: true,
+  hiddenWarnings: [],
   skippedVersion: '',
   notifyUpdates: false,
   reminder: false,
@@ -126,11 +148,12 @@ function buildVocabulary(
   sentences: Map<string, SentenceCard>,
 ): Vocabulary {
   const terms = [...saved]
-  if (lang === 'ja') {
+  const chinese = lang === 'zh' && hanzi()
+  if (lang === 'ja' || chinese) {
     return {
       lang,
-      words: new SavedJapanese(terms),
-      phrases: new JapaneseRuns(terms),
+      words: chinese ? new SavedChinese(terms) : new SavedJapanese(terms),
+      phrases: chinese ? new SavedRuns(terms, foldHanzi) : new SavedRuns(terms),
       all: new Map(terms.map((term) => [term.id, term])),
       sentences,
     }
@@ -153,6 +176,7 @@ export const useVocabulary = () =>
   useSyncExternalStore(vocabularyStore.subscribe, vocabularyStore.get)
 
 export async function loadVocabulary(lang: string) {
+  if (lang === 'zh') await loadHanzi()
   const [terms, sentences] = await Promise.all([
     db.terms.where('lang').equals(lang).toArray(),
     db.sentences.where('lang').equals(lang).toArray(),
@@ -248,6 +272,24 @@ export async function saveSentence(sentence: SentenceCard) {
 
 export const saveCard = (card: Term | SentenceCard) =>
   isSentence(card) ? saveSentence(card) : saveTerm(card)
+
+/** Takes back a review: the card is as it was, and today's counts are too. */
+export async function undoReview(before: Term | SentenceCard, after: Term | SentenceCard) {
+  const card = { ...before, updatedAt: Math.max(Date.now(), after.updatedAt + 1) }
+  if (isSentence(card)) await saveSentence(card)
+  else {
+    showTerms([card])
+    await db.transaction('rw', db.terms, db.tombstones, async () => {
+      await db.terms.put(card)
+      await db.tombstones.delete(`term:${card.id}`)
+    })
+  }
+  const learned = !isSentence(card) && after.status === KNOWN && before.status !== KNOWN
+  await changeToday(card.lang, (today) => ({
+    reviewed: Math.max(0, today.reviewed - 1),
+    known: Math.max(0, today.known - (learned ? 1 : 0)),
+  }))
+}
 
 /** Saves a sentence, or gives one that is already saved its missing meaning. */
 export async function addSentence(lang: string, text: string, meaning = '') {

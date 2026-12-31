@@ -4,6 +4,7 @@ import { HeadMenu } from '../components/HeadMenu'
 import { Icon } from '../components/Icon'
 import { toast, toastError } from '../components/Toast'
 import { WordDetails } from '../components/WordDetails'
+import { foldHanzi } from '../lib/hanzi'
 import { language } from '../lib/languages'
 import { isSentence, type SentenceCard } from '../lib/sentences'
 import {
@@ -18,6 +19,7 @@ import {
   type Term,
 } from '../lib/terms'
 import { formatWordList, parseWordList } from '../lib/wordlist'
+import { useShown } from '../look'
 import { accept, saveFile } from '../platform'
 import { importTerms, useSettings, useVocabulary } from '../store'
 
@@ -53,11 +55,13 @@ export function Words() {
     [all, vocabulary.sentences],
   )
   const query = search.trim().toLocaleLowerCase()
+  const write = useShown(lang)
   const shown = useMemo(() => {
     // A search looks everywhere, whichever list is open.
     const found = cards.filter((c) =>
       query
         ? c.text.toLocaleLowerCase().includes(query) ||
+          (lang === 'zh' && foldHanzi(c.text).includes(foldHanzi(query))) ||
           c.meaning.toLocaleLowerCase().includes(query)
         : FILTERS[filter].keep(c),
     )
@@ -149,7 +153,7 @@ export function Words() {
 
       <div className={open ? 'words has-details' : 'words'}>
         <div className="words-list">
-          <div className="filters">
+          <div className="word-filters">
             <input
               type="search"
               placeholder="Search words and meanings"
@@ -212,7 +216,7 @@ export function Words() {
                   >
                     <Level status={card.status} />
                     <span>
-                      <strong lang={lang}>{card.text}</strong>
+                      <strong lang={lang}>{write(card.text)}</strong>
                       <span className={card.meaning ? 'meaning' : 'meaning none'}>
                         {card.meaning || 'No meaning yet'}
                       </span>

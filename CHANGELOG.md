@@ -1,6 +1,22 @@
 # What's new in Dogear
 
-The apps show this to people when they are offered an update, so it is written for them. See [Publishing a new version](README.md#publishing-a-new-version).
+The apps show this to people when they are offered an update, so it is written for them. See [Publishing a new version](docs/development.md#publishing-a-new-version).
+
+## 0.8.0
+
+- Download from YouTube, as video or only sound, in the quality you choose. Subtitles made by people become the text, and Dogear asks before it uses automatic ones. It is under Add something, only for videos you are allowed to download.
+- Reviews have their own full screen. Hear a card first, type the word, listen to the original sentence, undo an answer, and see at the end what you missed.
+- Answer reviews with just Forgot or Knew it. Show Hard and Easy brings the other two buttons back.
+- Read Chinese in simplified or traditional characters, with pinyin or zhuyin above the words. Zhuyin follows the pronunciation of Taiwan, and uses a Taiwanese voice if your device has one.
+- See the pitch accent of Japanese words, after a small download from the reader's options.
+- Furigana, romaji, pinyin and zhuyin also show under videos.
+- Each lesson shows how hard it is, from Beginner to Advanced, and you can show only the lessons of one level.
+- Lessons open with their title and picture, and the audio player is a small button that opens when you need it. Audio mode moves the text along with the recording.
+- Save the audio of a lesson as a file, from the lesson's menu in the library.
+- The library says when a dictionary or a voice is missing for the language you learn. You can hide this for good.
+- The subtitle maker is also under Add something.
+- The buttons on the stats page are in a row again.
+- The files to download on GitHub have the version in their names.
 
 ## 0.7.0
 

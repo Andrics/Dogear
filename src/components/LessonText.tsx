@@ -1,9 +1,10 @@
-import { memo, useRef } from 'react'
+import { memo, useMemo, useRef } from 'react'
 import { language } from '../lib/languages'
 import { savedParts } from '../lib/saved'
 import { newTerm, type Status, type Term, termId, withStatus } from '../lib/terms'
 import { findPhrases, type Sentence, type Token } from '../lib/text'
-import { getSettings, getVocabulary, type Settings, saveTerm, type Vocabulary } from '../store'
+import { dress, type Look, type Readings } from '../look'
+import { getSettings, getVocabulary, saveTerm, type Vocabulary } from '../store'
 import { toastError } from './Toast'
 import type { Selected } from './WordPanel'
 
@@ -196,8 +197,10 @@ function wordClass(term: Term | undefined): string {
   return term.status >= 1 && term.status <= 4 ? `word s${term.status}` : 'word'
 }
 
-/** The text of a word, with how it is read above it. */
-function written(token: Token, readings: Settings['readings']): React.ReactNode {
+const READING_LANG: Partial<Record<Readings, string>> = { pinyin: 'zh-Latn', zhuyin: 'zh-Bopo' }
+
+/** The text of a word, with how it is read above it. Chinese has to be dressed first. */
+export function written(token: Token, readings: Readings): React.ReactNode {
   if (readings === 'romaji' && token.romaji) {
     return (
       <ruby>
@@ -206,13 +209,13 @@ function written(token: Token, readings: Settings['readings']): React.ReactNode 
       </ruby>
     )
   }
-  if (readings !== 'furigana' || !token.ruby) return token.text
+  if (readings === 'none' || readings === 'romaji' || !token.ruby) return token.text
   return token.ruby.map(([text, kana], i) =>
     kana ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: the parts of a word never move
       <ruby key={i}>
         {text}
-        <rt>{kana}</rt>
+        <rt lang={READING_LANG[readings]}>{kana}</rt>
       </ruby>
     ) : (
       text
@@ -228,16 +231,17 @@ export const SentenceText = memo(function SentenceText(props: {
   to: number
   reading: boolean
   bookmarked?: boolean
-  readings?: Settings['readings']
+  look: Look
 }) {
-  const { sentence, vocabulary, from, to } = props
+  const { sentence, vocabulary, from, to, look } = props
   const { tokens } = sentence
+  const shown = useMemo(() => dress(tokens, vocabulary.lang, look), [tokens, vocabulary.lang, look])
   const { unspaced } = language(vocabulary.lang)
   const phrases = findPhrases(tokens, vocabulary.phrases)
 
   /** `whole` is a saved word that the text has in several pieces. */
   const render = (start: number, end: number, whole?: Term) =>
-    tokens.slice(start, end).map((token, offset) => {
+    shown.slice(start, end).map((token, offset) => {
       const i = start + offset
       const isSelected = i >= from && i <= to
       if (!token.norm) {
@@ -259,7 +263,7 @@ export const SentenceText = memo(function SentenceText(props: {
           data-t={i}
           title={term?.meaning || undefined}
         >
-          {written(token, props.readings ?? 'none')}
+          {written(token, look.readings)}
         </span>
       )
     })

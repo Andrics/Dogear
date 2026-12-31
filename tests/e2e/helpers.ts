@@ -59,6 +59,12 @@ export const savedWord = (page: Page, text: string) =>
     .locator('.word-list li')
     .filter({ has: page.locator('strong', { hasText: new RegExp(`^${text}$`) }) })
 
+/** Opens the player of a lesson with a recording, with every control. */
+export async function audioMode(page: Page) {
+  await page.getByRole('button', { name: 'Listen' }).click()
+  await page.getByRole('button', { name: 'Audio mode' }).click()
+}
+
 /** A silent recording. */
 export function wav(seconds: number): Buffer {
   const rate = 8000

@@ -26,7 +26,7 @@ const KANA = /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u
 
 export const hasKanji = (text: string) => KANJI.test(text)
 
-const toHiragana = (text: string) =>
+export const toHiragana = (text: string) =>
   text.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
 const toKatakana = (text: string) =>
   text.replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60))

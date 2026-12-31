@@ -74,3 +74,19 @@ test('the apps translate with DeepL, and the page keeps nothing of the key', asy
   await page.getByRole('button', { name: 'Remove the key' }).click()
   await expect(field).toHaveValue('')
 })
+
+test('says when DeepL lacks a language and another service translates', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      dogearDeepL: { saved: async () => true, translate: async () => ({ problem: 'language' }) },
+    })
+  })
+  await begin(page)
+  await openStory(page)
+  await word(page, 'libro').click()
+  await page.getByRole('button', { name: 'Translate', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'A translation' })).toBeVisible()
+  await expect(
+    page.getByText("DeepL can't translate Spanish into English, so MyMemory did."),
+  ).toBeVisible()
+})

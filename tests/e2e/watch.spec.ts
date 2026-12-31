@@ -236,3 +236,52 @@ test('works from the keyboard', async ({ page, isMobile }) => {
   await page.keyboard.press('p')
   await expect.poll(() => paused(page)).toBe(false)
 })
+
+test('shows the moment a word was met in when it is reviewed', async ({ page }) => {
+  await putVideo(page, 'serie.webm', clip)
+  await begin(page)
+  await addVideo(page)
+  await ready(page)
+  await word(page, 'libro').click()
+  await page.goto('/#/review')
+  await page.getByRole('button', { name: 'Practise ahead' }).click()
+  const moment = page.getByLabel('The moment in serie')
+  await expect(page.locator('.card h1')).toContainText('libro')
+  // It could give the answer away.
+  await expect(moment).toBeHidden()
+  await page.getByRole('button', { name: 'Show answer' }).click()
+  await expect(moment).toBeVisible()
+  await page.getByRole('button', { name: 'Hear the sentence' }).click()
+  const state = () =>
+    moment.evaluate((el: HTMLVideoElement) => ({ time: el.currentTime, paused: el.paused }))
+  await expect.poll(async () => (await state()).time).toBeGreaterThan(4.1)
+  await expect.poll(state).toMatchObject({ paused: true })
+  expect((await state()).time).toBeGreaterThanOrEqual(7)
+  expect((await state()).time).toBeLessThan(7.5)
+})
+
+test('shows readings above Chinese subtitles, also on the full screen', async ({ page }) => {
+  await putVideo(page, 'serie.webm', clip)
+  await begin(page, '中文')
+  await page.goto('/#/import')
+  const text =
+    '1\n00:00:00,000 --> 00:00:03,000\n他是学生。\n\n2\n00:00:04,000 --> 00:00:07,000\n我们看书。\n'
+  await page
+    .getByLabel(/Open a file/)
+    .setInputFiles({ ...srt, name: '中文.srt', buffer: Buffer.from(text) })
+  await page.getByRole('button', { name: 'Choose a video' }).click()
+  await page.getByRole('button', { name: 'Add and watch' }).click()
+  await ready(page)
+  await expect(page.locator('.lines rt')).toHaveCount(0)
+  await page.getByLabel('Readings').selectOption('pinyin')
+  await expect(page.locator('.lines .line').first().locator('rt')).toHaveText([
+    'tā',
+    'shì',
+    'xué',
+    'shēng',
+  ])
+  await page.getByRole('button', { name: 'Full screen' }).click()
+  await expect(page.locator('.caption rt').first()).toHaveText('tā')
+  await page.locator('.caption [data-t]').first().click()
+  await expect(page.getByLabel('Meaning')).toBeVisible()
+})

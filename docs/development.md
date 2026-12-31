@@ -23,14 +23,19 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `src/stories.ts`                     | Downloading stories as lessons                                                                       |
 | `stories`                            | Picks the stories that may be shared, and makes their files                                          |
 | `src/videos.ts`                      | Opening videos, from where they are or from a synced copy                                                                |
+| `src/youtube`                        | Downloading from YouTube, with `desktop/youtube` and the Android app's `youtube` folder              |
 | `src/platform.ts`, `src/speech.ts` | What differs between a browser and the apps                                                          |
 | `src/updates.ts`                     | Updating the apps from inside, with `desktop/updates.js` and `UpdatesPlugin.java`                    |
 | `src/notifications.ts`               | What notifications the person wants. `desktop/notifications.js` and `Notices.java` show them         |
-| `updates`                            | Describes each release for the installed apps                                                       |
+| `updates`                            | Describes each release for the installed apps, and keeps the readme's links and download counts                                                       |
 | `desktop`                          | The window and installer for Windows                                                                 |
+| `src/lib/difficulty.ts`            | How hard a lesson is                                                                                 |
+| `levels`                           | Makes the lists of common words for that, and measures how well it works                             |
 | `src/data/starters.ts`             | The starter stories                                                                                  |
 
 The Dropbox app key in `src/sync/index.ts` isn't a secret. If you publish your own version, use your own key by setting `VITE_DROPBOX_APP_KEY` when you build: [create an app](https://www.dropbox.com/developers/apps/create) with access to its app folder only, and allow it to read and write files (`files.content.read`, `files.content.write`, `files.metadata.read`).
+
+The lists of common words in `src/data/levels` come with the app. To make them again, run `levels/get.sh <folder>` and `node levels/build.ts <folder>`. Then run `node levels/check.ts <folder>`, which shows the levels of English texts graded by a publisher, and of stories and news articles that are the same in every language.
 
 The dictionaries and stories are made by a [workflow](../.github/workflows/dictionaries.yml), every month and whenever their code changes, and published on GitHub Pages. In your own copy, set Pages to use GitHub Actions in the repository settings, and build with `VITE_DICTIONARIES_URL` set to the address of your Pages, ending in a slash.
 
@@ -52,6 +57,19 @@ The app ends up in `android/app/build/outputs/apk/debug/`. Every pull request th
 
 The Windows app is the same app in a window of its own, made with [Electron](https://www.electronjs.org). `npm run desktop` opens it on any computer. On Windows, `npm run desktop:installer` makes the installer in `release/`.
 
+## The YouTube downloader
+
+The Windows app downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp) when it's first needed, and only runs it with its makers' signature (`desktop/youtube/tool.js`). The Android app uses [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor). When YouTube changes something, raise its version in `android/app/build.gradle`.
+
+The automatic tests never ask YouTube for anything. To see whether downloading still works on Windows, run `npm run build:desktop` and `node tests/desktop/youtube.ts` on your own computer.
+
+It must not get around blocks, sign-in, age or payment limits, or copy protection.
+
+It is a part of its own, so it can be taken out:
+
+1. Delete `src/youtube`, `desktop/youtube`, `desktop/vite.config.ts`, `android/app/src/main/java/io/github/andrics/dogear/youtube`, `android/app/src/androidTest`, `tests/fixtures/youtube` and the tests with `youtube` in their name.
+2. Search for `youtube` (in any case) and `mux` in what is left, and remove those lines. Each place is a few lines long. Keep `uri` in `src/videos.ts` and the serving of `app://dogear/videos/` if videos that people already downloaded should still play.
+
 ## Publishing a new version
 
-Run `npm version minor --no-git-tag-version` in a pull request, and write what is new at the top of [CHANGELOG.md](../CHANGELOG.md), as a list in plain words. The apps show it under **What's new** when they offer the update, and the release's page has it too. A test fails when it's missing. Merging it builds and tests both apps, then publishes them together as one release. The release's `update.json` tells the installed apps about the new version, and how to check that what they downloaded is the released file.
+Run `npm version minor --no-git-tag-version` in a pull request, and write what is new at the top of [CHANGELOG.md](../CHANGELOG.md), as a list in plain words. The apps show it under **What's new** when they offer the update, and the release's page has it too. A test fails when it's missing. Merging it builds and tests both apps, then publishes them together as one release, with the version in the file names. After that it points the download links in the readme and the guide at the new files, in a commit of its own. The release's `update.json` tells the installed apps about the new version, and how to check that what they downloaded is the released file.

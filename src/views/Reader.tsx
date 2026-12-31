@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { setBackHandler } from '../back'
+import { AudioRoom } from '../components/AudioRoom'
 import { Bookmarks } from '../components/Bookmarks'
 import { HeadMenu } from '../components/HeadMenu'
 import { Icon } from '../components/Icon'
@@ -13,7 +14,10 @@ import {
   setStage,
   WordArea,
 } from '../components/LessonText'
+import { LessonTitle } from '../components/LessonTitle'
+import { MiniPlayer } from '../components/MiniPlayer'
 import { Outdated } from '../components/Outdated'
+import { Popup } from '../components/Popup'
 import { ReaderOptions } from '../components/ReaderOptions'
 import { Recorder, type RecorderHandle } from '../components/Recorder'
 import { StoryCredit } from '../components/StoryCredit'
@@ -25,6 +29,7 @@ import { bookmarksOf } from '../lib/bookmarks'
 import { language } from '../lib/languages'
 import type { Status } from '../lib/terms'
 import { joinSentences, pageOf, paginate, parseText, runsOn } from '../lib/text'
+import { useLook, useShown } from '../look'
 import { go } from '../router'
 import { speak, stopSpeaking } from '../speech'
 import {
@@ -56,6 +61,8 @@ export function Reader({ id }: { id: string }) {
 function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Vocabulary }) {
   const settings = useSettings()
   const { lang, text } = lesson
+  const look = useLook(lang)
+  const shown = useShown(lang)
   /** Places are only stored while the lesson still has this text. */
   const seen = useMemo(() => ({ id: lesson.id, text }), [lesson.id, text])
   const paragraphs = useMemo(() => parseText(text, lang), [text, lang])
@@ -64,6 +71,12 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
   const page = pages[pageIndex]
   /** Every sentence of the lesson, by its index. */
   const all = useMemo(() => paragraphs.flatMap((p) => p.sentences), [paragraphs])
+  const everywhere = useMemo(() => new Map(all.map((s) => [s.index, s])), [all])
+  /** The paragraph that each sentence is in. */
+  const lines = useMemo(
+    () => new Map(paragraphs.flatMap((p) => p.sentences.map((s) => [s.index, p.index]))),
+    [paragraphs],
+  )
   const sentences = useMemo(
     () => new Map(page?.paragraphs.flatMap((p) => p.sentences.map((s) => [s.index, s])) ?? []),
     [page],
@@ -84,6 +97,12 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
   const [reading, setReading] = useState<number | null>(null)
   const [recordingPlays, setRecordingPlays] = useState(false)
   const recorder = useRef<RecorderHandle>(null)
+  /** Audio mode: the text moves along with the recording, above a player with every control. */
+  const [listeningRoom, setListeningRoom] = useState(false)
+  /** Set when opening a word paused the recording, so that closing it plays on. */
+  const resume = useRef(false)
+  /** The sentence that reading aloud stopped at. */
+  const heard = useRef(-1)
   const top = useRef<HTMLDivElement>(null)
   const hasRecording = useLiveQuery(
     async () => (await db.recordings.where('lessonId').equals(lesson.id).count()) > 0,
@@ -203,9 +222,20 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
     setMenu(open ? 'bookmarks' : null)
   }
 
+  const markedLines = useMemo(
+    () => bookmarks.flatMap((b) => lines.get(b.sentence) ?? []),
+    [bookmarks, lines],
+  )
+
   const changeBookmark = (sentence: number, on: boolean) => {
     setOffer(false)
     setBookmark(seen, sentence, on).catch(toastError)
+  }
+
+  /** Marks the line being spoken in audio mode, or takes that away. */
+  const markSpoken = () => {
+    const sentence = reading ?? lesson.position
+    changeBookmark(sentence, !bookmarked.has(sentence))
   }
 
   const openBookmark = (sentence: number) => {
@@ -219,12 +249,13 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
   }
 
   useEffect(() => {
-    if (target === null || !page || target < page.start || target >= page.end) return
+    if (target === null || listeningRoom || !page || target < page.start || target >= page.end)
+      return
     document
       .querySelector(`.reader .text [data-s="${target}"]`)
       ?.scrollIntoView({ block: 'center' })
     setTarget(null)
-  }, [page, target])
+  }, [listeningRoom, page, target])
 
   // Reads on from a sentence, turning pages as it goes.
   const readAloud = useCallback(
@@ -237,6 +268,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
           for (const s of current.paragraphs.flatMap((p) => p.sentences)) {
             if (s.index < from) continue
             setReading(s.index)
+            heard.current = s.index
             if (!(await speak(s.text, lang, settings.speechRate))) {
               // Something else is speaking now, or the person pressed pause.
               setReading((now) => (now === s.index ? null : now))
@@ -250,6 +282,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
         toastError(error)
       }
       setReading(null)
+      heard.current = -1
     },
     [finishPage, lang, pages, settings.speechRate, showPage],
   )
@@ -259,7 +292,22 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
     else if (reading !== null) {
       stopSpeaking()
       setReading(null)
-    } else void readAloud(selection?.sentence ?? page?.start ?? 0)
+    } else {
+      const here = sentences.has(heard.current) ? heard.current : page?.start
+      void readAloud(selection?.sentence ?? here ?? 0)
+    }
+  }
+
+  /** Reads the sentence before or after this one aloud. */
+  const readBeside = async (by: 1 | -1) => {
+    const from = reading ?? (sentences.has(heard.current) ? heard.current : (page?.start ?? 0))
+    const to = Math.max(0, Math.min(all.length - 1, from + by))
+    const index = pageOf(pages, to)
+    if (index !== pageIndex) {
+      stopSpeaking()
+      await showPage(index)
+    }
+    await readAloud(to)
   }
 
   const words = useCallback(
@@ -302,7 +350,8 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
   const extend = (by: 1 | -1) => {
     const next = extended(by)
     if (!next) return
-    if (page && (next.until ?? next.sentence) >= page.end) carryOn(next).catch(toastError)
+    if (!listeningRoom && page && (next.until ?? next.sentence) >= page.end)
+      carryOn(next).catch(toastError)
     else setSelection(next)
   }
 
@@ -333,6 +382,35 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
     }
     return !adds
   }
+
+  /** The same in audio mode, where the text has no pages and waits while a word is open. */
+  const selectHeard = useCallback((chosen: Selection, by: SelectedBy) => {
+    if (recorder.current?.pause()) resume.current = true
+    setSelection(chosen)
+    setHighlighting(by === 'highlight')
+  }, [])
+
+  const closeWord = useCallback(() => {
+    setSelection(null)
+    setHighlighting(false)
+    if (resume.current) recorder.current?.play()
+    resume.current = false
+  }, [])
+
+  const spoken = reading === null ? -1 : (lines.get(reading) ?? -1)
+  const readingLine = lines.get(lesson.position) ?? 0
+
+  const enterRoom = () => {
+    setSelection(null)
+    setMenu(null)
+    setListeningRoom(true)
+  }
+
+  const leaveRoom = useCallback(() => {
+    closeWord()
+    setListeningRoom(false)
+    setTarget(reading ?? lesson.position)
+  }, [closeWord, lesson.position, reading])
 
   const move = (by: 1 | -1, onlyNew = false) => {
     const all = [...sentences.keys()].flatMap((s) => words(s).map((t) => ({ s, t })))
@@ -373,26 +451,46 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
   useEffect(() => {
     setBackHandler(() => {
       if (menu) setMenu(null)
-      else if (selection) setSelection(null)
+      else if (selection) closeWord()
+      else if (listeningRoom) leaveRoom()
       else return false
       return true
     })
     return () => setBackHandler(null)
-  }, [menu, selection])
+  }, [closeWord, leaveRoom, listeningRoom, menu, selection])
 
-  // Rebuilt on every render on purpose, so it always sees the current page and selection.
-  useEffect(() => {
+  // Rebuilt on every render on purpose, so it always sees the current page and selection. In a
+  // layout effect, because a key pressed right after the page appears would be lost otherwise.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (target.closest('input, textarea, select, dialog')) return
       const key = e.key.toLowerCase()
+      if (listeningRoom && !selection) {
+        // Buttons and words have their own use for the space bar.
+        if (key === ' ' && target.closest('button, a, [role="button"]')) return
+        const player = recorder.current
+        if (key === ' ' || key === 'p') player?.toggle()
+        else if (key === 'arrowleft') player?.skip(-5)
+        else if (key === 'arrowright') player?.skip(5)
+        else if (key === 'arrowup') player?.beside(-1)
+        else if (key === 'arrowdown') player?.beside(1)
+        else if (key === 'r') player?.repeat()
+        else if (key === 'b') markSpoken()
+        else if (key === 'escape') leaveRoom()
+        else return
+        e.preventDefault()
+        return
+      }
       const rtl = language(lang).rtl ? -1 : 1
       if (key === 'arrowright' || key === 'arrowleft') {
         const by = ((key === 'arrowright' ? 1 : -1) * rtl) as 1 | -1
         if (e.shiftKey) extend(by)
-        else move(by)
-      } else if (key === 'n') move(1, true)
+        else if (!listeningRoom) move(by)
+      } else if (key === 'escape' && listeningRoom) closeWord()
+      else if (/^[bnp[\]]$/.test(key) && listeningRoom) return
+      else if (key === 'n') move(1, true)
       else if (/^[1-4]$/.test(key)) setStatus(Number(key) as Status)
       else if (key === 'k') setStatus(5)
       else if (key === 'x') setStatus(0)
@@ -414,11 +512,11 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
   })
 
   useEffect(() => {
-    if (!selection || highlighting) return
+    if (!selection || highlighting || listeningRoom) return
     document
       .querySelector(`[data-s="${selection.sentence}"][data-t="${selection.from}"]`)
       ?.scrollIntoView({ block: 'nearest' })
-  }, [highlighting, selection])
+  }, [highlighting, listeningRoom, selection])
 
   // Follows a recording: shows the page and lights up the line being spoken.
   const onCue = useCallback(
@@ -449,156 +547,231 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
   }
 
   const isLast = pageIndex + 1 === pages.length
-  const playing = reading !== null
 
   return (
     <main
-      className={`reader ${selected ? 'has-panel' : ''} ${highlighting ? 'highlighting' : ''}`}
+      className={
+        listeningRoom
+          ? 'reader audio-mode'
+          : `reader ${selected ? 'has-panel' : ''} ${highlighting ? 'highlighting' : ''}`
+      }
       ref={top}
+      onPointerDown={(e) => {
+        const at = e.target as HTMLElement
+        if (listeningRoom && selection && !at.closest('.popup, [data-t], button, a, input, select'))
+          closeWord()
+      }}
     >
-      <header className="reader-head">
-        <a className="round quiet" href="#/library" aria-label="Back to the library">
-          <Icon name="back" />
-        </a>
-        <h1 lang={lang}>{lesson.title}</h1>
-        <div className="reader-tools">
-          {hasVideo && (
-            <a className="button" href={`#/watch/${lesson.id}`}>
-              <Icon name="video" />
-              Watch
-            </a>
-          )}
-          <HeadMenu
-            label="Bookmarks"
-            button={<Icon name="bookmark" />}
-            open={menu === 'bookmarks'}
-            onOpen={showBookmarks}
-          >
-            <Bookmarks
-              bookmarks={bookmarks}
-              sentences={all}
-              lang={lang}
-              place={place}
-              pageOf={(sentence) => pageOf(pages, sentence)}
-              onSet={changeBookmark}
-              onOpen={openBookmark}
-            />
-          </HeadMenu>
-          <HeadMenu
-            label="Reader options"
-            button={<span className="options-a">Aa</span>}
-            open={menu === 'options'}
-            onOpen={showOptions}
-          >
-            <ReaderOptions lang={lang} />
-          </HeadMenu>
-          {!hasRecording && (
-            <button type="button" className="listen" onClick={toggleReading}>
-              <Icon name={playing ? 'pause' : 'play'} />
-              {playing ? 'Pause' : 'Listen'}
-            </button>
-          )}
-        </div>
-      </header>
-
-      <Outdated lessonId={lesson.id} kind="audio" />
-      <div className="reader-body">
-        <article className="sheet">
-          <span className="fold" aria-hidden="true" />
-          {offer && latest !== undefined && (
-            <button type="button" className="to-bookmark" onClick={() => openBookmark(latest)}>
-              <Icon name="bookmark" />
-              <span>
-                Go to your {bookmarks.length > 1 && 'latest '}bookmark on page{' '}
-                {pageOf(pages, latest) + 1}
-                <small lang={lang}>{all[latest]?.text}</small>
-              </span>
-            </button>
-          )}
-          <WordArea
-            sentences={sentences}
-            lang={lang}
+      {listeningRoom ? (
+        <>
+          <AudioRoom
+            lesson={lesson}
+            paragraphs={paragraphs}
+            sentences={everywhere}
             vocabulary={vocabulary}
             selection={selection}
-            onSelect={select}
-            onCancel={() => {
-              setHighlighting(false)
-              setSelection(null)
-            }}
-            joined={joined}
-            touch
-            style={{ fontSize: settings.textSize }}
-          >
-            {page.paragraphs.map((paragraph) => (
-              <p key={paragraph.index}>
-                {paragraph.sentences.map((sentence, i) => (
-                  <SentenceText
-                    key={sentence.index}
-                    sentence={sentence}
-                    first={i === 0}
-                    vocabulary={vocabulary}
-                    {...selectedTokens(selection, sentence)}
-                    reading={reading === sentence.index}
-                    bookmarked={bookmarked.has(sentence.index)}
-                    readings={lang === 'ja' ? settings.readings : 'none'}
-                  />
-                ))}
-              </p>
-            ))}
-          </WordArea>
-          {isLast && lesson.credit && <StoryCredit credit={lesson.credit} />}
-          <footer className="turn">
-            <button
-              type="button"
-              className="quiet"
-              disabled={pageIndex === 0}
-              onClick={() => {
-                stopSpeaking()
-                setReading(null)
-                void showPage(pageIndex - 1)
-              }}
-            >
-              <Icon name="back" />
-              Back
-            </button>
-            <span className="hint">
-              Page {pageIndex + 1} of {pages.length}
-            </span>
-            {newWords.length > 0 && (
-              <button type="button" onClick={() => turnPage(true).catch(toastError)}>
-                I know the other {newWords.length}, {isLast ? 'finish' : 'next page'}
-              </button>
-            )}
-            <button
-              type="button"
-              className="primary"
-              onClick={() => turnPage(false).catch(toastError)}
-            >
-              {isLast ? 'Finish' : 'Next page'}
-            </button>
-          </footer>
-        </article>
-
-        {selected && selection ? (
-          <WordPanel
-            selected={selected}
-            onClose={() => setSelection(null)}
-            onExtend={extend}
-            canExtend={{
-              grow: extended(1) !== null,
-              shrink: extended(-1) !== null,
-            }}
+            line={spoken}
+            start={readingLine}
+            bookmarked={bookmarked.has(reading ?? lesson.position)}
+            onBookmark={markSpoken}
+            onSelect={selectHeard}
+            onCancel={closeWord}
+            onClose={leaveRoom}
           />
-        ) : (
-          <Legend newWords={newWords.length} />
-        )}
-      </div>
+          {selected && selection && !highlighting && (
+            <Popup
+              key={`${selection.sentence} ${selection.from} ${selection.to}`}
+              anchor=".text .selected"
+            >
+              <WordPanel
+                selected={selected}
+                onClose={closeWord}
+                onExtend={extend}
+                canExtend={{ grow: extended(1) !== null, shrink: extended(-1) !== null }}
+              />
+            </Popup>
+          )}
+        </>
+      ) : (
+        <>
+          <header className="reader-head">
+            <a className="round quiet" href="#/library" aria-label="Back to the library">
+              <Icon name="back" />
+            </a>
+            {pages.length > 1 ? (
+              <span className="reader-place" aria-hidden="true">
+                <i style={{ width: `${(100 * (pageIndex + 1)) / pages.length}%` }} />
+              </span>
+            ) : (
+              <span className="reader-place none" />
+            )}
+            <div className="reader-tools">
+              {hasVideo && (
+                <a className="button soft" href={`#/watch/${lesson.id}`}>
+                  <Icon name="video" />
+                  Watch
+                </a>
+              )}
+              <HeadMenu
+                label="Bookmarks"
+                button={<Icon name="bookmark" />}
+                open={menu === 'bookmarks'}
+                onOpen={showBookmarks}
+              >
+                <Bookmarks
+                  bookmarks={bookmarks}
+                  sentences={all}
+                  lang={lang}
+                  place={place}
+                  pageOf={(sentence) => pageOf(pages, sentence)}
+                  onSet={changeBookmark}
+                  onOpen={openBookmark}
+                />
+              </HeadMenu>
+              <HeadMenu
+                label="Reader options"
+                button={<span className="options-a">Aa</span>}
+                open={menu === 'options'}
+                onOpen={showOptions}
+              >
+                <ReaderOptions
+                  lang={lang}
+                  subtitles={hasRecording ? { id: lesson.id, made: !!lesson.cues } : undefined}
+                />
+              </HeadMenu>
+            </div>
+          </header>
 
+          <Outdated lessonId={lesson.id} kind="audio" />
+          <div className="reader-body">
+            <article className="sheet">
+              <span className="fold" aria-hidden="true" />
+              {pageIndex === 0 ? (
+                <LessonTitle lesson={lesson} />
+              ) : (
+                <h1 className="sr-only" lang={lang}>
+                  {shown(lesson.title)}
+                </h1>
+              )}
+              {offer && latest !== undefined && (
+                <button type="button" className="to-bookmark" onClick={() => openBookmark(latest)}>
+                  <Icon name="bookmark" />
+                  <span>
+                    Go to your {bookmarks.length > 1 && 'latest '}bookmark on page{' '}
+                    {pageOf(pages, latest) + 1}
+                    <small lang={lang}>{shown(all[latest]?.text ?? '')}</small>
+                  </span>
+                </button>
+              )}
+              <WordArea
+                sentences={sentences}
+                lang={lang}
+                vocabulary={vocabulary}
+                selection={selection}
+                onSelect={select}
+                onCancel={() => {
+                  setHighlighting(false)
+                  setSelection(null)
+                }}
+                joined={joined}
+                touch
+                style={{ fontSize: settings.textSize }}
+              >
+                {page.paragraphs.map((paragraph) => (
+                  <p key={paragraph.index}>
+                    {paragraph.sentences.map((sentence, i) => (
+                      <SentenceText
+                        key={sentence.index}
+                        sentence={sentence}
+                        first={i === 0}
+                        vocabulary={vocabulary}
+                        {...selectedTokens(selection, sentence)}
+                        reading={
+                          hasRecording ? spoken === paragraph.index : reading === sentence.index
+                        }
+                        bookmarked={bookmarked.has(sentence.index)}
+                        look={look}
+                      />
+                    ))}
+                  </p>
+                ))}
+              </WordArea>
+              {isLast && lesson.credit && <StoryCredit credit={lesson.credit} />}
+              <footer className="turn">
+                <button
+                  type="button"
+                  className="quiet"
+                  disabled={pageIndex === 0}
+                  onClick={() => {
+                    stopSpeaking()
+                    setReading(null)
+                    void showPage(pageIndex - 1)
+                  }}
+                >
+                  <Icon name="back" />
+                  Back
+                </button>
+                <span className="hint">
+                  Page {pageIndex + 1} of {pages.length}
+                </span>
+                {newWords.length > 0 && (
+                  <button type="button" onClick={() => turnPage(true).catch(toastError)}>
+                    I know the other {newWords.length}, {isLast ? 'finish' : 'next page'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => turnPage(false).catch(toastError)}
+                >
+                  {isLast ? 'Finish' : 'Next page'}
+                </button>
+              </footer>
+            </article>
+
+            {selected && selection ? (
+              <WordPanel
+                selected={selected}
+                onClose={() => setSelection(null)}
+                onExtend={extend}
+                canExtend={{
+                  grow: extended(1) !== null,
+                  shrink: extended(-1) !== null,
+                }}
+              />
+            ) : (
+              <Legend newWords={newWords.length} />
+            )}
+          </div>
+        </>
+      )}
+
+      {hasRecording === false && !listeningRoom && (
+        <MiniPlayer
+          playing={reading !== null}
+          onToggle={toggleReading}
+          back={{
+            label: 'Previous sentence',
+            icon: 'previousLine',
+            run: () => readBeside(-1).catch(toastError),
+          }}
+          forward={{
+            label: 'Next sentence',
+            icon: 'nextLine',
+            run: () => readBeside(1).catch(toastError),
+          }}
+        />
+      )}
       {hasRecording && (
         <Recorder
           ref={recorder}
           lessonId={lesson.id}
           cues={lesson.cues}
+          paragraphs={paragraphs}
+          start={readingLine}
+          marked={markedLines}
+          large={listeningRoom}
+          onLarge={enterRoom}
           onCue={onCue}
           onPlaying={setRecordingPlays}
         />

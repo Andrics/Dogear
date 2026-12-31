@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { ChineseOptions } from '../components/ChineseOptions'
 import { FeedbackAddress } from '../components/FeedbackAddress'
 import { toast, toastError } from '../components/Toast'
 import { db } from '../db'
@@ -117,6 +118,12 @@ export function Settings() {
       <DictionarySettings />
 
       {settings.lang === 'ja' && <JapaneseSettings />}
+      {settings.lang === 'zh' && (
+        <section className="settings" aria-label="Chinese">
+          <h2>Chinese</h2>
+          <ChineseOptions />
+        </section>
+      )}
 
       <DeepLSettings />
 
@@ -192,9 +199,16 @@ export function Settings() {
           <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. The Japanese
           word splitter is <a href="https://github.com/lindera/lindera">Lindera</a>, with the IPADIC
           dictionary by the Nara Institute of Science and Technology (
-          <a href="https://andrics.github.io/Dogear/ipadic-notice.txt">its notice</a>). Translations
-          come from <a href="https://mymemory.translated.net">MyMemory</a>, or from DeepL with your
-          own key.
+          <a href="https://andrics.github.io/Dogear/ipadic-notice.txt">its notice</a>). Pitch
+          accents come from <a href="https://clrd.ninjal.ac.jp/unidic/en/">UniDic</a> by the UniDic
+          Consortium (<a href="https://andrics.github.io/Dogear/unidic-notice.txt">its notice</a>).
+          Simplified and traditional characters are converted with{' '}
+          <a href="https://github.com/BYVoid/OpenCC">OpenCC</a> (
+          <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>), and pinyin
+          comes from <a href="https://github.com/zh-lx/pinyin-pro">pinyin-pro</a>. Zhuyin follows
+          the word list of <a href="https://github.com/openvanilla/McBopomofo">McBopomofo</a>, as
+          spoken in Taiwan. Translations come from{' '}
+          <a href="https://mymemory.translated.net">MyMemory</a>, or from DeepL with your own key.
         </p>
         <p className="hint">
           The easy stories come from{' '}
@@ -202,6 +216,13 @@ export function Settings() {
           the{' '}
           <a href="https://github.com/global-asp/global-asp">Global African Storybook Project</a>,
           under Creative Commons Attribution. The last page of each story names who made it.
+        </p>
+        <p className="hint">
+          The difficulty of a lesson is worked out with word lists from{' '}
+          <a href="https://github.com/hermitdave/FrequencyWords">FrequencyWords</a> by Hermit Dave,
+          made from <a href="https://www.opensubtitles.org">OpenSubtitles</a> and changed for
+          Dogear. They are shared under{' '}
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
         </p>
       </section>
     </main>

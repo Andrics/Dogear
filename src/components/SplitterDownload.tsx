@@ -15,7 +15,7 @@ import { toastError } from './Toast'
 /** Offers what Japanese readings need, for as long as it isn't here and working. */
 export function SplitterDownload() {
   const splitter = useSplitter()
-  const size = useOfferedSize(splitter === null)
+  const size = useOfferedSize(splitter === null, offeredSplitter)
   if (splitter === undefined || (splitter && !isOutdated(splitter) && !isBroken(splitter))) {
     return null
   }
@@ -49,16 +49,19 @@ export const SplitterButton = ({ label }: { label: string }) => (
 )
 
 /** 0 until it is known. Without a connection everything else still works. */
-export function useOfferedSize(wanted: boolean): number {
+export function useOfferedSize(
+  wanted: boolean,
+  offered: (signal: AbortSignal) => Promise<{ size: number } | undefined>,
+): number {
   const [size, setSize] = useState(0)
   useEffect(() => {
     if (!wanted) return
     const controller = new AbortController()
-    offeredSplitter(controller.signal).then(
+    offered(controller.signal).then(
       (offer) => setSize(offer?.size ?? 0),
       () => {},
     )
     return () => controller.abort()
-  }, [wanted])
+  }, [wanted, offered])
   return size
 }

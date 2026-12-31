@@ -25,6 +25,10 @@ export interface Paragraph {
   sentences: Sentence[]
 }
 
+/** How much there is to say in a paragraph, whether its language has spaces or not. */
+export const sizeOf = ({ sentences }: Paragraph) =>
+  sentences.reduce((n, { text }) => n + text.replace(/\s/g, '').length, 0)
+
 export interface Page {
   paragraphs: Paragraph[]
   /** Index of the first sentence, and one past the last. */
@@ -102,14 +106,15 @@ export function tokensOf(words: Word[], lang: string): Token[] {
 }
 
 export function tokenize(text: string, lang: string): Token[] {
-  return (lang === 'ja' && prepared.get(text)) || splitRoughly(text, lang)
+  return (lang === 'ja' && prepared.get(text)) || roughTokens(text, lang)
 }
 
 /** Words as the browser finds them, whatever was downloaded. */
 export const roughWords = (text: string, lang: string) =>
-  splitRoughly(text, lang).flatMap((t) => (t.norm ? [t.norm] : []))
+  roughTokens(text, lang).flatMap((t) => (t.norm ? [t.norm] : []))
 
-function splitRoughly(text: string, lang: string): Token[] {
+/** The same everywhere, unlike `tokenize`, which depends on what was downloaded. */
+export function roughTokens(text: string, lang: string): Token[] {
   const tokens: Token[] = []
   const push = (part: string) => {
     tokens.push({ text: part, norm: /\p{L}/u.test(part) ? normalizeWord(part, lang) : null })

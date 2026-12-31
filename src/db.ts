@@ -61,7 +61,7 @@ export interface Recording {
 export interface Video {
   lessonId: string
   name: string
-  /** In the Android app. */
+  /** In the Android app, and for a video that the Windows app downloaded. */
   uri?: string
   /** When the person chose this file. */
   chosenAt?: number
@@ -126,6 +126,9 @@ export interface DictionaryBlock {
   data: Uint8Array
 }
 
+/** Downloaded pitch accents. Their blocks are kept with those of the dictionaries. */
+export type StoredAccents = StoredDictionary
+
 /** What splits a language into words. The download itself is kept apart, since it is big. */
 export interface StoredSplitter {
   lang: string
@@ -170,6 +173,7 @@ export class AppDatabase extends Dexie {
   splitters!: Table<StoredSplitter, string>
   splitterData!: Table<SplitterData, string>
   splitLessons!: Table<SplitLesson, string>
+  accents!: Table<StoredAccents, string>
   meta!: Table<{ key: string; value: unknown }, string>
 
   constructor(name = 'dogear') {
@@ -189,6 +193,7 @@ export class AppDatabase extends Dexie {
     this.version(5).stores({ videoParts: '[copy+n], copy' })
     this.version(6).stores({ splitters: 'lang', splitterData: 'lang', splitLessons: 'lessonId' })
     this.version(7).stores({ pictures: 'lessonId' })
+    this.version(8).stores({ accents: 'lang' })
   }
 }
 

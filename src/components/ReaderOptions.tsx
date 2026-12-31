@@ -1,8 +1,17 @@
-import { type Settings, updateSettings, useSettings } from '../store'
+import { updateSettings, useSettings } from '../store'
+import { AccentsOffer } from './AccentsDownload'
+import { ChineseOptions } from './ChineseOptions'
+import { Icon } from './Icon'
+import { ReadingsChoice } from './ReadingsChoice'
 import { SplitterDownload } from './SplitterDownload'
 
 /** How the reader looks and behaves. Each option is one row. */
-export function ReaderOptions({ lang }: { lang: string }) {
+export function ReaderOptions(props: {
+  lang: string
+  /** The lesson whose recording has subtitles, or could have them. */
+  subtitles?: { id: string; made: boolean } | undefined
+}) {
+  const { lang, subtitles } = props
   const { autoLevel, readings, textSize } = useSettings()
   return (
     <>
@@ -31,20 +40,14 @@ export function ReaderOptions({ lang }: { lang: string }) {
       </div>
       {lang === 'ja' && (
         <>
-          <label className="setting">
-            <span>Readings above words</span>
-            <select
-              value={readings}
-              onChange={(e) => updateSettings({ readings: e.target.value as Settings['readings'] })}
-            >
-              <option value="none">None</option>
-              <option value="furigana">Furigana</option>
-              <option value="romaji">Romaji</option>
-            </select>
-          </label>
+          <ReadingsChoice lang="ja" className="setting">
+            Readings above words
+          </ReadingsChoice>
           {readings !== 'none' && <SplitterDownload />}
+          <AccentsOffer />
         </>
       )}
+      {lang === 'zh' && <ChineseOptions />}
       <label className="setting">
         <span>
           Start new words at 1
@@ -58,6 +61,19 @@ export function ReaderOptions({ lang }: { lang: string }) {
           onChange={(e) => updateSettings({ autoLevel: e.target.checked })}
         />
       </label>
+      {subtitles && (
+        <div className="setting">
+          <span>Subtitles</span>
+          <a
+            className="button"
+            href={`#/subtitles/${subtitles.id}`}
+            aria-label={subtitles.made ? 'Edit subtitles' : 'Make subtitles'}
+          >
+            <Icon name="captions" />
+            {subtitles.made ? 'Edit' : 'Make'}
+          </a>
+        </div>
+      )}
     </>
   )
 }

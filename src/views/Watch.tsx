@@ -1,18 +1,22 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { setBackHandler } from '../back'
 import { Icon } from '../components/Icon'
 import {
   type SelectedBy,
   type Selection,
-  SentenceText,
   selectedIn,
   setStage,
   WordArea,
 } from '../components/LessonText'
+import { LessonTitle } from '../components/LessonTitle'
+import { Line } from '../components/Line'
 import { Outdated } from '../components/Outdated'
 import { Popup } from '../components/Popup'
+import { hasReadings, ReadingsChoice } from '../components/ReadingsChoice'
+import { SplitterDownload } from '../components/SplitterDownload'
 import { toast, toastError } from '../components/Toast'
+import { Speed, Track } from '../components/Track'
 import { TranslationPanel } from '../components/TranslationPanel'
 import { Missing, useOpened } from '../components/VideoSource'
 import { WithLesson } from '../components/WithLesson'
@@ -22,7 +26,8 @@ import { clock, cueAt, cueBeside } from '../lib/cues'
 import { importFile } from '../lib/importers'
 import { language } from '../lib/languages'
 import type { Status } from '../lib/terms'
-import { type Paragraph, parseText, type Sentence } from '../lib/text'
+import { type Paragraph, parseText, type Sentence, sizeOf } from '../lib/text'
+import { useLook, useShown } from '../look'
 import { accept } from '../platform'
 import { stopSpeaking } from '../speech'
 import {
@@ -60,6 +65,7 @@ const SAVE_EVERY = 30_000
 function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | null }) {
   const { lesson, vocabulary, video } = props
   const { lang, text, cues } = lesson
+  const shown = useShown(lang)
   const settings = useSettings()
   const { opened, open } = useOpened(lesson.id)
   /** Places are only stored while the lesson still has this text. */
@@ -69,6 +75,8 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
     () => new Map(paragraphs.flatMap((p) => p.sentences.map((s) => [s.index, s] as const))),
     [paragraphs],
   )
+
+  const sizes = useMemo(() => paragraphs.map(sizeOf), [paragraphs])
 
   const player = useRef<HTMLVideoElement>(null)
   const [playing, setPlaying] = useState(false)
@@ -341,11 +349,11 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
         <a className="round quiet" href="#/library" aria-label="Back to the library">
           <Icon name="back" />
         </a>
-        <h1 lang={lang}>{lesson.title}</h1>
+        {full ? <h1 lang={lang}>{shown(lesson.title)}</h1> : <span className="reader-place none" />}
         {!full && text && (
           <>
             <a
-              className="button"
+              className="button soft"
               href={`#/subtitles/${lesson.id}`}
               aria-label={cues ? 'Edit subtitles' : 'Time subtitles'}
             >
@@ -353,7 +361,7 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
               {cues ? 'Edit' : 'Time'}
               <span className="wide">subtitles</span>
             </a>
-            <a className="button" href={`#/read/${lesson.id}`}>
+            <a className="button soft" href={`#/read/${lesson.id}`}>
               <Icon name="words" />
               Read
             </a>
@@ -421,99 +429,104 @@ function Player(props: { lesson: Lesson; vocabulary: Vocabulary; video: Video | 
           </div>
         )}
         {canPlay && (
-          <section className="controls" aria-label="Video controls">
-            <button
-              type="button"
-              className="round primary"
-              aria-label={playing ? 'Pause' : 'Play'}
-              onClick={toggle}
-            >
-              <Icon name={playing ? 'pause' : 'play'} />
-            </button>
-            {cues && (
+          <section className="player" aria-label="Video controls">
+            <Track time={time} length={length} cues={cues} sizes={sizes} onSeek={seek} />
+            <p className="times">
+              <span>{clock(time)}</span>
+              <span className="of"> / </span>
+              <span>{clock(length)}</span>
+            </p>
+            <div className="player-main">
+              {cues && (
+                <button
+                  type="button"
+                  className="round quiet"
+                  aria-label="Previous line"
+                  title="Previous line"
+                  onClick={() => beside(-1)}
+                >
+                  <Icon name="previousLine" />
+                </button>
+              )}
               <button
                 type="button"
                 className="round quiet"
-                aria-label="Previous line"
-                onClick={() => beside(-1)}
+                aria-label={cues ? 'Play this line again' : 'Back 5 seconds'}
+                title={cues ? 'Play this line again' : 'Back 5 seconds'}
+                onClick={replay}
               >
-                <Icon name="back" />
+                <Icon name={cues ? 'replay' : 'back5'} />
               </button>
-            )}
-            <button
-              type="button"
-              className="round quiet"
-              aria-label={cues ? 'Play this line again' : 'Back 5 seconds'}
-              onClick={replay}
-            >
-              <Icon name="replay" />
-            </button>
-            {cues && (
+              <button
+                type="button"
+                className="leaf"
+                aria-label={playing ? 'Pause' : 'Play'}
+                onClick={toggle}
+              >
+                <Icon name={playing ? 'pause' : 'play'} />
+              </button>
+              {cues ? (
+                <button
+                  type="button"
+                  className="round quiet"
+                  aria-label="Next line"
+                  title="Next line"
+                  onClick={() => beside(1)}
+                >
+                  <Icon name="nextLine" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="round quiet"
+                  aria-label="Forward 5 seconds"
+                  title="Forward 5 seconds"
+                  onClick={() => seek(now() + 5)}
+                >
+                  <Icon name="forward5" />
+                </button>
+              )}
+            </div>
+            <div className="player-more">
+              <label className="volume" title="Volume">
+                <Icon name="sound" />
+                <input
+                  type="range"
+                  aria-label="Volume"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={settings.videoVolume}
+                  onChange={(e) => updateSettings({ videoVolume: Number(e.target.value) })}
+                />
+              </label>
+              <Speed
+                value={settings.videoRate}
+                onChange={(rate) => updateSettings({ videoRate: rate })}
+              />
+              {full && cues && (
+                <button
+                  type="button"
+                  className="round quiet"
+                  aria-label="Captions"
+                  aria-pressed={settings.captions}
+                  onClick={() => updateSettings({ captions: !settings.captions })}
+                >
+                  <Icon name="captions" />
+                </button>
+              )}
               <button
                 type="button"
                 className="round quiet"
-                aria-label="Next line"
-                onClick={() => beside(1)}
+                aria-label={full ? 'Leave full screen' : 'Full screen'}
+                onClick={() => {
+                  close(false)
+                  fill(!full)
+                }}
               >
-                <Icon name="next" />
+                <Icon name={full ? 'small' : 'full'} />
               </button>
-            )}
-            <input
-              type="range"
-              className="place"
-              aria-label="Position"
-              min={0}
-              max={length || 1}
-              step={0.1}
-              value={time}
-              onChange={(e) => seek(Number(e.target.value))}
-            />
-            <span className="time">
-              {clock(time)} / {clock(length)}
-            </span>
-            <input
-              type="range"
-              className="volume"
-              aria-label="Volume"
-              min={0}
-              max={1}
-              step={0.05}
-              value={settings.videoVolume}
-              onChange={(e) => updateSettings({ videoVolume: Number(e.target.value) })}
-            />
-            <select
-              aria-label="Speed"
-              value={settings.videoRate}
-              onChange={(e) => updateSettings({ videoRate: Number(e.target.value) })}
-            >
-              {[0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5].map((rate) => (
-                <option key={rate} value={rate}>
-                  {rate}×
-                </option>
-              ))}
-            </select>
-            {full && cues && (
-              <button
-                type="button"
-                className="round quiet"
-                aria-label="Captions"
-                aria-pressed={settings.captions}
-                onClick={() => updateSettings({ captions: !settings.captions })}
-              >
-                <Icon name="captions" />
-              </button>
-            )}
-            <button
-              type="button"
-              className="round quiet"
-              aria-label={full ? 'Leave full screen' : 'Full screen'}
-              onClick={() => {
-                close(false)
-                fill(!full)
-              }}
-            >
-              <Icon name={full ? 'small' : 'full'} />
-            </button>
+            </div>
           </section>
         )}
       </div>
@@ -579,28 +592,6 @@ function warnWhenSilent(el: HTMLVideoElement) {
   toast('No sound is playing. This video has none, or its sound is of a kind Dogear can’t play.')
 }
 
-const Line = memo(function Line(props: {
-  paragraph: Paragraph
-  vocabulary: Vocabulary
-  selection: Selection | null
-}) {
-  const { paragraph, vocabulary, selection } = props
-  return paragraph.sentences.map((sentence, i) => {
-    const mine = selection?.sentence === sentence.index
-    return (
-      <SentenceText
-        key={sentence.index}
-        sentence={sentence}
-        first={i === 0}
-        vocabulary={vocabulary}
-        from={mine ? selection.from : -1}
-        to={mine ? selection.to : -1}
-        reading={false}
-      />
-    )
-  })
-})
-
 function Transcript(props: {
   lesson: Lesson
   paragraphs: Paragraph[]
@@ -615,6 +606,7 @@ function Transcript(props: {
 }) {
   const { lesson, paragraphs, line } = props
   const { followCaptions, textSize } = useSettings()
+  const { readings } = useLook(lesson.lang)
   const list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -624,25 +616,38 @@ function Transcript(props: {
     row?.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'instant' })
   }, [followCaptions, line, props.still])
 
+  const choice = hasReadings(lesson.lang) && paragraphs.length > 0 && (
+    <>
+      <ReadingsChoice lang={lesson.lang}>Readings</ReadingsChoice>
+      {lesson.lang === 'ja' && readings !== 'none' && <SplitterDownload />}
+    </>
+  )
+
   if (paragraphs.length === 0 || !lesson.cues) {
     return (
       <div className="transcript" ref={list}>
+        <LessonTitle lesson={lesson} />
         <Untimed lesson={lesson} />
+        {choice && <div className="follow">{choice}</div>}
         {paragraphs.length > 0 && <Lines {...props} textSize={textSize} />}
       </div>
     )
   }
   return (
     <>
-      <label className="follow">
-        <input
-          type="checkbox"
-          checked={followCaptions}
-          onChange={(e) => updateSettings({ followCaptions: e.target.checked })}
-        />
-        Scroll with the video
-      </label>
+      <div className="follow">
+        <label>
+          <input
+            type="checkbox"
+            checked={followCaptions}
+            onChange={(e) => updateSettings({ followCaptions: e.target.checked })}
+          />
+          Scroll with the video
+        </label>
+        {choice}
+      </div>
       <div className="transcript" ref={list}>
+        <LessonTitle lesson={lesson} />
         <Lines {...props} textSize={textSize} />
       </div>
     </>

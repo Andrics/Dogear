@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useShown } from '../look'
 import { useSettings } from '../store'
 import { translate } from '../translate'
 import { Icon } from './Icon'
@@ -15,11 +16,12 @@ export function TranslationPanel(props: {
 }) {
   const [whole, setWhole] = useState(false)
   const [translated, setTranslated] = useState('')
+  const shown = useShown(props.lang)
   const text = whole ? props.line : props.text
   return (
     <aside className="panel" aria-label="Translation">
       <header className="panel-head">
-        <h2 lang={props.lang}>{text}</h2>
+        <h2 lang={props.lang}>{shown(text)}</h2>
         <button type="button" className="round quiet" aria-label="Close" onClick={props.onClose}>
           <Icon name="close" />
         </button>

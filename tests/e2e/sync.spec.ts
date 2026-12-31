@@ -130,6 +130,9 @@ async function connect(page: Page) {
 async function syncNow(page: Page) {
   await page.goto('/#/settings')
   await page.getByRole('button', { name: 'Sync now' }).click()
+  // The button only turns off a moment after the click, so it can't tell when the sync is done.
+  // Syncs take turns with this lock, so getting it means that the one just asked for is over.
+  await page.evaluate(() => navigator.locks.request('dogear-sync', () => {}))
   await expect(page.getByRole('button', { name: 'Sync now' })).toBeEnabled()
   await expect(page.getByRole('alert')).toHaveCount(0)
 }

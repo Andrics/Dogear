@@ -1,12 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
 import { Icon } from '../components/Icon'
+import { LevelFlair } from '../components/LevelFlair'
 import { Thumbnail } from '../components/Thumbnail'
 import { WithLesson } from '../components/WithLesson'
 import { COUNTS, useWordCounts } from '../components/WordCounts'
 import { db, type Lesson } from '../db'
+import { useDifficulty } from '../difficulty'
+import { DIFFICULTIES, type NoLevel } from '../lib/difficulty'
 import { language } from '../lib/languages'
 import { lessonPath, previewOf, progressOf } from '../lib/lesson'
+import { useShown } from '../look'
 import { useRecount } from '../splitter'
 import type { Vocabulary } from '../store'
 
@@ -19,9 +23,18 @@ export function LessonInfo({ id }: { id: string }) {
   )
 }
 
+const NO_LEVEL: Record<NoLevel, (name: string) => string> = {
+  language: (name) => `Dogear can't tell yet how hard ${name} texts are.`,
+  short: () => 'The text is too short to tell how hard it is.',
+  sentences: () => "Without full stops in the text, Dogear can't tell how hard it is.",
+}
+
 function Info({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Vocabulary }) {
   const { id, lang, text, vocab } = lesson
-  useRecount(useMemo(() => [lesson], [lesson]))
+  const only = useMemo(() => [lesson], [lesson])
+  useRecount(only)
+  const level = useDifficulty(only)(lesson)
+  const shown = useShown(lang)
   const counts = useWordCounts(lesson, vocabulary)
   const preview = useMemo(() => previewOf(text), [text])
   const more = useLiveQuery(async () => {
@@ -49,9 +62,9 @@ function Info({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Vocabulary }
         <a className="round quiet" href="#/library" aria-label="Back to the library">
           <Icon name="back" />
         </a>
-        <Thumbnail title={lesson.title} lang={lang} picture={more.picture} />
+        <Thumbnail title={shown(lesson.title)} lang={lang} picture={more.picture} />
         <div>
-          <h1 lang={lang}>{lesson.title}</h1>
+          <h1 lang={lang}>{shown(lesson.title)}</h1>
           <p className="hint">{facts.join(' · ')}</p>
         </div>
       </header>
@@ -83,11 +96,30 @@ function Info({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Vocabulary }
         </section>
       )}
 
+      {text && level && (
+        <section aria-label="Difficulty">
+          <h2>Difficulty</h2>
+          {typeof level === 'string' ? (
+            <p className="hint">{NO_LEVEL[level](language(lang).name)}</p>
+          ) : (
+            <>
+              <p>
+                <LevelFlair level={level} /> {DIFFICULTIES[level - 1]?.about}
+              </p>
+              <p className="hint">
+                Dogear's own estimate, from how common the words are and how long the sentences are.
+                It isn't an official level, and it can be one off.
+              </p>
+            </>
+          )}
+        </section>
+      )}
+
       {preview && (
         <section>
           <h2>Preview</h2>
           <p className="preview" lang={lang} dir={language(lang).rtl ? 'rtl' : 'ltr'}>
-            {preview}
+            {shown(preview)}
           </p>
         </section>
       )}

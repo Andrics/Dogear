@@ -1,6 +1,8 @@
-// Finds saved words in Japanese, where the same text can be split in more than one way: with the
-// downloaded word splitter 食べました is one word, and without it 食, べ, ま and した are four.
+// Finds saved words in Japanese and Chinese. In Chinese a word can be written with simplified or
+// traditional characters, and is the same word. In Japanese the same text can be split in more than
+// one way: with the downloaded word splitter 食べました is one word, and without it 食, べ, ま and した are four.
 // Whatever a word was saved as has to keep its colour when the splitting changes.
+import { foldHanzi } from './hanzi.ts'
 import { hasKanji } from './morphemes.ts'
 import { IGNORED, type Term } from './terms.ts'
 import { type PhraseMatch, roughWords, type Token } from './text.ts'
@@ -44,7 +46,40 @@ export class SavedJapanese extends Map<string, Term> {
     const main = pieces.filter(hasKanji)
     const saved = (main.length > 0 ? main : pieces).map((piece) => super.get(piece))
     if (!saved.every((term) => term !== undefined)) return undefined
-    return saved.reduce((least, term) => (stage(term) < stage(least) ? term : least))
+    return saved.reduce(leastKnown)
+  }
+}
+
+/** The least known one speaks for all of them. */
+const leastKnown = (a: Term, b: Term) => (stage(b) < stage(a) ? b : a)
+
+/**
+ * Saved words by their stored form, which also knows them in the other characters: whoever
+ * learned 学生 knows 學生. One that was saved as it's written in the text comes first.
+ */
+export class SavedChinese extends Map<string, Term> {
+  private readonly folded = new Map<string, Term>()
+  private readonly found = new Map<string, Term | undefined>()
+
+  constructor(terms: Term[]) {
+    super()
+    for (const term of terms) {
+      if (term.parts.length === 1) super.set(term.parts[0] as string, term)
+      const key = foldHanzi(lettersOf(term))
+      const there = this.folded.get(key)
+      this.folded.set(key, there ? leastKnown(there, term) : term)
+    }
+  }
+
+  override get(norm: string): Term | undefined {
+    const own = super.get(norm)
+    if (own) return own
+    if (!this.found.has(norm)) this.found.set(norm, this.folded.get(foldHanzi(norm)))
+    return this.found.get(norm)
+  }
+
+  override has(norm: string): boolean {
+    return this.get(norm) !== undefined
   }
 }
 
@@ -56,7 +91,7 @@ export function savedParts(
   parts: string[],
   saved: { words: Map<string, Term>; phrases: unknown },
 ): string[] {
-  if (!(saved.phrases instanceof JapaneseRuns)) return parts
+  if (!(saved.phrases instanceof SavedRuns)) return parts
   const [only] = parts
   const term =
     parts.length === 1 && only ? saved.words.get(only) : saved.phrases.get(parts.join(''))
@@ -64,13 +99,16 @@ export function savedParts(
 }
 
 /** Saved words and phrases by their letters, wherever the words in the text begin and end. */
-export class JapaneseRuns {
+export class SavedRuns {
   private readonly letters = new Map<string, Term>()
   private longest = 0
+  /** Makes the ways to write a word the same, always with as many letters. */
+  private readonly fold: (letters: string) => string
 
-  constructor(terms: Term[]) {
+  constructor(terms: Term[], fold = (letters: string) => letters) {
+    this.fold = fold
     for (const term of terms) {
-      const letters = lettersOf(term)
+      const letters = fold(lettersOf(term))
       // One that was saved as a single word comes first.
       if (this.letters.get(letters)?.parts.length === 1) continue
       this.letters.set(letters, term)
@@ -79,7 +117,7 @@ export class JapaneseRuns {
   }
 
   get(letters: string): Term | undefined {
-    return this.letters.get(letters)
+    return this.letters.get(this.fold(letters))
   }
 
   /** The longest one wins at each word, and they never overlap. */
@@ -95,7 +133,7 @@ export class JapaneseRuns {
           break
         }
         letters += norm
-        const phrase = this.letters.get(letters)
+        const phrase = this.get(letters)
         // はな is a word, but は and な next to each other are hardly ever that word.
         const chance = i > start && phrase?.parts.length === 1 && letters.length < 4
         if (phrase && !(chance && !hasKanji(letters))) best = { start, end: i + 1, phrase }

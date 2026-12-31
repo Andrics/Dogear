@@ -4,6 +4,7 @@ import { setBackHandler } from '../back'
 import { Icon } from '../components/Icon'
 import { chooseAudio } from '../components/MediaField'
 import { toast, toastError } from '../components/Toast'
+import { Track } from '../components/Track'
 import { Missing, useOpened } from '../components/VideoSource'
 import { useStoredVideo } from '../components/VideoSync'
 import { WithLesson } from '../components/WithLesson'
@@ -11,6 +12,7 @@ import { db, type Lesson, type Video } from '../db'
 import { clock } from '../lib/cues'
 import { markOf } from '../lib/edition'
 import { language } from '../lib/languages'
+import { fileName } from '../lib/lesson'
 import {
   addAt,
   endAt,
@@ -231,7 +233,7 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
 
   const exportFile = async () => {
     if (timed === 0) throw new Error('No line is timed yet.')
-    const name = lesson.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'subtitles'
+    const name = fileName(lesson.title) || 'subtitles'
     await saveFile(`${name}.${lang}.srt`, toSrt(lines), 'application/x-subrip')
     const left = lines.length - timed
     if (left > 0) toast(`Saved without ${left} ${left === 1 ? 'line' : 'lines'} not timed yet`)
@@ -314,7 +316,7 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
           <section className="controls" aria-label="Player controls">
             <button
               type="button"
-              className="round primary"
+              className="leaf"
               aria-label={playing ? 'Pause' : 'Play'}
               onClick={toggle}
             >
@@ -326,16 +328,7 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
             <button type="button" aria-label="Forward 2 seconds" onClick={() => seek(now() + 2)}>
               +2
             </button>
-            <input
-              type="range"
-              className="place"
-              aria-label="Position"
-              min={0}
-              max={length || 1}
-              step={0.1}
-              value={time}
-              onChange={(e) => seek(Number(e.target.value))}
-            />
+            <Track time={time} length={length} onSeek={seek} />
             <span className="time">
               {clock(time)} / {clock(length)}
             </span>

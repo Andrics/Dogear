@@ -17,5 +17,15 @@
     "isolatedModules": true,
     "types": ["vite/client", "vite-plugin-pwa/client", "node"]
   },
-  "include": ["src", "tests", "desktop", "dictionaries", "stories", "updates", "*.config.ts"]
+  "include": [
+    "src",
+    "tests",
+    "desktop",
+    "dictionaries",
+    "stories",
+    "levels",
+    "updates",
+    "*.config.ts"
+  ],
+  "exclude": ["desktop/built"]
 }

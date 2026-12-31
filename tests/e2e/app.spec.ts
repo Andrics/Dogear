@@ -105,9 +105,10 @@ test('reviews an imported word list until nothing is due', async ({ page }) => {
     .getByRole('navigation')
     .getByRole('link', { name: /Review/ })
     .click()
+  await page.getByRole('button', { name: 'Start reviewing' }).click()
   for (const left of [2, 1]) {
     await expect(page.getByText(`${left} to go`)).toBeVisible()
-    await page.getByRole('button', { name: 'Show meaning' }).click()
+    await page.getByRole('button', { name: 'Show answer' }).click()
     await page.getByRole('button', { name: /Knew it/ }).click()
   }
   await expect(page.getByRole('heading', { name: '2 reviewed' })).toBeVisible()
@@ -127,7 +128,8 @@ test('looks a word up in a review when it was saved without a meaning', async ({
   await page.goto('/#/review')
   // There is nothing to go by for typing it, so it's shown instead.
   await page.getByLabel('How to review').selectOption('type')
-  await page.getByRole('button', { name: 'Show meaning' }).click()
+  await page.getByRole('button', { name: 'Start reviewing' }).click()
+  await page.getByRole('button', { name: 'Show answer' }).click()
   await expect(page.locator('.card-meaning')).toHaveText('No meaning saved yet')
   await page.getByRole('button', { name: 'market', exact: true }).click()
   await expect(page.locator('.card-meaning')).toHaveText('market')
@@ -208,6 +210,7 @@ test('reads the lesson aloud, one sentence at a time, until paused', async ({ pa
   await begin(page)
   await openStory(page)
   await page.getByRole('button', { name: 'Listen' }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.locator('.reading')).toHaveText(/^Todos los sábados/)
   await finish()
   await expect(page.locator('.reading')).toHaveText(/^No necesita nada/)
@@ -233,12 +236,14 @@ test('follows a recording with the subtitles', async ({ page }) => {
     buffer: wav(10),
   })
   await page.getByRole('button', { name: 'Add and read' }).click()
-  await expect(page.getByText('0:00 / 0:10')).toBeAttached()
-  await page.getByRole('button', { name: 'Play' }).click()
+  await page.getByRole('button', { name: 'Listen' }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.locator('.reading')).toHaveText('Buenos días.')
   await page.getByRole('button', { name: 'Forward 5 seconds' }).click()
   await expect(page.locator('.reading')).toHaveText('Hasta luego.')
-  await expect(page.getByText('0:07 / 0:10')).toBeAttached()
+  await expect
+    .poll(() => page.locator('audio').evaluate((el: HTMLAudioElement) => el.currentTime))
+    .toBeGreaterThan(7)
   await page.goto('/#/stats')
   await expect(page.getByRole('listitem').filter({ hasText: 'Listening' })).toContainText('<1 min')
 })

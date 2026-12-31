@@ -21,6 +21,11 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // Only for the library that the YouTube downloader uses, which isn't anywhere else.
+        maven {
+            url = 'https://jitpack.io'
+            content { includeGroup 'com.github.TeamNewPipe' }
+        }
     }
 }
 

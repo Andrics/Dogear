@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
-import { addPicture, begin, choose, STORY, wav, word } from './helpers'
+import { addPicture, audioMode, begin, choose, STORY, wav, word } from './helpers'
 
 const clip = 'tests/fixtures/clip.webm'
 const srt = (...lines: string[]) =>
@@ -64,7 +64,23 @@ test('replaces a text and keeps the words, and undoes it', async ({ page }, info
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.locator('.text')).toContainText('El perro come.')
   await expect(word(page, 'gato')).toHaveClass(/s1/)
+  await audioMode(page)
   await expect(page.getByLabel('Edit subtitles')).toBeVisible()
+})
+
+test('saves the audio as a file', async ({ page }) => {
+  await lesson(page)
+  await page.goto('/#/library')
+  await page.getByLabel('Options for Cuento').click()
+  const waiting = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save audio as a file' }).click()
+  const file = await waiting
+  expect(file.suggestedFilename()).toBe('Cuento.wav')
+  expect(readFileSync(await file.path()).equals(wav(4))).toBe(true)
+  // A lesson without audio has nothing to save.
+  await page.getByLabel('Options for La página doblada').click()
+  await expect(page.getByRole('button', { name: 'Add audio' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save audio as a file' })).toHaveCount(0)
 })
 
 test('replaces the audio and keeps the timing, or not', async ({ page }, info) => {
@@ -84,8 +100,8 @@ test('replaces the audio and keeps the timing, or not', async ({ page }, info) =
   await page.screenshot({ path: info.outputPath('audio.png'), fullPage: true })
   await saveIt(page)
   await page.getByRole('link', { name: 'Cuento' }).click()
-  // A phone has no room for it, so it's only there.
-  await expect(page.getByText('/ 0:01')).toBeAttached()
+  await audioMode(page)
+  await expect(page.getByText('/ 0:01')).toBeVisible()
   await expect(page.getByLabel('Edit subtitles')).toBeVisible()
 
   await edit(page)
@@ -97,8 +113,8 @@ test('replaces the audio and keeps the timing, or not', async ({ page }, info) =
   await keep.uncheck()
   await saveIt(page)
   await page.getByRole('link', { name: 'Cuento' }).click()
-  // A phone has no room for it, so it's only there.
-  await expect(page.getByText('/ 0:02')).toBeAttached()
+  await audioMode(page)
+  await expect(page.getByText('/ 0:02')).toBeVisible()
   await expect(page.locator('.text')).toContainText('El gato duerme.')
   await expect(page.getByLabel('Make subtitles')).toBeVisible()
 })

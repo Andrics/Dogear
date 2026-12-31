@@ -15,7 +15,9 @@ import {
   tidy,
 } from '../../desktop/update-file.js'
 import { version } from '../../package.json'
-import { describeRelease, readChangelog } from '../../updates/describe'
+import { BUILT, describeRelease, fileNames, readChangelog } from '../../updates/describe'
+import { badge } from '../../updates/downloads'
+import { setLinks } from '../../updates/links'
 
 const news = [{ version: '1.10.0', changes: ['Something new'] }]
 let released: string
@@ -25,8 +27,8 @@ let offer: Offer
 beforeEach(() => {
   released = mkdtempSync(join(tmpdir(), 'dogear-released-'))
   folder = join(released, 'downloaded')
-  writeFileSync(join(released, 'Dogear-Setup.exe'), 'the installer')
-  writeFileSync(join(released, 'Dogear.apk'), 'the app')
+  writeFileSync(join(released, BUILT.windows), 'the installer')
+  writeFileSync(join(released, BUILT.android), 'the app')
   offer = readOffer(describeRelease('1.10.0', released, news))
 })
 afterEach(() => rmSync(released, { recursive: true, force: true }))
@@ -51,7 +53,7 @@ describe('finding an update', () => {
     expect(await findUpdate('1.9.0', fetch)).toEqual({
       version: '1.10.0',
       changelog: news,
-      file: 'Dogear-Setup.exe',
+      file: 'Dogear-1.10.0-Windows-Setup.exe',
       size: 13,
       sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
     })
@@ -79,7 +81,9 @@ describe('downloading an update', () => {
     const fetch = answering('the installer')
     const { done, onProgress } = get(fetch)
     const path = await done
-    expect(fetch.mock.calls[0]?.[0]).toBe(`${RELEASES}download/v1.10.0/Dogear-Setup.exe`)
+    expect(fetch.mock.calls[0]?.[0]).toBe(
+      `${RELEASES}download/v1.10.0/Dogear-1.10.0-Windows-Setup.exe`,
+    )
     expect(readFileSync(path, 'utf8')).toBe('the installer')
     expect(onProgress).toHaveBeenLastCalledWith(13)
     expect(await isIntact(path, offer)).toBe(true)
@@ -129,5 +133,39 @@ describe('what is new', () => {
     expect(() => describeRelease('1.11.0', released, news)).toThrow('what is new in 1.11.0')
     expect(() => readChangelog('# Title\n\n## 1.0.0\n\n## 0.9.0\n\n- Something')).toThrow()
     expect(() => readChangelog('# Title\n\n## 1.0.0\n\nSomething')).toThrow()
+  })
+})
+
+describe('the files of a release', () => {
+  it('have names that every version since 0.6.0 accepts', () => {
+    // These are the rules in the apps that are already out, so they can't be changed here.
+    const { windows, android } = describeRelease('1.10.0', released, news)
+    expect(windows.file).toMatch(/^\w[\w.-]*\.exe$/)
+    expect(android.file).toMatch(/^\w[\w.-]*\.apk$/)
+  })
+
+  it('are what the readme and the guide link to', () => {
+    const { windows, android } = fileNames('1.10.0')
+    for (const page of ['README.md', 'docs/guide.md']) {
+      const links = setLinks(readFileSync(page, 'utf8'), '1.9.0')
+      const text = setLinks(links, '1.10.0')
+      expect(text).toContain(`(${RELEASES}download/v1.10.0/${windows})`)
+      expect(text).toContain(`(${RELEASES}download/v1.10.0/${android})`)
+      expect(text).not.toMatch(/latest\/download|1\.9\.0/)
+    }
+    expect(() => setLinks('No links', '1.10.0')).toThrow('missing')
+  })
+
+  it('are counted together over all versions', () => {
+    const old = { assets: [{ name: 'Dogear-Setup.exe', download_count: 1200 }] }
+    const newer = {
+      assets: [
+        { name: fileNames('1.10.0').windows, download_count: 34 },
+        { name: fileNames('1.10.0').android, download_count: 5 },
+        { name: 'update.json', download_count: 900 },
+      ],
+    }
+    expect(badge([old, newer], 'Windows downloads', '.exe').message).toBe('1,234')
+    expect(badge([old, newer], 'Android downloads', '.apk').message).toBe('5')
   })
 })

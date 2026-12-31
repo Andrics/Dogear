@@ -136,8 +136,10 @@ test('makes subtitles for a recording, found from the library', async ({ page })
 
   // The reader follows the recording with them.
   await page.getByRole('link', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Listen' }).click()
   await page.getByRole('button', { name: 'Forward 5 seconds' }).click()
   await expect(page.locator('.reading')).toHaveText('Hasta luego.')
+  await page.getByRole('button', { name: 'Reader options' }).click()
   await page.getByRole('link', { name: 'Edit subtitles' }).click()
   await expect(lines(page)).toHaveCount(2)
 
@@ -160,6 +162,18 @@ test('adds a recording without text, and types its lines', async ({ page }) => {
   await page.getByLabel('Text of the line').fill('Hola amigo.')
   await page.getByRole('link', { name: 'Done' }).click()
   await expect(page.locator('.text')).toContainText('Hola amigo.')
+})
+
+test('offers the subtitle maker when adding something, but not when editing', async ({ page }) => {
+  await begin(page)
+  await page.getByRole('link', { name: 'Add something' }).click()
+  await page.getByRole('link', { name: /^Make subtitles/ }).click()
+  await expect(page.getByRole('heading', { name: 'Make subtitles' })).toBeVisible()
+  await page.goto('/#/library')
+  await page.getByLabel('Options for La página doblada').click()
+  await page.getByRole('button', { name: 'Edit or replace' }).click()
+  await expect(page.getByRole('heading', { name: 'Edit lesson' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Make subtitles/ })).toBeHidden()
 })
 
 test('asks for audio or a video when a lesson has neither', async ({ page }) => {

@@ -21,6 +21,7 @@ import { Stories } from './views/Stories'
 import { Subtitles } from './views/Subtitles'
 import { Watch } from './views/Watch'
 import { Words } from './views/Words'
+import { YouTube } from './youtube/YouTube'
 
 const TABS = [
   { path: 'library', name: 'Library', icon: 'library' },
@@ -67,6 +68,8 @@ export function App() {
         <PictureEditor id={id} />
       ) : view === 'import' ? (
         <Import key={lang} />
+      ) : view === 'youtube' ? (
+        <YouTube key={lang} />
       ) : view === 'stories' ? (
         <Stories key={lang} />
       ) : view === 'review' ? (

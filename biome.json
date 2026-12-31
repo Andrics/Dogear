@@ -5,7 +5,14 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!android", "!package-lock.json", "!tests/fixtures", "!**/*.md"]
+    "includes": [
+      "**",
+      "!android",
+      "!package-lock.json",
+      "!tests/fixtures",
+      "!src/lib/taiwan.ts",
+      "!**/*.md"
+    ]
   },
   "formatter": {
     "indentStyle": "space",

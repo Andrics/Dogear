@@ -7,6 +7,7 @@ import { listenForDeepL } from './deepl.js'
 import { listenForNotifications, notify } from './notifications.js'
 import { startedFor } from './reminders.js'
 import { listenForUpdates } from './updates.js'
+import { listenForYouTube, serveDownload } from './youtube/index.js'
 
 const files = fileURLToPath(new URL('../dist/', import.meta.url))
 
@@ -14,7 +15,10 @@ const files = fileURLToPath(new URL('../dist/', import.meta.url))
 const home = 'app://dogear/'
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  {
+    scheme: 'app',
+    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
+  },
 ])
 
 /** @type {BrowserWindow | undefined} */
@@ -30,6 +34,8 @@ function serve(request) {
   const { host, pathname } = new URL(request.url)
   const file = join(files, pathname === '/' ? 'index.html' : decodeURIComponent(pathname))
   const inside = relative(files, file)
+  const download = host === 'dogear' && serveDownload(request)
+  if (download) return download
   if (host !== 'dogear' || inside.startsWith('..') || isAbsolute(inside)) {
     return new Response('Not found', { status: 404 })
   }
@@ -115,6 +121,7 @@ if (!app.requestSingleInstanceLock()) {
     protocol.handle('app', serve)
     listenForDeepL(home)
     listenForUpdates(home)
+    listenForYouTube(home)
     listenForNotifications(home, {
       show: showWindow,
       tell: () => window?.webContents.send('notifications:click'),
