@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { DownloadProgress } from '../components/DownloadProgress'
+import { Icon } from '../components/Icon'
 import type { Lesson } from '../db'
 import { megabytes } from '../dictionaries'
 import { clock } from '../lib/cues'
@@ -12,6 +13,10 @@ import { ask, canListen, type Info } from './native'
 export function Automatic(props: {
   lesson: Lesson
   hasText: boolean
+  /** Whether anything is left to do. Otherwise it only shows when it is asked for. */
+  needed: boolean
+  /** How often it was asked for, which opens it. */
+  asked: number
   onStart: () => Promise<void>
 }) {
   const { lesson, hasText } = props
@@ -32,7 +37,7 @@ export function Automatic(props: {
   if (!canListen) return null
   if (!idle) {
     return (
-      <section className="automatic" aria-label="Automatic subtitles">
+      <section className="automatic running" aria-label="Automatic subtitles">
         {job.lessonId === lesson.id ? (
           <Running job={job} />
         ) : (
@@ -42,6 +47,8 @@ export function Automatic(props: {
     )
   }
   if (!info) return null
+  const trouble = !!job.problem || !!stopped
+  if (!props.needed && !props.asked && !trouble) return null
 
   const models = modelsFor(lesson.lang, info.memory)
   // The one that was too much last time isn't suggested again.
@@ -56,8 +63,11 @@ export function Automatic(props: {
 
   return (
     <section className="automatic" aria-label="Automatic subtitles">
-      <details open={!hasText || !!job.problem || !!stopped}>
-        <summary>Let Dogear do it</summary>
+      <details key={props.asked} open={!hasText || trouble || props.asked > 0}>
+        <summary className="button soft">
+          <Icon name="headphones" />
+          Let Dogear do it
+        </summary>
         <p className="hint">
           {hasText
             ? 'Dogear can listen and find when each line is spoken. '
