@@ -192,9 +192,11 @@ export function Settings() {
           <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. The Japanese
           word splitter is <a href="https://github.com/lindera/lindera">Lindera</a>, with the IPADIC
           dictionary by the Nara Institute of Science and Technology (
-          <a href="https://andrics.github.io/Dogear/ipadic-notice.txt">its notice</a>). Translations
-          come from <a href="https://mymemory.translated.net">MyMemory</a>, or from DeepL with your
-          own key.
+          <a href="https://andrics.github.io/Dogear/ipadic-notice.txt">its notice</a>). Pitch
+          accents come from <a href="https://clrd.ninjal.ac.jp/unidic/en/">UniDic</a> by the UniDic
+          Consortium (<a href="https://andrics.github.io/Dogear/unidic-notice.txt">its notice</a>).
+          Translations come from <a href="https://mymemory.translated.net">MyMemory</a>, or from
+          DeepL with your own key.
         </p>
         <p className="hint">
           The easy stories come from{' '}

@@ -46,14 +46,21 @@ export interface Catalog {
   dictionaries: CatalogEntry[]
   /** What splits a language into words, for the ones that need it. */
   splitters?: PackEntry[]
+  /** How the pitch of words moves. In the same kind of file, with other things in it. */
+  accents?: CatalogEntry[]
 }
 
 const BLOCK_CHARACTERS = 48_000
 
 /** Text order that is the same everywhere, unlike alphabetical order. */
-const byKey = (a: StoredEntry, b: StoredEntry) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)
+const byKey = (a: [string, ...unknown[]], b: [string, ...unknown[]]) =>
+  a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0
 
-export function packDictionary(lang: string, words: number, entries: StoredEntry[]): Uint8Array {
+export function packDictionary<Item = StoredItem>(
+  lang: string,
+  words: number,
+  entries: [key: string, ...items: Item[]][],
+): Uint8Array {
   const encoder = new TextEncoder()
   const blocks: [string, number][] = []
   const packed: Uint8Array[] = []
@@ -109,8 +116,10 @@ export function openDictionary(file: Uint8Array): {
   return { header, blocks }
 }
 
-export function unpackBlock(block: Uint8Array): Map<string, StoredItem[]> {
-  const entries: StoredEntry[] = JSON.parse(new TextDecoder().decode(inflateSync(block)))
+export function unpackBlock<Item = StoredItem>(block: Uint8Array): Map<string, Item[]> {
+  const entries: [key: string, ...items: Item[]][] = JSON.parse(
+    new TextDecoder().decode(inflateSync(block)),
+  )
   return new Map(entries.map(([key, ...items]) => [key, items]))
 }
 

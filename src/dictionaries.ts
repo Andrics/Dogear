@@ -1,7 +1,16 @@
 // Dictionaries people download inside the app: getting them, keeping them, and reading them.
+import type { Table } from 'dexie'
 import { useSyncExternalStore } from 'react'
-import { db } from './db'
-import { blockFor, type Catalog, FORMAT, openDictionary, unpackBlock } from './lib/dictfile'
+import { db, type StoredDictionary } from './db'
+import {
+  blockFor,
+  type Catalog,
+  type CatalogEntry,
+  FORMAT,
+  openDictionary,
+  type StoredItem,
+  unpackBlock,
+} from './lib/dictfile'
 import type { Entry } from './lib/dictionary'
 import { language } from './lib/languages'
 import { lookUpOffline } from './lib/offline'
@@ -149,18 +158,23 @@ export function downloadDictionary(lang: string): Promise<boolean> {
     const { dictionaries } = await getCatalog(signal)
     const offer = dictionaries.find((d) => d.lang === lang)
     if (!offer) throw new Error(`There is no ${language(lang).name} dictionary yet.`)
-    const { header, blocks } = openDictionary(await fetchOffer(offer, signal, show))
-    await db.transaction('rw', db.dictionaries, db.dictionaryBlocks, async () => {
-      await db.dictionaryBlocks.where('lang').equals(lang).delete()
-      await db.dictionaryBlocks.bulkAdd(blocks.map((data, n) => ({ lang, n, data })))
-      await db.dictionaries.put({
-        lang,
-        file: offer.file,
-        size: offer.size,
-        words: offer.words,
-        firstKeys: header.blocks.map(([key]) => key),
-      })
-    })
+    await keep(lang, db.dictionaries, offer, await fetchOffer(offer, signal, show))
+  })
+}
+
+/** Stores a file in blocks under `id`, and what is known about it in `table`. */
+export async function keep(
+  id: string,
+  table: Table<StoredDictionary, string>,
+  { lang, file, size, words }: CatalogEntry,
+  data: Uint8Array,
+) {
+  const { header, blocks } = openDictionary(data)
+  const firstKeys = header.blocks.map(([key]) => key)
+  await db.transaction('rw', table, db.dictionaryBlocks, async () => {
+    await db.dictionaryBlocks.where('lang').equals(id).delete()
+    await db.dictionaryBlocks.bulkAdd(blocks.map((data, n) => ({ lang: id, n, data })))
+    await table.put({ lang, file, size, words, firstKeys })
   })
 }
 
@@ -169,15 +183,41 @@ export function cancelDownload(id: string) {
 }
 
 export async function removeDictionary(lang: string) {
-  await db.transaction('rw', db.dictionaries, db.dictionaryBlocks, async () => {
-    await db.dictionaries.delete(lang)
-    await db.dictionaryBlocks.where('lang').equals(lang).delete()
+  await letGo(lang, db.dictionaries, lang)
+}
+
+export async function letGo(id: string, table: Table<StoredDictionary, string>, lang: string) {
+  await db.transaction('rw', table, db.dictionaryBlocks, async () => {
+    await table.delete(lang)
+    await db.dictionaryBlocks.where('lang').equals(id).delete()
   })
 }
 
 /** Blocks that were just used, unpacked. One lookup tends to need the same few again. */
-const unpacked = new Map<string, ReturnType<typeof unpackBlock>>()
+const unpacked = new Map<string, Map<string, unknown[]>>()
 const KEEP = 12
+
+/** Reads what a stored file has under a key. */
+export function readerOf<Item = StoredItem>(id: string, { file, firstKeys }: StoredDictionary) {
+  return async (key: string): Promise<Item[] | undefined> => {
+    const n = blockFor(key, firstKeys)
+    if (n < 0) return undefined
+    const name = `${file}/${n}`
+    let block = unpacked.get(name)
+    if (!block) {
+      const stored = await db.dictionaryBlocks.get([id, n])
+      if (!stored) return undefined
+      block = unpackBlock<unknown>(stored.data)
+    }
+    unpacked.delete(name)
+    unpacked.set(name, block)
+    for (const oldest of unpacked.keys()) {
+      if (unpacked.size <= KEEP) break
+      unpacked.delete(oldest)
+    }
+    return block.get(key) as Item[] | undefined
+  }
+}
 
 /** Looks a word up in the downloaded dictionary. Null when there is none for the language. */
 export async function lookUpOnDevice(
@@ -187,25 +227,7 @@ export async function lookUpOnDevice(
 ): Promise<Entry[] | null> {
   const dictionary = await db.dictionaries.get(lang)
   if (!dictionary) return null
-  const read = async (key: string) => {
-    const n = blockFor(key, dictionary.firstKeys)
-    if (n < 0) return undefined
-    const id = `${dictionary.file}/${n}`
-    let block = unpacked.get(id)
-    if (!block) {
-      const stored = await db.dictionaryBlocks.get([lang, n])
-      if (!stored) return undefined
-      block = unpackBlock(stored.data)
-    }
-    unpacked.delete(id)
-    unpacked.set(id, block)
-    for (const oldest of unpacked.keys()) {
-      if (unpacked.size <= KEEP) break
-      unpacked.delete(oldest)
-    }
-    return block.get(key)
-  }
-  return lookUpOffline(text, after, lang, read)
+  return lookUpOffline(text, after, lang, readerOf(lang, dictionary))
 }
 
 export const megabytes = (bytes: number) =>

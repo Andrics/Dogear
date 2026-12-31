@@ -3,8 +3,8 @@
 //
 //   node dictionaries/build.ts <folder with the originals> <folder for the results>
 //
-// The originals are jmdict.json, cedict.txt, raw-wiktextract-data.jsonl.gz and the folder
-// lindera-ipadic. See
+// The originals are jmdict.json, cedict.txt, raw-wiktextract-data.jsonl.gz and the folders
+// lindera-ipadic and unidic. See
 // .github/workflows/dictionaries.yml for where they come from.
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -29,6 +29,7 @@ import {
 } from '../src/lib/dictfile.ts'
 import { LANGUAGES } from '../src/lib/languages.ts'
 import { lookUpOffline } from '../src/lib/offline.ts'
+import { buildAccents } from './accents.ts'
 import { CHECKS } from './checks.ts'
 import { Collection } from './collection.ts'
 import {
@@ -76,8 +77,9 @@ const japanese = new Collection('ja')
 readJMdict(JSON.parse(readFileSync(join(from, 'jmdict.json'), 'utf8')), japanese)
 await finish(japanese)
 
-// It comes first after the dictionary, so that a problem shows before the long part.
+// They come first after the dictionary, so that a problem shows before the long part.
 const splitters = [await buildSplitter(join(from, 'lindera-ipadic'), to, problems)]
+const accents = [await buildAccents(join(from, 'unidic'), to, problems)]
 
 const chinese = new Collection('zh')
 readCedict(readFileSync(join(from, 'cedict.txt'), 'utf8'), chinese)
@@ -136,6 +138,6 @@ rmSync(parts, { recursive: true })
 
 const total = catalog.reduce((n, d) => n + d.size, 0)
 console.log(`All together ${(total / 1e6).toFixed(0)} MB`)
-const offers: Catalog = { format: FORMAT, dictionaries: catalog, splitters }
+const offers: Catalog = { format: FORMAT, dictionaries: catalog, splitters, accents }
 writeFileSync(join(to, 'catalog.json'), JSON.stringify(offers))
 if (problems.length > 0) throw new Error(`Not good enough to publish:\n${problems.join('\n')}`)

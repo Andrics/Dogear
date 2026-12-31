@@ -1,4 +1,5 @@
 import { type Settings, updateSettings, useSettings } from '../store'
+import { AccentsOffer } from './AccentsDownload'
 import { SplitterDownload } from './SplitterDownload'
 
 /** How the reader looks and behaves. Each option is one row. */
@@ -43,6 +44,7 @@ export function ReaderOptions({ lang }: { lang: string }) {
             </select>
           </label>
           {readings !== 'none' && <SplitterDownload />}
+          <AccentsOffer />
         </>
       )}
       <label className="setting">
