@@ -4,6 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { app, BrowserWindow, Menu, nativeTheme, net, protocol, session, shell } from 'electron'
 import { listenForDeepL } from './deepl.js'
+import { listenForListening } from './listening/index.js'
 import { listenForNotifications, notify } from './notifications.js'
 import { startedFor } from './reminders.js'
 import { listenForUpdates } from './updates.js'
@@ -122,6 +123,7 @@ if (!app.requestSingleInstanceLock()) {
     listenForDeepL(home)
     listenForUpdates(home)
     listenForYouTube(home)
+    listenForListening(home)
     listenForNotifications(home, {
       show: showWindow,
       tell: () => window?.webContents.send('notifications:click'),

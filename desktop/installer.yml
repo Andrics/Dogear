@@ -9,6 +9,8 @@ files:
   - dist/**
   - desktop/*.{js,cjs}
   - desktop/youtube/*.js
+  - desktop/listening/*.js
+  - src/listening/data/models.json
   - desktop/built/*.js
   - package.json
   - LICENSE

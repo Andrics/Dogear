@@ -44,6 +44,23 @@ contextBridge.exposeInMainWorld('dogearYouTube', {
   },
 })
 
+contextBridge.exposeInMainWorld('dogearListening', {
+  async run(
+    /** @type {string} */ action,
+    /** @type {object} */ what,
+    /** @type {((progress: object) => void) | undefined} */ onProgress,
+  ) {
+    const listen = (/** @type {unknown} */ _event, /** @type {object} */ progress) =>
+      onProgress?.(progress)
+    ipcRenderer.on('listening:progress', listen)
+    try {
+      return await ipcRenderer.invoke(`listening:${action}`, what)
+    } finally {
+      ipcRenderer.off('listening:progress', listen)
+    }
+  },
+})
+
 contextBridge.exposeInMainWorld('dogearNotifications', {
   set: (/** @type {object} */ plan) => ipcRenderer.invoke('notifications:set', plan),
   example: () => ipcRenderer.invoke('notifications:example'),

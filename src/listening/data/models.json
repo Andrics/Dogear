@@ -1,0 +1,169 @@
+{
+  "engines": {
+    "win32-x64": {
+      "name": "sherpa-onnx-2.0.4",
+      "library": "sherpa-onnx.node",
+      "files": [
+        {
+          "name": "engine.tgz",
+          "url": "https://registry.npmjs.org/sherpa-onnx-win-x64/-/sherpa-onnx-win-x64-2.0.4.tgz",
+          "size": 9321134,
+          "sha256": "c06fd841b2b3c62b2c4f31b47a5262c4924d30872c2f4b6ba415f8cc40e44cee",
+          "unpack": [
+            "sherpa-onnx.node",
+            "sherpa-onnx-c-api.dll",
+            "onnxruntime.dll",
+            "onnxruntime_providers_shared.dll"
+          ]
+        }
+      ]
+    },
+    "linux-x64": {
+      "name": "sherpa-onnx-2.0.4",
+      "library": "sherpa-onnx.node",
+      "files": [
+        {
+          "name": "engine.tgz",
+          "url": "https://registry.npmjs.org/sherpa-onnx-linux-x64/-/sherpa-onnx-linux-x64-2.0.4.tgz",
+          "size": 11957555,
+          "sha256": "12ea991d3532b9f0780071e52d706ff744b3badacd54600652ea667e9a98c7ab",
+          "unpack": ["sherpa-onnx.node", "libsherpa-onnx-c-api.so", "libonnxruntime.so"]
+        }
+      ]
+    },
+    "android-arm64-v8a": {
+      "name": "sherpa-onnx-2.0.4",
+      "files": [
+        {
+          "name": "libsherpa-onnx-jni.so",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-static-link-onnxruntime-2.0.4.aar",
+          "from": 245923,
+          "size": 9816132,
+          "sha256": "a19157c64f75085e4074e2b7f3dcbb6600fb1267d461773975c18f179a9b80a8",
+          "inflated": {
+            "size": 26528000,
+            "sha256": "98d8000a40d5593fe0d1d9f513d6ef383c10a912a000a2158fd0869058d981bd"
+          }
+        }
+      ]
+    },
+    "android-armeabi-v7a": {
+      "name": "sherpa-onnx-2.0.4",
+      "files": [
+        {
+          "name": "libsherpa-onnx-jni.so",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-static-link-onnxruntime-2.0.4.aar",
+          "from": 10062170,
+          "size": 8834738,
+          "sha256": "e2cb023002c06192cb7b1106e427c27866cc366a080ba3e60e26e3236c2b5a34",
+          "inflated": {
+            "size": 18062344,
+            "sha256": "b0a7362fcb2b2f79a039ec2a772d15de560ba164012d9a550352864b3e1cea5f"
+          }
+        }
+      ]
+    },
+    "android-x86_64": {
+      "name": "sherpa-onnx-2.0.4",
+      "files": [
+        {
+          "name": "libsherpa-onnx-jni.so",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-static-link-onnxruntime-2.0.4.aar",
+          "from": 31172020,
+          "size": 10903405,
+          "sha256": "965d3cf9f2528fa2b38ed7a797411b75c6d9926f36645211766ff4b557a641c2",
+          "inflated": {
+            "size": 29830352,
+            "sha256": "65f8f33f2631888a35a740fed1fb7f1ef561eca5e40288d0fcc799f77be91a61"
+          }
+        }
+      ]
+    }
+  },
+  "voice": {
+    "name": "silero_vad.int8.onnx",
+    "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.int8.onnx",
+    "size": 212860,
+    "sha256": "c36d490aff5ab924ca6c7aeec4d8f6bd3d22db6fa17611b9c5b17eae58ac3a20"
+  },
+  "models": {
+    "parakeet": {
+      "name": "parakeet-tdt-0.6b-v3",
+      "kind": "parakeet",
+      "files": [
+        {
+          "name": "encoder.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0/encoder.int8.onnx",
+          "size": 653312901,
+          "sha256": "75746d7d8c3c386eb12e4a853f97bc821c577f2635aba078777ed3466c5dfd2f"
+        },
+        {
+          "name": "decoder.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0/decoder.int8.onnx",
+          "size": 11845274,
+          "sha256": "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5"
+        },
+        {
+          "name": "joiner.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0/joiner.int8.onnx",
+          "size": 6355277,
+          "sha256": "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0/tokens.txt",
+          "size": 93939,
+          "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"
+        }
+      ]
+    },
+    "turbo": {
+      "name": "whisper-turbo",
+      "kind": "whisper",
+      "files": [
+        {
+          "name": "encoder.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/2ca6ff69fc878651b770880507669577ac41c2ff/turbo-encoder.int8.onnx",
+          "size": 674716297,
+          "sha256": "b02dcdf54f348741e93fe732b67d933c8dcb6735655f710640143081db38878b"
+        },
+        {
+          "name": "decoder.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/2ca6ff69fc878651b770880507669577ac41c2ff/turbo-decoder.int8.onnx",
+          "size": 361080764,
+          "sha256": "20accd02388482eb3a46bd615631adfdc85e1eb2c7db9ea3f02a40ffe6b81547"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/2ca6ff69fc878651b770880507669577ac41c2ff/turbo-tokens.txt",
+          "size": 816730,
+          "sha256": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"
+        }
+      ]
+    },
+    "small": {
+      "name": "whisper-small",
+      "kind": "whisper",
+      "files": [
+        {
+          "name": "encoder.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-encoder.int8.onnx",
+          "size": 112442483,
+          "sha256": "4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9"
+        },
+        {
+          "name": "decoder.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-decoder.int8.onnx",
+          "size": 262226114,
+          "sha256": "acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-tokens.txt",
+          "size": 816730,
+          "sha256": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"
+        }
+      ]
+    }
+  }
+}

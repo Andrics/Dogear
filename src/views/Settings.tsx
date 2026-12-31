@@ -7,6 +7,7 @@ import { createBackup, mergeBackup, parseBackup } from '../lib/backup'
 import { LANGUAGES } from '../lib/languages'
 import { mergePictures, readPictures, savePictures } from '../lib/pictures'
 import { localDate } from '../lib/progress'
+import { ListeningSettings } from '../listening/ListeningSettings'
 import { accept, saveFile } from '../platform'
 import { loadVocabulary, updateSettings, useSettings } from '../store'
 import { DeepLSettings } from './DeepLSettings'
@@ -125,6 +126,8 @@ export function Settings() {
         </section>
       )}
 
+      <ListeningSettings />
+
       <DeepLSettings />
 
       <SyncSettings />
@@ -223,6 +226,16 @@ export function Settings() {
           made from <a href="https://www.opensubtitles.org">OpenSubtitles</a> and changed for
           Dogear. They are shared under{' '}
           <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+        </p>
+        <p className="hint">
+          Automatic subtitles are made with{' '}
+          <a href="https://github.com/k2-fsa/sherpa-onnx">sherpa-onnx</a> (
+          <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>), which finds
+          speech with <a href="https://github.com/snakers4/silero-vad">Silero VAD</a>. The models
+          are <a href="https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3">Parakeet TDT 0.6B v3</a>{' '}
+          by NVIDIA, made smaller by the makers of sherpa-onnx and shared under{' '}
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, and{' '}
+          <a href="https://github.com/openai/whisper">Whisper</a> by OpenAI, under the MIT license.
         </p>
       </section>
     </main>
