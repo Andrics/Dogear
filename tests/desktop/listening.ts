@@ -7,12 +7,15 @@ import { join } from 'node:path'
 import { _electron as electron } from '@playwright/test'
 import { listens } from '../listening.ts'
 
-const [wav = ''] = process.argv.slice(2)
+const [wav = '', program] = process.argv.slice(2)
 const folder = mkdtempSync(join(tmpdir(), 'dogear-listening-'))
 const shots = 'test-results/desktop'
 mkdirSync(shots, { recursive: true })
 
-const app = await electron.launch({ args: ['.', `--user-data-dir=${folder}`] })
+const app = await electron.launch({
+  ...(program && { executablePath: program }),
+  args: [...(program ? [] : ['.']), `--user-data-dir=${folder}`],
+})
 const page = await app.firstWindow()
 try {
   await page.getByRole('button', { name: 'English' }).first().click()

@@ -6,6 +6,8 @@
 //
 //   npm run build:desktop && node tests/desktop/listening.ts 0.wav
 //   node tests/android/listening.ts 0.wav
+//
+// The first one also takes the path of an installed Dogear.exe.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'

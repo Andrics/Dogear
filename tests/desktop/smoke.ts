@@ -341,6 +341,24 @@ async function preparesDownloads(app: ElectronApplication, page: Page) {
   console.log('Got yt-dlp, and put a picture and sound together')
 }
 
+/** Everything about automatic subtitles that works without downloading a model. */
+async function isReadyToListen(page: Page) {
+  const answers = await page.evaluate(async () => {
+    type Run = (action: string, what: object) => Promise<object>
+    const { run } = (window as unknown as { dogearListening: { run: Run } }).dogearListening
+    return {
+      info: (await run('info', {})) as { models: string[]; memory: number },
+      other: await run('download', { model: '../small' }),
+      early: await run('start', { model: 'small', lang: 'es' }),
+    }
+  })
+  assert.deepEqual(answers.info.models, [])
+  assert(answers.info.memory > 1e9)
+  assert.deepEqual(answers.other, { problem: 'failed', detail: 'No such model' })
+  assert.deepEqual(answers.early, { problem: 'damaged', detail: '' })
+  console.log('Ready to make subtitles by listening')
+}
+
 async function wordIsThere(when: string) {
   const { app, page } = await open()
   await page.getByRole('link', { name: 'clip', exact: true }).click()
@@ -433,6 +451,7 @@ try {
   console.log('Played a video with captions, on the full screen')
 
   await preparesDownloads(app, page)
+  await isReadyToListen(page)
   await savesAudio(app, page)
 
   // DeepL is stood in for, so what matters here is where the key ends up.

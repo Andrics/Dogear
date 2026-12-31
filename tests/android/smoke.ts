@@ -384,6 +384,21 @@ try {
     location.hash = '#/library'
   })
   console.log('Offered to download from YouTube')
+
+  const listening = await page.evaluate(async () => {
+    const { nativePromise } = (
+      window as unknown as {
+        Capacitor: { nativePromise(plugin: string, method: string, what: object): Promise<object> }
+      }
+    ).Capacitor
+    return [
+      await nativePromise('Listening', 'info', {}),
+      await nativePromise('Listening', 'start', { model: 'small', lang: 'es' }),
+    ]
+  })
+  assert.deepEqual((listening[0] as { models: string[] }).models, [])
+  assert.equal((listening[1] as { problem: string }).problem, 'damaged')
+  console.log('Ready to make subtitles by listening')
   await savesAudio(page)
 
   await reminds(page)
