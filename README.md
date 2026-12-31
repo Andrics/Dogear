@@ -101,7 +101,7 @@ The lists of common words behind the difficulty of a lesson are part of the app,
 
 Automatic subtitles are made with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) ([Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)), which finds speech with [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). The models aren't part of the app: [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA, in a smaller form made for sherpa-onnx, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and [Whisper](https://github.com/openai/whisper) by OpenAI (MIT).
 
-The easy stories aren't part of the app. They come from [African Storybook](https://www.africanstorybook.org) and the translators of the [Global African Storybook Project](https://github.com/global-asp/global-asp), under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/). Only stories whose text and pictures both allow it are offered, and each one names who made it on its last page.
+The easy stories aren't part of the app. They come from [African Storybook](https://www.africanstorybook.org) and the translators of the [Global African Storybook Project](https://github.com/global-asp/global-asp), under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/). Only stories whose text and pictures both allow it are offered, and each one names who made it on its last page. The recordings of some come from [Global Storybooks](https://globalstorybooks.net), under the same license.
 
 The starter stories were written for this project and fall under the same license as the app. The pictures on this page show stories by several authors, who are [named here](docs/images/README.md).
 
