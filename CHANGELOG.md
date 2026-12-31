@@ -4,6 +4,7 @@ The apps show this to people when they are offered an update, so it is written f
 
 ## 0.10.0
 
+- Listen to easy stories read by a person. Twelve languages have up to 29 recorded stories each, and the line being read lights up. Recordings are separate downloads, so the app stays small.
 - On Android, updating no longer uses the phone's installer screen, which could stay on Installing without an end. This helps from the update after this one.
 
 ## 0.9.0

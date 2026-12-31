@@ -688,7 +688,25 @@ input[type="checkbox"] {
 }
 
 .all-stories {
-  max-width: 24rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.all-stories .download {
+  width: min(24rem, 100%);
+}
+
+.story-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.story-actions > * {
+  text-align: center;
+  justify-content: center;
 }
 
 .story-credit {
@@ -2268,8 +2286,13 @@ kbd {
 }
 
 @media (max-width: 40rem) {
-  .story .download {
+  .story-actions {
     grid-column: 1 / -1;
+    flex-flow: row wrap;
+  }
+
+  .story-actions .download {
+    flex: 1 0 100%;
     width: auto;
   }
 }

@@ -21,7 +21,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `src/dictionaries.ts`                | Downloading dictionaries, and looking words up in them                                               |
 | `dictionaries`                       | Makes the dictionary files from their original sources                                               |
 | `src/stories.ts`                     | Downloading stories as lessons                                                                       |
-| `stories`                            | Picks the stories that may be shared, and makes their files                                          |
+| `stories`                            | Picks the stories that may be shared, joins their recordings, and makes their files                  |
 | `src/videos.ts`                      | Opening videos, from where they are or from a synced copy                                                                |
 | `src/youtube`                        | Downloading from YouTube, with `desktop/youtube` and the Android app's `youtube` folder              |
 | `src/listening`                      | Making and timing subtitles by listening, with `desktop/listening` and the Android app's `listening` folder |
@@ -38,7 +38,7 @@ The Dropbox app key in `src/sync/index.ts` isn't a secret. If you publish your o
 
 The lists of common words in `src/data/levels` come with the app. To make them again, run `levels/get.sh <folder>` and `node levels/build.ts <folder>`. Then run `node levels/check.ts <folder>`, which shows the levels of English texts graded by a publisher, and of stories and news articles that are the same in every language.
 
-The dictionaries and stories are made by a [workflow](../.github/workflows/dictionaries.yml), every month and whenever their code changes, and published on GitHub Pages. In your own copy, set Pages to use GitHub Actions in the repository settings, and build with `VITE_DICTIONARIES_URL` set to the address of your Pages, ending in a slash.
+The dictionaries and stories are made by a [workflow](../.github/workflows/dictionaries.yml), every month and whenever their code changes, and published on GitHub Pages. In your own copy, set Pages to use GitHub Actions in the repository settings, and build with `VITE_DICTIONARIES_URL` set to the address of your Pages, ending in a slash. To make only the stories, run `stories/get.sh <folder>` and `node stories/build.ts <folder> <results>`. It needs ffmpeg, about 2 GB of space and some minutes, and it says which recordings it left out because their length doesn't fit the text.
 
 Bug reports and pull requests are welcome. A starter story in another language is a good first one.
 

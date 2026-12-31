@@ -713,7 +713,9 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
                   </p>
                 ))}
               </WordArea>
-              {isLast && lesson.credit && <StoryCredit credit={lesson.credit} />}
+              {isLast && lesson.credit && (
+                <StoryCredit lessonId={lesson.id} credit={lesson.credit} />
+              )}
               <footer className="turn">
                 <button
                   type="button"

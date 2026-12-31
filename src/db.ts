@@ -6,7 +6,7 @@ import type { Cue } from './lib/importers'
 import type { Picture } from './lib/pictures'
 import type { Activity } from './lib/progress'
 import type { SentenceCard } from './lib/sentences'
-import type { Credit } from './lib/stories'
+import type { Credit, Voice } from './lib/stories'
 import type { Term } from './lib/terms'
 import type { Token } from './lib/text'
 
@@ -53,6 +53,8 @@ export interface Recording {
   lessonId: string
   name: string
   blob: Blob
+  /** Who is heard, when it came with a downloaded story. */
+  voice?: Voice
   /** Another device replaced the text by a different one since this was added. */
   outdated?: true
 }

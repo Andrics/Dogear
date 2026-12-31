@@ -9,18 +9,20 @@ export function DownloadButton(props: {
   /** What it is, such as "the Spanish dictionary". */
   what: string
   label: string
+  /** Read out instead of the label, when that alone doesn't say what it is about. */
+  name?: string
   /** What to say once it's here. */
   ready?: string
   start: () => Promise<boolean>
 }) {
-  const { id, what, label, ready = `T${what.slice(1)} is ready`, start } = props
+  const { id, what, label, name, ready = `T${what.slice(1)} is ready`, start } = props
   const download = useDownload(id)
 
   if (!download) {
     return (
       <button
         type="button"
-        aria-label={label === 'Download' ? `Download ${what}` : undefined}
+        aria-label={name ?? (label === 'Download' ? `Download ${what}` : undefined)}
         onClick={() =>
           start()
             .then((done) => done && toast(ready))

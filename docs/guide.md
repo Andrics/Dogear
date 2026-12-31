@@ -45,6 +45,8 @@ If something isn't there for the language you're learning, the library tells you
 
 Download illustrated children's stories in 27 languages, sorted by how much text they have, one by one or all at once. Many sentences come with their English translation.
 
+In twelve languages, most of the stories that Global Storybooks recorded can also be read to you by a person: Arabic, Chinese, English, French, German, Italian, Korean, Persian, Polish, Portuguese, Spanish and Turkish. Recordings are downloads of their own, about 1.3 MB each, so take only the ones you want: **With recording** gets the story and its voice together, and **Add recording** adds the voice to a story you already have. The line being read lights up, and reviews can play the original sentence. All other stories use the voice of your device.
+
 ### Read Japanese
 
 One more download finds whole words in Japanese lessons and shows furigana or romaji above them.
@@ -207,7 +209,7 @@ The browser version can't use DeepL, because DeepL doesn't answer web pages.
 ## What leaves your device
 
 - The word you tap, or see in a review without a saved meaning, is sent to Wiktionary, unless a dictionary you downloaded has it. You can turn this off in Settings, and then it's only sent when you ask.
-- Opening Settings checks GitHub for dictionaries, and so does the library while it warns you that one is missing. Opening Easy stories checks it for stories and shows their pictures. That is also where they are downloaded from.
+- Opening Settings checks GitHub for dictionaries, and so does the library while it warns you that one is missing. Opening Easy stories checks it for stories and shows their pictures. Recordings are only downloaded when you ask for them. That is also where they are downloaded from.
 - The Windows and Android apps ask GitHub whether there is a newer version when they start. You can turn this off in Settings. If you turn on notifications about new versions, they also ask once a day while they're closed. Updates are downloaded from GitHub too, only when you press Download.
 - A sentence is sent to MyMemory only when you press Translate, or drag over words while watching a video. With a DeepL key of your own, it goes to DeepL instead, and to MyMemory only for languages DeepL doesn't have.
 - When you download from YouTube, YouTube sees your internet address and which video you ask for, like when you watch it there. Nothing is signed in, and no cookies are kept. On Windows, Dogear also asks GitHub for a newer yt-dlp, at most once a day and only when you use the downloader.

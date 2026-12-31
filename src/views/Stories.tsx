@@ -7,7 +7,7 @@ import { megabytes, PLACE, useDownload } from '../dictionaries'
 import { language } from '../lib/languages'
 import { LEVELS, type Level, type StoryOffer, storyLessonId } from '../lib/stories'
 import { useSettings } from '../store'
-import { allStories, downloadStories, getStories, sizeOf } from '../stories'
+import { allStories, downloadStories, getStories, sizeOf, voicesSize } from '../stories'
 
 export function Stories() {
   const { lang } = useSettings()
@@ -19,6 +19,8 @@ export function Stories() {
     async () => new Set(await db.lessons.where('lang').equals(lang).primaryKeys()),
     [lang],
   )
+  const heard = useLiveQuery(async () => new Set(await db.recordings.toCollection().primaryKeys()))
+  const all = useDownload(allStories(lang))
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: another attempt asks again
   useEffect(() => {
@@ -34,6 +36,8 @@ export function Stories() {
   }, [lang, attempt])
 
   const missing = stories?.filter((s) => here && !here.has(storyLessonId(lang, s.id))) ?? []
+  const silent = stories?.filter((s) => s.audio && !heard?.has(storyLessonId(lang, s.id))) ?? []
+  const allVoices = megabytes(sizeOf(missing) + voicesSize(silent))
   return (
     <main className="page">
       <header className="page-head">
@@ -51,7 +55,7 @@ export function Stories() {
             Try again
           </button>
         </div>
-      ) : !stories || !here ? (
+      ) : !stories || !here || !heard ? (
         <p className="hint" role="status">
           <span className="spinner" aria-hidden="true" /> Finding stories
         </p>
@@ -72,16 +76,33 @@ export function Stories() {
           <p>
             Children's stories, most of them from Africa, translated by volunteers. Each one becomes
             a lesson that stays on this device until you delete it.
+            {stories.some((s) => s.audio) &&
+              ' Some can be read to you by a person instead of the voice of your device.'}
           </p>
-          {missing.length > 1 && (
+          {(missing.length > 1 || silent.length > 1) && (
             <div className="all-stories">
-              <DownloadButton
-                id={allStories(lang)}
-                what={`all ${name} stories`}
-                label={`Download all ${missing.length} (${megabytes(sizeOf(missing))})`}
-                ready="The stories are in your library"
-                start={() => downloadStories(allStories(lang), missing, lang)}
-              />
+              {missing.length > 1 && (
+                <DownloadButton
+                  id={allStories(lang)}
+                  what={`all ${name} stories`}
+                  label={`Download all ${missing.length} (${megabytes(sizeOf(missing))})`}
+                  ready="The stories are in your library"
+                  start={() => downloadStories(allStories(lang), missing, lang)}
+                />
+              )}
+              {silent.length > 1 && !(all && missing.length > 1) && (
+                <DownloadButton
+                  id={allStories(lang)}
+                  what={`all ${name} recordings`}
+                  label={
+                    missing.length > 1
+                      ? `Download all with ${silent.length} recordings (${allVoices})`
+                      : `Add all ${silent.length} recordings (${allVoices})`
+                  }
+                  ready="The stories and their recordings are in your library"
+                  start={() => downloadStories(allStories(lang), stories, lang, true)}
+                />
+              )}
             </div>
           )}
           {([1, 2, 3] as Level[]).map((level) => (
@@ -91,6 +112,7 @@ export function Stories() {
               stories={stories.filter((s) => s.level === level)}
               lang={lang}
               here={here}
+              heard={heard}
             />
           ))}
         </>
@@ -104,8 +126,10 @@ function StoryLevel(props: {
   stories: StoryOffer[]
   lang: string
   here: Set<string>
+  /** Which lessons have a recording. */
+  heard: Set<string>
 }) {
-  const { level, stories, lang, here } = props
+  const { level, stories, lang, here, heard } = props
   if (stories.length === 0) return null
   return (
     <section aria-label={LEVELS[level].name}>
@@ -118,6 +142,7 @@ function StoryLevel(props: {
             story={story}
             lang={lang}
             here={here.has(storyLessonId(lang, story.id))}
+            heard={heard.has(storyLessonId(lang, story.id))}
           />
         ))}
       </ul>
@@ -125,9 +150,13 @@ function StoryLevel(props: {
   )
 }
 
-function StoryRow({ story, lang, here }: { story: StoryOffer; lang: string; here: boolean }) {
+function StoryRow(props: { story: StoryOffer; lang: string; here: boolean; heard: boolean }) {
+  const { story, lang, here, heard } = props
   const id = storyLessonId(lang, story.id)
   const all = useDownload(allStories(lang))
+  const own = useDownload(id)
+  const { audio, title } = story
+  const adding = audio && `${here ? 'Add' : 'With'} recording (${megabytes(audio.size)})`
   return (
     <li className="story">
       <span className="thumb-place" aria-hidden="true">
@@ -141,21 +170,33 @@ function StoryRow({ story, lang, here }: { story: StoryOffer; lang: string; here
           {story.author}
         </span>
       </div>
-      {here ? (
-        <a className="button" href={`#/read/${id}`} aria-label={`Read ${story.title}`}>
-          Read
-        </a>
-      ) : (
-        !all && (
+      <div className="story-actions">
+        {here ? (
+          <a className="button" href={`#/read/${id}`} aria-label={`Read ${title}`}>
+            Read
+          </a>
+        ) : (
+          !all && (
+            <DownloadButton
+              id={id}
+              what={`the story ${title}`}
+              label="Download"
+              ready={`${title} is in your library`}
+              start={() => downloadStories(id, [story], lang)}
+            />
+          )
+        )}
+        {adding && !heard && !all && (here || !own) && (
           <DownloadButton
             id={id}
-            what={`the story ${story.title}`}
-            label="Download"
-            ready={`${story.title} is in your library`}
-            start={() => downloadStories(id, [story], lang)}
+            what={`the recording of ${title}`}
+            label={adding}
+            name={`${adding}, ${title}`}
+            ready={`${title} has its recording`}
+            start={() => downloadStories(id, [story], lang, true)}
           />
-        )
-      )}
+        )}
+      </div>
     </li>
   )
 }

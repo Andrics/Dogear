@@ -41,7 +41,8 @@ interface Kept {
 
 const results = createStore<ReadonlyMap<string, Kept>>(new Map())
 
-const isCaptions = (lesson: Lesson) => !!lesson.cues
+/** A story with a recording is timed too, but its lines are whole sentences. */
+const isCaptions = (lesson: Lesson) => !!lesson.cues && !lesson.credit
 const isCurrent = (kept: Kept | undefined, lesson: Lesson): kept is Kept =>
   kept?.text === lesson.text && kept.captions === isCaptions(lesson)
 
