@@ -29,18 +29,25 @@ Dogear is free and open source, with no account, subscription or server. Your le
 
 - Paste text, or open e-books, subtitles, text files and saved web pages.
 - **Blue** words are new and **yellow** ones you're learning. Words you know stay plain.
-- See how much of a lesson you already know before you open it.
+- See how hard a lesson is, and how much of it you already know, before you open it.
 - No idea where to start? Download easy illustrated stories in 27 languages.
 
-<img src="docs/images/library.webp" alt="The library, with illustrated Spanish stories and how many words of each are known, seen and unknown">
+<img src="docs/images/library.webp" alt="The library, with illustrated Spanish stories, how hard each one is, and how many of its words are known, seen and unknown">
 
 ## Watch and listen
 
 - Play your own videos with subtitles you can tap.
-- Have lessons read aloud, or add a recording that the text follows.
+- Have lessons read aloud, add a recording that the text follows, or get stories read by a person.
+- Slow anything down without spoiling the sound.
 - No subtitles? Make them inside the app, or let it listen and write them for you, offline.
 
 <img src="docs/images/video.webp" alt="A video playing above its Spanish subtitles, with the current line highlighted">
+
+<p align="center">
+  <img src="docs/images/lesson-phone.webp" width="32%" alt="The first page of a Spanish story on a phone, with its picture and title above the text">
+  <img src="docs/images/audio-phone.webp" width="32%" alt="Audio mode on a phone, with the story above a large player that draws the sound of the recording">
+  <img src="docs/images/subtitles-phone.webp" width="32%" alt="Making subtitles on a phone, with one large button for the line that starts now">
+</p>
 
 ## Remember what you read
 
@@ -56,7 +63,7 @@ Save words and whole sentences, and review them just before you'd forget them. R
 
 Follow your study time, words read, daily goal and days in a row.
 
-<img src="docs/images/stats.webp" alt="A chart of the time spent reading, listening, watching and reviewing on each day of a month">
+<img src="docs/images/stats.webp" alt="The stats page, with the words known, days in a row, the daily goal and a chart of the time spent studying each day">
 
 ## And also
 
