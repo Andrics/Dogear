@@ -15,19 +15,19 @@ export interface Heard {
 
 export interface Engine {
   /** Takes the next part of the sound. Answers with where speech was, as numbers of samples. */
-  voice(sound: Int16Array | null): Promise<[start: number, end: number][]>
+  voice(sound: Int16Array | null): Promise<Stretch[]>
   hear(sound: Int16Array): Promise<Heard>
 }
 
 /** Speech with shorter silences than this is understood together, which helps the model. */
 const PAUSE = 0.5
 /** Parts are longer than this when they can be, and never longer than `LONGEST`. */
-const ENOUGH = 8
+const ENOUGH = 3
 export const LONGEST = 20
 /** Beginnings and ends of words are soft, and are easily taken for silence. */
 const MARGIN = 0.15
-/** A longer silence ends a sentence, whatever the text says. */
-const SENTENCE_BREAK = 2
+/** A longer silence ends a line, whatever the text says. */
+const LINE_BREAK = 0.7
 
 /** Keeps the sound that is still needed, and lets go of the rest. */
 class Sound {
@@ -75,13 +75,50 @@ function quietest(sound: Int16Array): number {
   return at
 }
 
-function piecesOf(heard: Heard, start: number, end: number, unspaced: boolean): Piece[] {
+type Stretch = [start: number, end: number]
+
+/**
+ * Where to cut a text that was said with pauses in it: at punctuation close to where the pause
+ * should be, going by how long each part took, or else between two words.
+ */
+function cutAt(text: string, ideal: number, from: number): number {
+  let [best, at] = [Number.POSITIVE_INFINITY, Math.max(from, Math.round(ideal))]
+  for (let i = from + 1; i < text.length; i++) {
+    const before = text[i - 1] as string
+    const weight = /[.!?。！？…]/.test(before) ? 0.4 : /[,;:、，；：]/.test(before) ? 0.7 : 1
+    if (weight === 1 && !/\s/.test(before)) continue
+    const far = Math.abs(i - ideal) * weight
+    if (far < best) [best, at] = [far, i]
+  }
+  // Far from everything, the best guess is the exact place.
+  return best > text.length / 4 ? Math.max(from, Math.round(ideal)) : at
+}
+
+/** Spreads a text over the stretches in which it was said. */
+export function spread(text: string, stretches: Stretch[]): Piece[] {
+  const all = stretches.reduce((n, [start, end]) => n + end - start, 0)
+  let from = 0
+  let said = 0
+  return stretches.flatMap(([start, end], i) => {
+    said += end - start
+    const to =
+      i === stretches.length - 1 ? text.length : cutAt(text, (text.length * said) / all, from)
+    const part = text.slice(from, to)
+    const piece = { text: part, start, end, ...(from > 0 && { joined: true }) }
+    from = to
+    return part.trim() ? [piece] : []
+  })
+}
+
+/** `start` is where the sound that was heard starts, and `stretches` where the speech in it is. */
+function piecesOf(heard: Heard, start: number, stretches: Stretch[], unspaced: boolean): Piece[] {
   const text = withoutLoops(heard.text.trim())
   if (!/[\p{L}\p{N}]/u.test(text)) return []
   const { tokens = [], times = [] } = heard
   if (tokens.length === 0 || tokens.length !== times.length || text !== heard.text.trim()) {
-    return [{ text, start, end }]
+    return spread(text, stretches)
   }
+  const end = stretches.at(-1)?.[1] ?? start
   return tokens.map((token, i) => {
     const from = Math.min(end, start + (times[i] as number))
     // The next one starts where this one ends, but nobody takes a second for one syllable.
@@ -116,18 +153,19 @@ export async function listen(
   const pieces: Piece[] = []
   let last = Number.NEGATIVE_INFINITY
 
-  const understand = async (from: number, to: number) => {
+  const understand = async (stretches: Stretch[]) => {
     signal?.throwIfAborted()
+    const from = stretches[0]?.[0] ?? 0
+    const to = stretches.at(-1)?.[1] ?? from
     const margin = music ? 0 : MARGIN * RATE
     const first = Math.max(sound.from, Math.round(from - margin))
     const heard = await engine.hear(sound.slice(first, Math.round(to + margin)))
-    // Tokens count from the start of what was sent, and everything else from where speech starts.
-    const exact = !!heard.tokens?.length && heard.tokens.length === heard.times?.length
-    const found = piecesOf(heard, (exact ? first : from) / RATE, to / RATE, unspaced)
-    // Two sentences aren't always apart in the text, and then only the silence tells.
+    const seconds = stretches.map(([a, b]): Stretch => [a / RATE, b / RATE])
+    const found = piecesOf(heard, first / RATE, seconds, unspaced)
     const [opening] = found
     if (opening) {
-      if (opening.start - last > SENTENCE_BREAK) opening.apart = true
+      // Two sentences aren't always apart in the text, and then only the silence tells.
+      if (opening.start - last > LINE_BREAK) opening.apart = true
       last = (found.at(-1) as Piece).end
       pieces.push(...found)
     }
@@ -135,23 +173,25 @@ export async function listen(
   }
 
   /** Speech that waits for more of it. */
-  let waiting: [number, number] | null = null
-  const take = async (stretches: [number, number][]) => {
+  let waiting: Stretch[] = []
+  const take = async (stretches: Stretch[]) => {
     for (const [start, end] of stretches) {
-      if (waiting) {
-        const long = (end - waiting[0]) / RATE
-        const silence = (start - waiting[1]) / RATE
-        const had = (waiting[1] - waiting[0]) / RATE
-        if (long <= LONGEST && silence < PAUSE && had < ENOUGH) {
-          waiting = [waiting[0], end]
-          continue
+      const [first, latest] = [waiting[0], waiting.at(-1)]
+      if (first && latest) {
+        const long = (end - first[0]) / RATE
+        const silence = (start - latest[1]) / RATE
+        const had = (latest[1] - first[0]) / RATE
+        if (long > LONGEST || silence >= PAUSE || had >= ENOUGH) {
+          await understand(waiting)
+          waiting = []
         }
-        await understand(...waiting)
       }
-      waiting = [start, end]
+      waiting.push([start, end])
     }
-    sound.forget((waiting?.[0] ?? sound.to - LONGEST * 2 * RATE) - RATE)
+    sound.forget((waiting[0]?.[0] ?? sound.to - LONGEST * 2 * RATE) - RATE)
   }
+  /** Where the music goes on. */
+  let from = 0
 
   for await (const part of source) {
     signal?.throwIfAborted()
@@ -160,21 +200,18 @@ export async function listen(
       await take(await engine.voice(part))
       continue
     }
-    while (sound.to - (waiting?.[0] ?? 0) >= LONGEST * RATE) {
-      const from: number = waiting?.[0] ?? 0
+    while (sound.to - from >= LONGEST * RATE) {
       const early = from + (LONGEST / 2) * RATE
       const cut = early + quietest(sound.slice(early, from + LONGEST * RATE))
-      await understand(from, cut)
-      waiting = [cut, cut]
+      await understand([[from, cut]])
+      from = cut
       sound.forget(cut)
     }
   }
   if (!music) {
     await take(await engine.voice(null))
-    if (waiting) await understand(...(waiting as [number, number]))
-  } else if (sound.to - (waiting?.[0] ?? 0) > RATE / 2) {
-    await understand(waiting?.[0] ?? 0, sound.to)
-  }
+    if (waiting.length > 0) await understand(waiting)
+  } else if (sound.to - from > RATE / 2) await understand([[from, sound.to]])
   onProgress?.(sound.to / RATE)
   return pieces
 }

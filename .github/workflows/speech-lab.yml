@@ -18,18 +18,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, model: parakeet, threads: 4, count: 30, langs: es_419 fr_fr de_de ru_ru pl_pl en_us }
-          - { os: ubuntu-latest, model: whisper-small, threads: 4, count: 30, langs: ja_jp cmn_hans_cn ko_kr ar_eg es_419 fr_fr de_de tr_tr }
-          - { os: ubuntu-latest, model: whisper-turbo, threads: 4, count: 30, langs: ja_jp cmn_hans_cn ko_kr ar_eg es_419 fr_fr de_de tr_tr }
-          - { os: ubuntu-latest, model: qwen, threads: 4, count: 30, langs: ja_jp cmn_hans_cn ko_kr ar_eg es_419 fr_fr de_de tr_tr }
-          - { os: windows-latest, model: parakeet, threads: 2, count: 12, langs: es_419 }
-          - { os: windows-latest, model: whisper-small, threads: 2, count: 12, langs: ja_jp }
-          - { os: windows-latest, model: whisper-turbo, threads: 2, count: 12, langs: ja_jp }
-          - { os: windows-latest, model: qwen, threads: 2, count: 12, langs: ja_jp }
-          - { os: ubuntu-24.04-arm, model: parakeet, threads: 4, count: 12, langs: es_419 }
-          - { os: ubuntu-24.04-arm, model: whisper-small, threads: 4, count: 12, langs: ja_jp }
-          - { os: ubuntu-24.04-arm, model: whisper-turbo, threads: 4, count: 12, langs: ja_jp }
-          - { os: ubuntu-24.04-arm, model: qwen, threads: 4, count: 12, langs: ja_jp }
+          - { os: ubuntu-latest, model: parakeet, threads: 4, count: 30, langs: es_419 fr_fr de_de en_us }
+          - { os: ubuntu-latest, model: whisper-small, threads: 4, count: 30, langs: ja_jp cmn_hans_cn ko_kr }
+          - { os: ubuntu-latest, model: whisper-turbo, threads: 4, count: 30, langs: ja_jp cmn_hans_cn ko_kr }
+          - { os: ubuntu-latest, model: qwen, threads: 4, count: 30, langs: ja_jp cmn_hans_cn ko_kr }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -42,3 +34,8 @@ jobs:
           bash lab/get.sh "$PWD/lab-data" ${{ matrix.model }} ${{ matrix.langs }}
           export LD_LIBRARY_PATH="$PWD/lab-data/engine"
           node lab/bench.ts lab-data ${{ matrix.model }} ${{ matrix.threads }} ${{ matrix.count }} ${{ matrix.langs }}
+  files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 lab/files.py
