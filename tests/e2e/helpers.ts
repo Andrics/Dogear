@@ -197,3 +197,21 @@ export async function publishSplitter(page: Page, known: Record<string, object[]
     route.fulfill({ contentType: 'text/javascript', body: worker }),
   )
 }
+
+/** The page changes at once, and what was chosen is stored a moment later. Poll it before a reload. */
+export const storedSettings = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<Record<string, unknown>>((resolve, reject) => {
+        const open = indexedDB.open('dogear')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const get = open.result.transaction('meta').objectStore('meta').get('settings')
+          get.onerror = () => reject(get.error)
+          get.onsuccess = () => {
+            open.result.close()
+            resolve(get.result?.value)
+          }
+        }
+      }),
+  )
