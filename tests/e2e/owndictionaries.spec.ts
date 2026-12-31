@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
 import { KLEINES_BZ2, KLEINES_XZ } from '../fixtures/kleines'
-import { begin, choose, openStory, word } from './helpers'
+import { begin, choose, openStory, storedSettings, word } from './helpers'
 
 const list = (name: string, ...rows: string[]) => ({
   name,
@@ -81,6 +81,7 @@ test('adds dictionaries from files, and shows them in the chosen order', async (
   await settings(page)
   await section.getByRole('button', { name: 'Show Second before First' }).click()
   await expect(section.getByRole('button', { name: 'Show First before Second' })).toBeVisible()
+  await expect.poll(async () => (await storedSettings(page)).dictionaryOrder).toHaveLength(2)
   await page.reload()
   await expect(section.getByRole('button', { name: 'Show First before Second' })).toBeVisible()
   panel = await open(page, 'mercado')

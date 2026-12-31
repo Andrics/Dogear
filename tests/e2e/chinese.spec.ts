@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { begin, counts, row, word } from './helpers'
+import { begin, counts, row, storedSettings, word } from './helpers'
 
 async function addLesson(page: Page, title: string, text: string) {
   await page.goto('/#/import')
@@ -14,27 +14,8 @@ const choose = async (page: Page, option: string, value: string) => {
   await page.getByLabel(option).selectOption({ label: value })
   await page.keyboard.press('Escape')
 }
-/** The page changes at once, and what was chosen is stored a moment later. */
 const stored = (page: Page, characters: string) =>
-  expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          new Promise((resolve, reject) => {
-            const open = indexedDB.open('dogear')
-            open.onerror = () => reject(open.error)
-            open.onsuccess = () => {
-              const get = open.result.transaction('meta').objectStore('meta').get('settings')
-              get.onerror = () => reject(get.error)
-              get.onsuccess = () => {
-                open.result.close()
-                resolve(get.result?.value.characters)
-              }
-            }
-          }),
-      ),
-    )
-    .toBe(characters)
+  expect.poll(() => storedSettings(page)).toMatchObject({ characters })
 const above = (page: Page) => page.locator('.text rt')
 
 test('shows both kinds of characters with pinyin or zhuyin, and knows words in both', async ({

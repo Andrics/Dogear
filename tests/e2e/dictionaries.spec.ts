@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, type Page, test } from '@playwright/test'
 import { packDictionary, type StoredWord } from '../../src/lib/dictfile'
-import { begin, openStory, word } from './helpers'
+import { begin, openStory, storedSettings, word } from './helpers'
 
 const packed = (lang: string, ...words: StoredWord[]) =>
   Buffer.from(
@@ -195,6 +195,7 @@ test.describe('what is missing for a language', () => {
     await expect(notice(page, 'Japanese')).toContainText('Japanese words are cut into pieces')
     await learn(page, 'es')
     await expect(page.getByRole('heading', { name: 'Spanish library' })).toBeVisible()
+    await expect.poll(() => storedSettings(page)).toMatchObject({ lang: 'es' })
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Spanish library' })).toBeVisible()
     await expect(notice(page, 'Spanish')).toHaveCount(0)
@@ -275,6 +276,9 @@ test.describe('the voice for zhuyin', () => {
     await expect(notice(page, 'Chinese')).toContainText('A mainland Chinese voice is used instead')
     await notice(page, 'Chinese').getByRole('button', { name: "Don't show again" }).click()
     await expect(notice(page, 'Chinese')).toHaveCount(0)
+    await expect
+      .poll(async () => (await storedSettings(page)).hiddenWarnings)
+      .toContain('zh:taiwanese-voice')
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Chinese library' })).toBeVisible()
     await expect(notice(page, 'Chinese')).toHaveCount(0)
