@@ -33,6 +33,10 @@ Definitions come from Wiktionary or a dictionary you download, sentence translat
 
 Get one for each language you want, inside the app, and look words up without internet. Japanese comes with kana and Chinese with pinyin. No dictionary is included, so the app stays small, and removing one frees its space.
 
+### Know what is missing
+
+If something isn't there for the language you're learning, the library tells you: no dictionary on this device, no voice to read aloud, Japanese words that are still cut into pieces, or meanings that only come in English. Downloads are offered right there. **Not now** hides the warning until you start Dogear again, and **Don't show again** puts it away for that language only. **Settings** can bring hidden warnings back.
+
 ### Start with easy stories
 
 Download illustrated children's stories in 27 languages, sorted by how much text they have, one by one or all at once. Many sentences come with their English translation.
@@ -180,7 +184,7 @@ The browser version can't use DeepL, because DeepL doesn't answer web pages.
 ## What leaves your device
 
 - The word you tap, or see in a review without a saved meaning, is sent to Wiktionary, unless a dictionary you downloaded has it. You can turn this off in Settings, and then it's only sent when you ask.
-- Opening Settings checks GitHub for dictionaries, and opening Easy stories checks it for stories and shows their pictures. That is also where they are downloaded from.
+- Opening Settings checks GitHub for dictionaries, and so does the library while it warns you that one is missing. Opening Easy stories checks it for stories and shows their pictures. That is also where they are downloaded from.
 - The Windows and Android apps ask GitHub whether there is a newer version when they start. You can turn this off in Settings. If you turn on notifications about new versions, they also ask once a day while they're closed. Updates are downloaded from GitHub too, only when you press Download.
 - A sentence is sent to MyMemory only when you press Translate, or drag over words while watching a video. With a DeepL key of your own, it goes to DeepL instead, and to MyMemory only for languages DeepL doesn't have.
 - When you download from YouTube, YouTube sees your internet address and which video you ask for, like when you watch it there. Nothing is signed in, and no cookies are kept. On Windows, Dogear also asks GitHub for a newer yt-dlp, at most once a day and only when you use the downloader.

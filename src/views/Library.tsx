@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Icon } from '../components/Icon'
 import { chooseAudio } from '../components/MediaField'
+import { MissingNotice } from '../components/Missing'
 import { Thumbnail } from '../components/Thumbnail'
 import { toast, toastError } from '../components/Toast'
 import { UpdateNotice } from '../components/Update'
@@ -72,6 +73,7 @@ export function Library() {
       </header>
 
       <UpdateNotice />
+      <MissingNotice key={lang} />
 
       {started && (
         <a className="continue" href={open(started)}>

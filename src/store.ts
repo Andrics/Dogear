@@ -42,6 +42,8 @@ export interface Settings {
   followCaptions: boolean
   /** See whether there is a newer version when the app starts. */
   findUpdates: boolean
+  /** Warnings about something missing that were put away for good, as `language:kind`. */
+  hiddenWarnings: string[]
   /** The version whose notice in the library was closed. */
   skippedVersion: string
   /** Show a notification when there is a newer version, even while the app is closed. */
@@ -78,6 +80,7 @@ const DEFAULTS: Settings = {
   captions: true,
   followCaptions: true,
   findUpdates: true,
+  hiddenWarnings: [],
   skippedVersion: '',
   notifyUpdates: false,
   reminder: false,

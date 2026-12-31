@@ -6,10 +6,10 @@ import { db } from '../db'
 import { getCatalog, megabytes, removeDictionary } from '../dictionaries'
 import type { CatalogEntry } from '../lib/dictfile'
 import { LANGUAGES, language } from '../lib/languages'
-import { useSettings } from '../store'
+import { updateSettings, useSettings } from '../store'
 
 export function DictionarySettings() {
-  const { lang } = useSettings()
+  const { lang, hiddenWarnings } = useSettings()
   const stored = useLiveQuery(() => db.dictionaries.toArray())
   const [offers, setOffers] = useState<Map<string, CatalogEntry>>()
 
@@ -80,6 +80,20 @@ export function DictionarySettings() {
         <summary>Other languages</summary>
         <ul className="dictionaries">{others.map((l) => row(l.code))}</ul>
       </details>
+      {hiddenWarnings.length > 0 && (
+        <div className="setting">
+          <span>
+            Warnings about missing things
+            <small>You chose not to see some of them again.</small>
+          </span>
+          <button
+            type="button"
+            onClick={() => updateSettings({ hiddenWarnings: [] }).catch(toastError)}
+          >
+            Show them again
+          </button>
+        </div>
+      )}
       {stored.length > 1 && <p className="hint">All together they take up {megabytes(used)}.</p>}
     </section>
   )
