@@ -37,6 +37,8 @@ const CONNECTORS = new Set(['て', 'で', 'ば', 'ちゃ', 'じゃ', 'ながら'
 // Helper verbs that say little on their own. しまう, みる and the like stay words to look up.
 const HELPERS = new Set(['いる', 'てる', 'でる', 'ちゃう', 'じゃう', 'ちまう', 'とく', 'どく'])
 
+const BENDS = new Set(['動詞', '形容詞', '助動詞'])
+
 function continues(before: Morpheme, now: Morpheme): boolean {
   const [kind, subclass, group] = now.details
   const [kindBefore, subclassBefore] = before.details
@@ -44,7 +46,7 @@ function continues(before: Morpheme, now: Morpheme): boolean {
     return hasKanji(before.surface) && hasKanji(now.surface)
   }
   const particle = kindBefore === '助詞' && CONNECTORS.has(before.surface)
-  const bends = kindBefore === '動詞' || kindBefore === '形容詞' || kindBefore === '助動詞'
+  const bends = BENDS.has(kindBefore ?? '')
   const base = now.details[6] ?? ''
   if (kind === '動詞' && subclass === '非自立' && HELPERS.has(base)) return bends || particle
   if (!bends) return false
@@ -183,6 +185,18 @@ function joined(pieces: Morpheme[]): Word {
   const spoken = pieces.map(spokenKana)
   const romaji = spoken.every(Boolean) ? romajiOf(spoken.join('')) : ''
   return { text, ...(above && { ruby }), ...(romaji && { romaji }) }
+}
+
+/**
+ * The form a dictionary lists: 食べる for 食べました. Anything that isn't one bent word is
+ * returned as it is.
+ */
+export function baseOf(text: string, morphemes: Morpheme[]): string {
+  const [first] = morphemes
+  if (!first || !BENDS.has(first.details[0] ?? '')) return text
+  if (wordsFrom(text, morphemes).length !== 1) return text
+  const base = first.details[6]
+  return base && base !== '*' ? base : text
 }
 
 /**

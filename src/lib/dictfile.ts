@@ -48,6 +48,8 @@ export interface Catalog {
   splitters?: PackEntry[]
   /** How the pitch of words moves. In the same kind of file, with other things in it. */
   accents?: CatalogEntry[]
+  /** Which word each form of a word belongs to. In the same kind of file too. */
+  forms?: CatalogEntry[]
 }
 
 const BLOCK_CHARACTERS = 48_000

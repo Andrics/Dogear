@@ -3034,6 +3034,18 @@ kbd {
   font: 600 4.5rem / 1 var(--read);
 }
 
+.form-count {
+  max-width: 22rem;
+}
+
+.hero .form-count strong {
+  font-size: 2.75rem;
+}
+
+.form-count > button {
+  margin-top: 0.625rem;
+}
+
 .hero dl {
   display: flex;
   flex-wrap: wrap;

@@ -4,6 +4,7 @@ The apps show this to people when they are offered an update, so it is written f
 
 ## 0.10.0
 
+- Stats can also count the words you know with their forms put together, so “go” and “went” are one word. It works for 24 languages, after a small download, and says so where it can't be done reliably. The number you know stays as it is.
 - On Android, updating no longer uses the phone's installer screen, which could stay on Installing without an end. This helps from the update after this one.
 
 ## 0.9.0

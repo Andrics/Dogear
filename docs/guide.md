@@ -119,6 +119,8 @@ The timing comes from [FSRS](https://github.com/open-spaced-repetition/awesome-f
 
 The stats page shows the time you spent reading, listening, watching and reviewing, the words you read and learned, your daily goal and your days in a row.
 
+It counts the words you know in two ways. The big number counts each form, so “go” and “went” are two. The number next to it puts the forms of one word together. That needs a small list for your language, of 0.1 to 12 MB, which the page offers, or the word splitter for Japanese. We compared it with texts that people analysed by hand: for most languages it is within 5%, and in Finnish it counts a little too many. Words made from another one, such as “teacher” from “teach”, stay apart. Arabic, Hebrew, Korean and Latin have no second number yet, because it would be wrong or its data can't be shared.
+
 ### Get reminded
 
 In the Windows and Android apps, choose a time and days for a reminder to study, in your own words. It stays quiet on days when you already have. Dogear can also tell you about new versions this way. Both are off until you turn them on.
