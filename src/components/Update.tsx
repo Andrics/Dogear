@@ -40,7 +40,7 @@ export function UpdateSteps() {
       </button>
       <span className="hint">
         {isNative
-          ? 'Your phone asks you to confirm. The first time, it also asks you to allow installing from Dogear.'
+          ? 'Your phone asks you to confirm. The first time, it also asks you to allow installing from Dogear. If it stays on Installing for more than a minute, close that screen and press Install again.'
           : 'Dogear closes, updates and opens again by itself.'}
       </span>
     </>

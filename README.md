@@ -38,7 +38,7 @@ Dogear is free and open source, with no account, subscription or server. Your le
 
 - Play your own videos with subtitles you can tap.
 - Have lessons read aloud, or add a recording that the text follows.
-- No subtitles? Make them inside the app.
+- No subtitles? Make them inside the app, or let it listen and write them for you, offline.
 
 <img src="docs/images/video.webp" alt="A video playing above its Spanish subtitles, with the current line highlighted">
 
@@ -98,6 +98,8 @@ The dictionaries aren't part of the app and have their own license, [CC BY-SA 4.
 Japanese pitch accents come from [UniDic](https://clrd.ninjal.ac.jp/unidic/en/) by the UniDic Consortium, under the BSD license.
 
 The lists of common words behind the difficulty of a lesson are part of the app, also under CC BY-SA 4.0. They are made from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave, which counted words in [OpenSubtitles](https://www.opensubtitles.org).
+
+Automatic subtitles are made with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) ([Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)), which finds speech with [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). The models aren't part of the app: [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA, in a smaller form made for sherpa-onnx, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and [Whisper](https://github.com/openai/whisper) by OpenAI (MIT).
 
 The easy stories aren't part of the app. They come from [African Storybook](https://www.africanstorybook.org) and the translators of the [Global African Storybook Project](https://github.com/global-asp/global-asp), under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/). Only stories whose text and pictures both allow it are offered, and each one names who made it on its last page.
 

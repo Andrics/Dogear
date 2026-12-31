@@ -19,3 +19,6 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# The library for automatic subtitles looks these up by their names.
+-keep class com.k2fsa.sherpa.onnx.** { *; }

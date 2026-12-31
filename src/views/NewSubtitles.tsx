@@ -5,6 +5,7 @@ import { toastError } from '../components/Toast'
 import { db } from '../db'
 import { language } from '../lib/languages'
 import { buildLesson } from '../lib/lesson'
+import { canListen } from '../listening/native'
 import { go } from '../router'
 import { addLessons, useSettings } from '../store'
 import { attachVideo, type ChosenVideo } from '../videos'
@@ -48,6 +49,11 @@ export function NewSubtitles() {
       <p>
         Choose audio or a video in {name}. Play it, and tap as each line starts. The text then
         follows along, and you can save the subtitles as a file.
+      </p>
+      <p className="hint">
+        {canListen
+          ? 'Dogear can also listen and do it for you. You can choose that on the next page.'
+          : 'In the Windows and Android apps, Dogear can also listen and do it for you.'}
       </p>
       <form
         className="form"

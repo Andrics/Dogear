@@ -1,6 +1,6 @@
 import type { Cue } from './importers'
-import { language } from './languages'
-import { cleanText, parseText, tokenize } from './text'
+import { language } from './languages.ts'
+import { cleanText, parseText, tokenize } from './text.ts'
 
 /** A line while its subtitles are being made. Times are in seconds. */
 export interface Line {

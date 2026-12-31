@@ -25,6 +25,8 @@ import {
   toLesson,
   toSrt,
 } from '../lib/subtitles'
+import { Automatic } from '../listening/Automatic'
+import { applyTo, doneMessage, takeResult } from '../listening/job'
 import { saveFile } from '../platform'
 import { stopSpeaking } from '../speech'
 import { attachRecording } from '../store'
@@ -148,6 +150,17 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
     const before = past.current.pop()
     if (before) show(before.lines, before.at)
   }
+
+  // Rebuilt on every render on purpose, so that it changes the lines that are here by then.
+  useEffect(() =>
+    takeResult(lesson.id, (pieces, purpose) => {
+      const { lines: next, left } = applyTo(lines, pieces, purpose, lang)
+      const first = next.findIndex((l) => l.start === null)
+      change(next, first === -1 ? next.length : first)
+      setEditing(false)
+      toast(doneMessage(purpose, left))
+    }),
+  )
 
   const now = () => player.current?.currentTime ?? 0
   /** When the person meant to tap. */
@@ -350,6 +363,17 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
           </section>
         )}
       </div>
+
+      {canPlay && (
+        <Automatic
+          lesson={lesson}
+          hasText={lines.some((l) => l.text.trim())}
+          onStart={async () => {
+            player.current?.pause()
+            await save()
+          }}
+        />
+      )}
 
       <section className="tap" aria-label="Timing">
         <p className="next-line" lang={lang} dir="auto">

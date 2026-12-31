@@ -2,6 +2,12 @@
 
 The apps show this to people when they are offered an update, so it is written for them. See [Publishing a new version](docs/development.md#publishing-a-new-version).
 
+## 0.9.0
+
+- Subtitles by themselves: Dogear can listen to a recording or a video and write down what is said, or find when each line of your own text is spoken. It works offline in the Windows and Android apps, after a download of 375 MB to 1 GB that you can remove again. Look for Let Dogear do it where you make subtitles, and check the lines, since it makes mistakes.
+- Turn pages by dragging them sideways with a finger. To select several words, hold the first one for a moment, then drag.
+- On Android, a tip next to Install says what to do when an update stays on Installing.
+
 ## 0.8.0
 
 - Download from YouTube, as video or only sound, in the quality you choose. Subtitles made by people become the text, and Dogear asks before it uses automatic ones. It is under Add something, only for videos you are allowed to download.

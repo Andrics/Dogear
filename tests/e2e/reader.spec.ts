@@ -198,6 +198,72 @@ test('bookmarks a place, and goes back to it later and from another page', async
   await expect(page.locator('.bookmarked')).toHaveCount(0)
 })
 
+/** Moves a finger over the screen, after resting it on the first point for a while. */
+async function finger(page: Page) {
+  const touch = await page.context().newCDPSession(page)
+  return async (points: { x: number; y: number }[], rest = 0) => {
+    for (const [i, point] of points.entries()) {
+      const type = i === 0 ? 'touchStart' : 'touchMove'
+      await touch.send('Input.dispatchTouchEvent', { type, touchPoints: [point] })
+      if (i === 0 && rest) await page.waitForTimeout(rest)
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+}
+const sideways = (from: number, to: number, y = 500) =>
+  Array.from({ length: 9 }, (_, i) => ({ x: from + ((to - from) * i) / 8, y }))
+
+test('dragging the page sideways turns it, and nothing else', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'needs a touch screen')
+  await begin(page)
+  await paste(
+    page,
+    Array.from({ length: 26 }, (_, i) => `Línea ${i} ${'muchas '.repeat(16)}puertas.`).join('\n'),
+  )
+  const swipe = await finger(page)
+  const shown = (n: number) => expect(page.getByText(`Page ${n} of 4`)).toBeVisible()
+  const settled = async () => {
+    await expect
+      .poll(() =>
+        page.locator('.sheet').evaluate((el) => ({
+          left: el.getBoundingClientRect().left,
+          moving: el.getAnimations().length,
+        })),
+      )
+      .toEqual({ left: 0, moving: 0 })
+    await expect(page.locator('.text .selected')).toHaveCount(0)
+    await expect(page.locator('.text .word:not(.new)')).toHaveCount(0)
+  }
+  await shown(1)
+  // There is nothing before the first page.
+  await swipe(sideways(60, 340))
+  await settled()
+  await shown(1)
+  await swipe(sideways(340, 60))
+  await shown(2)
+  await settled()
+  await swipe(sideways(60, 340))
+  await shown(1)
+  await settled()
+  // From the very edge, it's Android's back gesture.
+  await swipe(sideways(408, 120))
+  await settled()
+  await shown(1)
+  await swipe(sideways(340, 60))
+  await shown(2)
+  await settled()
+  await swipe(sideways(340, 60))
+  await shown(3)
+  await settled()
+  await swipe(sideways(340, 60))
+  await shown(4)
+  await settled()
+  // The last page is only finished with its button.
+  await swipe(sideways(340, 60))
+  await settled()
+  await shown(4)
+})
+
 test('a finger selects words sideways, and still scrolls up and down', async ({
   page,
   isMobile,
@@ -205,14 +271,7 @@ test('a finger selects words sideways, and still scrolls up and down', async ({
   test.skip(!isMobile, 'needs a touch screen')
   await begin(page)
   await openStory(page)
-  const touch = await page.context().newCDPSession(page)
-  const swipe = async (points: { x: number; y: number }[]) => {
-    for (const [i, point] of points.entries()) {
-      const type = i === 0 ? 'touchStart' : 'touchMove'
-      await touch.send('Input.dispatchTouchEvent', { type, touchPoints: [point] })
-    }
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  }
+  const swipe = await finger(page)
   const middle = async (text: string) => {
     const box = await word(page, text).boundingBox()
     if (!box) throw new Error(`${text} is not shown`)
@@ -221,6 +280,7 @@ test('a finger selects words sideways, and still scrolls up and down', async ({
   const [from, to] = [await middle('Todos'), await middle('sábados')]
   await swipe(
     [0, 0.2, 0.4, 0.6, 0.8, 1].map((k) => ({ x: from.x + (to.x - from.x) * k, y: from.y })),
+    300,
   )
   await expect(page.locator('.panel h2')).toHaveText('Todos los sábados')
   await expect(page.locator('.panel')).toBeVisible()

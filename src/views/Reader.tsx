@@ -30,6 +30,7 @@ import { language } from '../lib/languages'
 import type { Status } from '../lib/terms'
 import { joinSentences, pageOf, paginate, parseText, runsOn } from '../lib/text'
 import { useLook, useShown } from '../look'
+import { usePageDrag } from '../pagedrag'
 import { go } from '../router'
 import { speak, stopSpeaking } from '../speech'
 import {
@@ -104,6 +105,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
   /** The sentence that reading aloud stopped at. */
   const heard = useRef(-1)
   const top = useRef<HTMLDivElement>(null)
+  const sheet = useRef<HTMLElement>(null)
   const hasRecording = useLiveQuery(
     async () => (await db.recordings.where('lessonId').equals(lesson.id).count()) > 0,
     [lesson.id],
@@ -202,6 +204,20 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
       go('library')
     }
   }
+
+  // Pages of a language written from the right turn the other way.
+  const onward = language(lang).rtl ? -1 : 1
+  const dragging = usePageDrag({
+    sheet,
+    page: pageIndex,
+    canTurn: (side) => pages[pageIndex + side * onward] !== undefined,
+    onTurn: async (side) => {
+      if (side === onward) return turnPage(false).catch(toastError)
+      stopSpeaking()
+      setReading(null)
+      await showPage(pageIndex - 1).catch(toastError)
+    },
+  })
 
   const bookmarks = useMemo(() => bookmarksOf(lesson), [lesson])
   const bookmarked = useMemo(() => new Set(bookmarks.map((b) => b.sentence)), [bookmarks])
@@ -644,7 +660,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
 
           <Outdated lessonId={lesson.id} kind="audio" />
           <div className="reader-body">
-            <article className="sheet">
+            <article className="sheet" ref={sheet} {...dragging.handlers}>
               <span className="fold" aria-hidden="true" />
               {pageIndex === 0 ? (
                 <LessonTitle lesson={lesson} />
@@ -675,6 +691,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
                 }}
                 joined={joined}
                 touch
+                busy={dragging.turning}
                 style={{ fontSize: settings.textSize }}
               >
                 {page.paragraphs.map((paragraph) => (
@@ -785,6 +802,10 @@ function Legend({ newWords }: { newWords: number }) {
     <aside className="panel legend" aria-label="How this page works">
       <h2>{newWords === 0 ? 'No new words here' : `${newWords} new on this page`}</h2>
       <p>Tap a word to see what it means and save it.</p>
+      <p className="by-touch">
+        Drag the page sideways to turn it. To select several words, hold the first one for a moment,
+        then drag.
+      </p>
       <ul>
         <li>
           <span className="word new">word</span> You haven't met it here before
