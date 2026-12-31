@@ -27,7 +27,7 @@ test('the level can be left to the person', async ({ page }) => {
   await openStory(page)
   await page.getByRole('button', { name: 'Reader options' }).click()
   await page.getByLabel('Start new words at 1').uncheck()
-  await page.getByRole('heading', { name: 'La página doblada' }).click()
+  await page.locator('.turn .hint').click()
   await expect(page.getByLabel('Start new words at 1')).toHaveCount(0)
 
   await word(page, 'mercado').click()

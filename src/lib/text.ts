@@ -25,6 +25,10 @@ export interface Paragraph {
   sentences: Sentence[]
 }
 
+/** How much there is to say in a paragraph, whether its language has spaces or not. */
+export const sizeOf = ({ sentences }: Paragraph) =>
+  sentences.reduce((n, { text }) => n + text.replace(/\s/g, '').length, 0)
+
 export interface Page {
   paragraphs: Paragraph[]
   /** Index of the first sentence, and one past the last. */

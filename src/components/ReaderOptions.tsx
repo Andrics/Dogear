@@ -1,11 +1,17 @@
 import { updateSettings, useSettings } from '../store'
 import { AccentsOffer } from './AccentsDownload'
 import { ChineseOptions } from './ChineseOptions'
+import { Icon } from './Icon'
 import { ReadingsChoice } from './ReadingsChoice'
 import { SplitterDownload } from './SplitterDownload'
 
 /** How the reader looks and behaves. Each option is one row. */
-export function ReaderOptions({ lang }: { lang: string }) {
+export function ReaderOptions(props: {
+  lang: string
+  /** The lesson whose recording has subtitles, or could have them. */
+  subtitles?: { id: string; made: boolean } | undefined
+}) {
+  const { lang, subtitles } = props
   const { autoLevel, readings, textSize } = useSettings()
   return (
     <>
@@ -55,6 +61,19 @@ export function ReaderOptions({ lang }: { lang: string }) {
           onChange={(e) => updateSettings({ autoLevel: e.target.checked })}
         />
       </label>
+      {subtitles && (
+        <div className="setting">
+          <span>Subtitles</span>
+          <a
+            className="button"
+            href={`#/subtitles/${subtitles.id}`}
+            aria-label={subtitles.made ? 'Edit subtitles' : 'Make subtitles'}
+          >
+            <Icon name="captions" />
+            {subtitles.made ? 'Edit' : 'Make'}
+          </a>
+        </div>
+      )}
     </>
   )
 }

@@ -25,6 +25,27 @@ export function cueBeside(cues: Cue[], time: number, by: 1 | -1): number {
   return starts.findLast((start) => start < time - 1) ?? 0
 }
 
+/**
+ * How much is said in each equal part of a recording, from 0 for silence to 1. Taken from the
+ * lines and how long their text is, so the sound itself never has to be read.
+ */
+export function loudness(cues: Cue[], sizes: number[], length: number, parts: number): number[] {
+  const said = new Array<number>(parts).fill(0)
+  const part = length / parts
+  for (const [i, { start, end }] of cues.entries()) {
+    // Lines that aren't timed yet have a start below zero.
+    if (start < 0 || end <= start) continue
+    const speed = (sizes[i] ?? 0) / (end - start)
+    for (let p = Math.floor(start / part); p < parts && p * part < end; p++) {
+      const shared = Math.min(end, (p + 1) * part) - Math.max(start, p * part)
+      said[p] = (said[p] ?? 0) + (speed * Math.max(0, shared)) / part
+    }
+  }
+  const most = Math.max(...said)
+  // The root keeps one hurried line from flattening all the others.
+  return said.map((n) => (most > 0 ? Math.sqrt(n / most) : 0))
+}
+
 /** A longer stretch is no longer about one sentence. */
 const LONGEST = 30
 
