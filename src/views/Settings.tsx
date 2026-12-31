@@ -208,8 +208,12 @@ export function Settings() {
           <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. The Japanese
           word splitter is <a href="https://github.com/lindera/lindera">Lindera</a>, with the IPADIC
           dictionary by the Nara Institute of Science and Technology (
-          <a href="https://andrics.github.io/Dogear/ipadic-notice.txt">its notice</a>). Pitch
-          accents come from <a href="https://clrd.ninjal.ac.jp/unidic/en/">UniDic</a> by the UniDic
+          <a href="https://andrics.github.io/Dogear/ipadic-notice.txt">its notice</a>). The lists of
+          word forms are made from <a href="https://github.com/adbar/simplemma">Simplemma</a> and
+          its sources (
+          <a href="https://andrics.github.io/Dogear/forms-notice.txt">their licenses</a>), and{' '}
+          <a href="https://github.com/hermitdave/FrequencyWords">FrequencyWords</a>. Pitch accents
+          come from <a href="https://clrd.ninjal.ac.jp/unidic/en/">UniDic</a> by the UniDic
           Consortium (<a href="https://andrics.github.io/Dogear/unidic-notice.txt">its notice</a>).
           Simplified and traditional characters are converted with{' '}
           <a href="https://github.com/BYVoid/OpenCC">OpenCC</a> (

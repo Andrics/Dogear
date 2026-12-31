@@ -9,7 +9,7 @@ import { download, fetchOffer, getCatalog } from './dictionaries'
 import { cutsMark } from './lib/cuts'
 import { language } from './lib/languages'
 import { measure } from './lib/lesson'
-import { RULES } from './lib/morphemes'
+import { RULES, type Word } from './lib/morphemes'
 import { ENGINE } from './lib/splitpack'
 import {
   forgetPrepared,
@@ -24,7 +24,7 @@ import { updateSettings, useSettings, useVocabulary } from './store'
 
 const LANG = 'ja'
 /** When this changes, people are asked whether to split their lessons again. */
-const VERSION = `${ENGINE}/${RULES}`
+export const VERSION = `${ENGINE}/${RULES}`
 /** Stands for the words that the browser finds. */
 const BROWSER = 'browser'
 /** Stands between words in `plain`. No text has it. */
@@ -100,10 +100,12 @@ function stop() {
   worker = null
 }
 
-function ask(to: Worker, question: Question): Promise<Extract<Answer, { words: unknown }>> {
+type Result = Exclude<Answer, { error: string }>
+
+function ask<R extends Result>(to: Worker, question: Question): Promise<R> {
   return new Promise((resolve, reject) => {
     to.onmessage = ({ data }: MessageEvent<Answer>) =>
-      'error' in data ? reject(new Error(data.error)) : resolve(data)
+      'error' in data ? reject(new Error(data.error)) : resolve(data as R)
     to.onerror = (event) => reject(new Error(event.message || 'The word splitter stopped.'))
     to.postMessage(question, 'pack' in question ? [question.pack.buffer] : [])
   })
@@ -122,14 +124,14 @@ async function begin(): Promise<Worker> {
   return started
 }
 
-/** Splits sentences into tokens. One request goes after the other. */
-function split(sentences: string[]): Promise<Token[][]> {
+/** One request goes after the other. */
+function request<R extends Result>(question: Question): Promise<R> {
   const mine = turn.then(async () => {
     clearTimeout(idle)
     try {
-      const { words } = await ask(worker ?? (await begin()), { sentences })
+      const result = await ask<R>(worker ?? (await begin()), question)
       idle = setTimeout(stop, IDLE)
-      return words.map((w) => tokensOf(w, LANG))
+      return result
     } catch (error) {
       stop()
       throw error
@@ -137,6 +139,18 @@ function split(sentences: string[]): Promise<Token[][]> {
   })
   turn = mine.catch(() => {})
   return mine
+}
+
+/** Splits sentences into tokens. */
+async function split(sentences: string[]): Promise<Token[][]> {
+  const { words } = await request<{ words: Word[][] }>({ sentences })
+  return words.map((w) => tokensOf(w, LANG))
+}
+
+/** The form a dictionary lists of each word. */
+export async function dictionaryForms(words: string[]): Promise<Map<string, string>> {
+  const { bases } = await request<{ bases: string[] }>({ forms: words })
+  return new Map(words.map((word, i) => [word, bases[i] as string]))
 }
 
 /** What split a lesson when its words were counted, and how those words were corrected. */

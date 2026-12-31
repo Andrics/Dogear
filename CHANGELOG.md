@@ -7,6 +7,7 @@ The apps show this to people when they are offered an update, so it is written f
 - Listen to easy stories read by a person. Twelve languages have up to 29 recorded stories each, and the line being read lights up. Recordings are separate downloads, so the app stays small.
 - Join or split words that were cut wrongly: tap one, then Join or split. Dogear remembers it for all your lessons, or only for that sentence, and syncs it to your other devices. Settings lists your corrections, so you can take them back.
 - Updating Dogear never changes the words of a lesson you already opened. When there is a newer way of finding Japanese words, it asks first.
+- Stats can also count the words you know with their forms put together, so “go” and “went” are one word. It works for 24 languages, after a small download, and says so where it can't be done reliably. The number you know stays as it is.
 - Add your own dictionaries from files, in Settings: Yomitan, StarDict, or a simple list of words. You can have several for one language and choose which one shows first.
 - On Android, updating no longer uses the phone's installer screen, which could stay on Installing without an end. This helps from the update after this one.
 

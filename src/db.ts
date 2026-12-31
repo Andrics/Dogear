@@ -145,6 +145,9 @@ export interface DictionaryBlock {
 /** Downloaded pitch accents. Their blocks are kept with those of the dictionaries. */
 export type StoredAccents = StoredDictionary
 
+/** A downloaded list of word forms. Its blocks are kept there too. */
+export type StoredForms = StoredDictionary
+
 /** What splits a language into words. The download itself is kept apart, since it is big. */
 export interface StoredSplitter {
   lang: string
@@ -201,6 +204,7 @@ export class AppDatabase extends Dexie {
   accents!: Table<StoredAccents, string>
   /** How the person corrected words. They sync like pictures, apart from everything else. */
   cuts!: Table<Cut, string>
+  forms!: Table<StoredForms, string>
   meta!: Table<{ key: string; value: unknown }, string>
 
   constructor(name = 'dogear') {
@@ -222,7 +226,8 @@ export class AppDatabase extends Dexie {
     this.version(7).stores({ pictures: 'lessonId' })
     this.version(8).stores({ accents: 'lang' })
     this.version(9).stores({ cuts: 'id, lang' })
-    this.version(10).stores({ ownDictionaries: 'id, lang' })
+    this.version(10).stores({ forms: 'lang' })
+    this.version(11).stores({ ownDictionaries: 'id, lang' })
   }
 }
 

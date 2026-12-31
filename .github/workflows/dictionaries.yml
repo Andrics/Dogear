@@ -16,6 +16,7 @@ on:
       - "src/lib/languages.ts"
       - "src/lib/text.ts"
       - "src/lib/accents.ts"
+      - "src/lib/forms.ts"
       - "src/lib/analyser.ts"
       - "src/lib/morphemes.ts"
       - "src/lib/splitpack.ts"
@@ -70,6 +71,24 @@ jobs:
           echo "db9d4572d9fdd4d00a97949d4b0741ec480ee05a7e7e2e32f547500dae27b245  unidic.tar.gz" | sha256sum --check
           mkdir unidic
           tar --extract --gzip --file unidic.tar.gz --directory unidic --strip-components 3 unidic-lite-1.0.8/unidic_lite/dicdir/{sys.dic,BSD}
+          copy() { # name, address, commit, then the files that are needed
+            git init --quiet "$1"
+            git -C "$1" remote add origin "https://github.com/$2"
+            git -C "$1" sparse-checkout set --no-cone "${@:4}"
+            git -C "$1" fetch --quiet --depth 1 --filter=blob:none origin "$3"
+            git -C "$1" -c advice.detachedHead=false checkout --quiet FETCH_HEAD
+          }
+          # Always the same editions, so that people only download a list of word forms again
+          # when there is a better one. Check them with dictionaries/measure.ts before a change.
+          copy simplemma adbar/simplemma ab032ddc9fb080b91d994a15003dbd626fadc439 /simplemma/ /licenses/
+          copy frequencies hermitdave/FrequencyWords 525f9b560de45753a5ea01069454e72e9aa541c6 '/content/2018/*/*_50k.txt'
+          languages="$(node -p "
+            const { LANGUAGES } = require('../src/lib/languages.ts')
+            const { groupingOf } = require('../src/lib/forms.ts')
+            LANGUAGES.map((l) => l.code).filter((l) => groupingOf(l) === 'list').join(' ')")"
+          # shellcheck disable=SC2086
+          python3 ../dictionaries/forms.py simplemma frequencies forms $languages
+          cp -r simplemma/licenses forms/
           gh release download --repo scriptin/jmdict-simplified --pattern 'jmdict-eng-[0-9]*.json.zip'
           unzip -p jmdict-eng-*.json.zip > jmdict.json
           wait $!

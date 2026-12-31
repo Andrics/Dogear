@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { type CSSProperties, useState } from 'react'
+import { FormCount } from '../components/FormCount'
 import { db } from '../db'
 import { language } from '../lib/languages'
 import {
@@ -49,6 +50,7 @@ export function Stats() {
           words you know
           <small>Each form counts, like “go” and “went”</small>
         </p>
+        <FormCount key={lang} lang={lang} terms={words} />
         <dl>
           <Fact name="Learning now" value={learning.length} />
           <Fact name="Days in a row" value={streak(activity)} />
