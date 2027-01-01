@@ -20,7 +20,7 @@ function ffmpeg(args: string[], input?: Uint8Array): Promise<Buffer> {
 
 const FORMAT = ['-f', 's16le', '-ar', `${RATE}`, '-ac', '1']
 
-async function decode(file: string): Promise<Int16Array> {
+export async function decode(file: string): Promise<Int16Array> {
   const data = await ffmpeg(['-i', file, ...FORMAT, '-'])
   return new Int16Array(new Uint8Array(data).buffer)
 }
@@ -104,6 +104,49 @@ export function timeLines(lines: string[], length: number, pauses: Cue[]): Cue[]
 
 const round = (n: number) => Math.round(n * 100) / 100
 
+/** One MP3 from several sounds. */
+async function encode(sounds: Int16Array[], tags: Record<string, string>): Promise<Buffer> {
+  const sound = Buffer.concat(
+    sounds.map((s) => new Uint8Array(s.buffer, s.byteOffset, s.byteLength)),
+  )
+  return ffmpeg(
+    [
+      ...[...FORMAT, '-i', '-', '-c:a', 'libmp3lame', '-b:a', '64k', '-id3v2_version', '3'],
+      ...Object.entries(tags).flatMap(([name, value]) => ['-metadata', `${name}=${value}`]),
+      // Two runs give the same file, so nothing is published again without a reason.
+      ...['-fflags', '+bitexact', '-f', 'mp3', '-'],
+    ],
+    sound,
+  )
+}
+
+/** How long a sound is, in seconds. */
+export const lengthOf = (sound: Int16Array) => sound.length / RATE
+
+/** Silence between two sentences, long enough to say one again, in seconds. */
+const GAP = 1
+
+/** Joins recordings of single sentences. Each one is as long as its recording, without the gap. */
+export async function joinSentences(
+  sounds: Int16Array[],
+  tags: Record<string, string>,
+): Promise<{ data: Uint8Array; cues: Cue[] }> {
+  const silence = new Int16Array(RATE * GAP)
+  let at = 0
+  const cues = sounds.map((sound) => {
+    const start = at
+    at += lengthOf(sound) + GAP
+    return { start: round(start), end: round(start + lengthOf(sound)) }
+  })
+  return {
+    data: await encode(
+      sounds.flatMap((sound) => [sound, silence]),
+      tags,
+    ),
+    cues,
+  }
+}
+
 /** Joins the recordings of a title and its pages, and makes them smaller. */
 export async function joinRecordings(
   files: string[],
@@ -112,7 +155,7 @@ export async function joinRecordings(
 ): Promise<{ data: Uint8Array; cues: Cue[] } | { fault: string }> {
   const sounds: Int16Array[] = []
   for (const file of files) sounds.push(await decode(file))
-  const seconds = sounds.map((sound) => sound.length / RATE)
+  const seconds = sounds.map(lengthOf)
   const fault = faultOf(seconds[0] ?? 0, seconds.slice(1), pages)
   if (fault) return { fault }
 
@@ -128,15 +171,5 @@ export async function joinRecordings(
       end: round(start + c.end),
     }))
   })
-  const sound = Buffer.concat(sounds.map((s) => new Uint8Array(s.buffer)))
-  const data = await ffmpeg(
-    [
-      ...[...FORMAT, '-i', '-', '-c:a', 'libmp3lame', '-b:a', '64k', '-id3v2_version', '3'],
-      ...Object.entries(tags).flatMap(([name, value]) => ['-metadata', `${name}=${value}`]),
-      // Two runs give the same file, so nothing is published again without a reason.
-      ...['-fflags', '+bitexact', '-f', 'mp3', '-'],
-    ],
-    sound,
-  )
-  return { data, cues }
+  return { data: await encode(sounds, tags), cues }
 }

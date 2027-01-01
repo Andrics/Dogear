@@ -1,6 +1,6 @@
 import type { Lesson } from '../db'
 import { buildLesson, replaceContent } from './lesson'
-import { type StoryFile, type StoryOffer, storyLessonId } from './stories'
+import { isSet, offerLessonId, type Placed, type StoryFile } from './stories'
 import { parseText } from './text'
 
 /**
@@ -20,8 +20,17 @@ export function pairSentences(pages: StoryFile['pages'], lang: string): string[]
   return paired.some(Boolean) ? paired : undefined
 }
 
+const placeOf = (offer: Placed) =>
+  isSet(offer)
+    ? { course: 'Short sentences', order: Number(offer.id) }
+    : {
+        course: 'Easy stories',
+        // In the same order as the list they were downloaded from.
+        order: (offer.level * 1000 + offer.pages) * 10_000 + Number(offer.id),
+      }
+
 export function storyLesson(
-  offer: Pick<StoryOffer, 'id' | 'level' | 'pages'>,
+  offer: Placed,
   story: StoryFile,
   lang: string,
   /** When it was deleted, if it was here before. */
@@ -37,10 +46,8 @@ export function storyLesson(
     },
     lang,
     {
-      id: storyLessonId(lang, offer.id),
-      course: 'Easy stories',
-      // In the same order as the list they were downloaded from.
-      order: (offer.level * 1000 + offer.pages) * 10_000 + Number(offer.id),
+      id: offerLessonId(lang, offer),
+      ...placeOf(offer),
       // An old date, so that a copy that has been read always wins a merge. Only one that is
       // brought back has to be later than its own deletion.
       updatedAt: deletedAt + 1,
@@ -57,7 +64,7 @@ export function storyLesson(
  */
 export function withTiming(
   lesson: Lesson,
-  offer: Pick<StoryOffer, 'id' | 'level' | 'pages'>,
+  offer: Placed,
   story: StoryFile,
   device: string,
   now = Date.now(),

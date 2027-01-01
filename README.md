@@ -114,6 +114,8 @@ Slower and faster playback is done by [Signalsmith Stretch](https://github.com/S
 
 The easy stories aren't part of the app. They come from [African Storybook](https://www.africanstorybook.org) and the translators of the [Global African Storybook Project](https://github.com/global-asp/global-asp), under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/). Only stories whose text and pictures both allow it are offered, and each one names who made it on its last page. The recordings of some come from [Global Storybooks](https://globalstorybooks.net), under the same license.
 
+The short sentences and their recordings aren't part of the app either. They are from the [TUFS Language Modules](https://www.coelang.tufs.ac.jp/mt/vmod/) of the Tokyo University of Foreign Studies, and the English of the Japanese ones is from [TALPCo](https://github.com/matbahasa/TALPCo). Both are under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/).
+
 The starter stories were written for this project and fall under the same license as the app. The pictures on this page show stories by several authors, who are [named here](docs/images/README.md).
 
 </details>

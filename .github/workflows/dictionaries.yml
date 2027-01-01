@@ -53,6 +53,11 @@ jobs:
           stories/get.sh story-originals
           node stories/build.ts story-originals site/stories
           rm -rf story-originals
+      - name: Make the short sentences
+        run: |
+          stories/getsentences.sh sentence-originals
+          node stories/buildsentences.ts sentence-originals site/stories
+          rm -rf sentence-originals
       - name: Get the originals
         env:
           GH_TOKEN: ${{ github.token }}

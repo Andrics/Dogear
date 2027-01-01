@@ -69,6 +69,8 @@ Download illustrated children's stories in 27 languages, sorted by how much text
 
 In twelve languages, most of the stories that Global Storybooks recorded can also be read to you by a person: Arabic, Chinese, English, French, German, Italian, Korean, Persian, Polish, Portuguese, Spanish and Turkish. Recordings are downloads of their own, about 1.3 MB each, so take only the ones you want: **With recording** gets the story and its voice together, and **Add recording** adds the voice to a story you already have. The line being read lights up, and reviews can play the original sentence. All other stories use the voice of your device.
 
+Below the stories are **short sentences**, each read by a person, in 13 languages: Arabic, Chinese, English, French, German, Indonesian, Japanese, Korean, Portuguese, Russian, Spanish, Turkish and Vietnamese. They come in sets of about 20, and the first sets have the shortest sentences. A set becomes a lesson like any other. The Japanese ones have an English translation. Save a sentence, and your reviews play the same voice.
+
 ### Read Japanese
 
 One more download finds whole words in Japanese lessons and shows furigana or romaji above them. Choose which behind the gear in the reader.

@@ -206,3 +206,100 @@ test('refuses a damaged story, and says when there are none or no connection', a
   await expect(page.getByText("The stories can't be reached right now.")).toBeVisible()
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
 })
+
+/** Publishes sets of two sentences each, for Spanish. */
+async function publishSentences(page: Page, count: number) {
+  const sound = wav(7)
+  const files = new Map<string, Buffer>([['set.mp3', sound]])
+  const source = {
+    license: 'CC BY 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    project: 'Language Modules',
+    url: 'https://example.org/modules',
+  }
+  const sets = Array.from({ length: count }, (_, i) => {
+    const id = `000${i + 1}`
+    const title = `Spanish sentences ${i + 1}`
+    const data = Buffer.from(
+      JSON.stringify({
+        title,
+        pages: [
+          { text: 'Abre la boca.', english: 'Open your mouth.' },
+          { text: '¿Tocas el piano?' },
+        ],
+        credit: { text: 'the University', ...source },
+        voice: {
+          name: 'speakers of the University',
+          ...source,
+          cues: [
+            { start: 0, end: 3 },
+            { start: 4, end: 6 },
+          ],
+        },
+      }),
+    )
+    files.set(`set-${id}.json`, data)
+    return {
+      id,
+      title,
+      first: 'Abre la boca.',
+      sentences: 2,
+      audio: describe('set.mp3', sound),
+      ...describe(`set-${id}.json`, data),
+    }
+  })
+  files.set('sentences-es.json', Buffer.from(JSON.stringify({ format: 1, sets })))
+  await page.route(/\/stories\/(sentences-|set)[^/]*$/, (route) => {
+    const body = files.get(route.request().url().split('/').pop() ?? '')
+    return body
+      ? route.fulfill({ body, headers: { 'Access-Control-Allow-Origin': '*' } })
+      : route.fulfill({ status: 404 })
+  })
+}
+
+test('downloads short sentences with their voices, and hears one again in a review', async ({
+  page,
+  context,
+}) => {
+  await begin(page)
+  await publish(page)
+  await publishSentences(page, 7)
+  await page.goto('/#/stories')
+  const sets = page.getByRole('region', { name: 'Short sentences' })
+  await expect(sets.getByText('14 everyday sentences')).toBeVisible()
+  await expect(sets.getByRole('listitem')).toHaveCount(5)
+  await sets.getByRole('button', { name: 'Show all 7 sets' }).click()
+  await expect(sets.getByRole('listitem')).toHaveCount(7)
+
+  await sets.getByRole('button', { name: /^Download .*Spanish sentences 2$/ }).click()
+  await expect(page.getByText('Spanish sentences 2 is in your library')).toBeVisible()
+  await context.setOffline(true)
+  await sets.getByRole('link', { name: 'Open Spanish sentences 2' }).click()
+  const credit = page.locator('.story-credit')
+  await expect(credit).toContainText(
+    'Read by speakers of the University. Recording from Language Modules, under CC BY 4.0',
+  )
+  await word(page, 'boca').click()
+  await page.getByRole('button', { name: 'Translate sentence' }).click()
+  await expect(page.getByText('Open your mouth.')).toBeVisible()
+  await page.getByRole('button', { name: 'Save sentence' }).click()
+
+  await page.goto('/#/review')
+  await page.getByRole('button', { name: 'Practise ahead' }).click()
+  await page.getByRole('button', { name: 'Show answer' }).click()
+  await expect(page.getByText('From Spanish sentences 2')).toBeVisible()
+})
+
+test('downloads all sets of sentences at once', async ({ page }) => {
+  await begin(page)
+  await publish(page)
+  await publishSentences(page, 2)
+  await page.goto('/#/stories')
+  const sets = page.getByRole('region', { name: 'Short sentences' })
+  await sets.getByRole('button', { name: /^Download all 2 sets/ }).click()
+  await expect(page.getByText('The sentences are in your library')).toBeVisible()
+  await expect(sets.getByRole('link', { name: /^Open / })).toHaveCount(2)
+  await expect(sets.getByRole('button')).toHaveCount(0)
+  await page.goto('/#/library')
+  await expect(page.getByRole('heading', { name: 'Short sentences' })).toBeVisible()
+})

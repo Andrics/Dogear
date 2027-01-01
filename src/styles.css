@@ -664,6 +664,24 @@ input[type="checkbox"] {
   border-top: 1px solid var(--line);
 }
 
+.sentence-sets {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+.sentence-sets ul {
+  width: 100%;
+}
+
+.sentence-sets p {
+  margin: 0;
+}
+
+.sentence-set {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .story .thumb-place {
   grid-area: auto;
 }
