@@ -8,7 +8,10 @@ import static org.junit.Assert.assertTrue;
 import android.content.Context;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
+import android.net.Uri;
 import android.os.ParcelFileDescriptor;
+import android.webkit.WebChromeClient;
+import android.webkit.WebView;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.BufferedReader;
@@ -25,7 +28,12 @@ import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.TreeMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -226,5 +234,61 @@ public class DownloadTest {
             int before = samples(parts.get(1), "audio/").size();
             assertTrue(type, Math.abs(samples(whole, "audio/").size() - before) <= 2);
         }
+    }
+
+    /** What the app's own web view says about a file: "ok" once it has moved to a later moment. */
+    private String playing(File file) throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> answer = new AtomicReference<>("No answer");
+        AtomicReference<WebView> view = new AtomicReference<>();
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            WebView web = new WebView(context);
+            view.set(web);
+            web.getSettings().setJavaScriptEnabled(true);
+            web.getSettings().setAllowFileAccess(true);
+            web.setWebChromeClient(
+                new WebChromeClient() {
+                    @Override
+                    public void onReceivedTitle(WebView from, String title) {
+                        if (!title.startsWith("= ")) return;
+                        answer.set(title.substring(2));
+                        done.countDown();
+                    }
+                }
+            );
+            String page = "<video preload=auto muted src=\"" + Uri.fromFile(file) + "\"></video><script>"
+                + "const v = document.querySelector('video');"
+                + "v.onloadeddata = () => { v.currentTime = 2 };"
+                + "v.onseeked = () => { document.title = '= ok' };"
+                + "v.onerror = () => { document.title = '= ' + v.error.code + ' ' + v.error.message };"
+                + "</script>";
+            web.loadDataWithBaseURL("file:///test/", page, "text/html", "utf-8", null);
+        });
+        done.await(30, TimeUnit.SECONDS);
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> view.get().destroy());
+        return answer.get();
+    }
+
+    @Test
+    public void makesFilesThatTheAppCanPlay() throws Exception {
+        Map<String, String> answers = new TreeMap<>();
+        Map<String, String> expected = new TreeMap<>();
+        for (String type : new String[] { "mp4", "webm" }) {
+            File film = asset("film." + type);
+            File sound = asset("sound." + type);
+            answers.put(type + " before", playing(sound));
+            for (List<File> parts : List.of(List.of(film, sound), List.of(sound))) {
+                File whole = new File(context.getCacheDir(), "played." + type);
+                whole.delete();
+                int mode = ParcelFileDescriptor.MODE_READ_WRITE | ParcelFileDescriptor.MODE_CREATE;
+                try (ParcelFileDescriptor target = ParcelFileDescriptor.open(whole, mode)) {
+                    Joiner.join(parts, type.equals("webm"), target.getFileDescriptor(), () -> false);
+                }
+                String name = type + (parts.size() == 2 ? " film" : " sound");
+                answers.put(name, playing(whole));
+            }
+        }
+        for (String name : answers.keySet()) expected.put(name, "ok");
+        assertEquals(expected, answers);
     }
 }
