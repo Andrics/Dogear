@@ -8,7 +8,7 @@
 
 Tap a word to see what it means. Dogear remembers which words you know, so every page gets easier.
 
-[**Download for Windows**](https://github.com/Andrics/Dogear/releases/download/v0.11.0/Dogear-0.11.0-Windows-Setup.exe) &nbsp;•&nbsp; [**Download for Android**](https://github.com/Andrics/Dogear/releases/download/v0.11.0/Dogear-0.11.0-Android.apk) &nbsp;•&nbsp; [Run it in your browser](docs/guide.md#run-it-in-your-browser)
+[**Download for Windows**](https://github.com/Andrics/Dogear/releases/download/v0.12.0/Dogear-0.12.0-Windows-Setup.exe) &nbsp;•&nbsp; [**Download for Android**](https://github.com/Andrics/Dogear/releases/download/v0.12.0/Dogear-0.12.0-Android.apk) &nbsp;•&nbsp; [Run it in your browser](docs/guide.md#run-it-in-your-browser)
 
 [![Latest version](https://img.shields.io/github/v/release/Andrics/Dogear?style=for-the-badge&label=latest&color=2f6fbb)](https://github.com/Andrics/Dogear/releases/latest)
 [![Windows downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FAndrics%2FDogear%2Fbadges%2Fwindows.json&style=for-the-badge)](https://github.com/Andrics/Dogear/releases)
@@ -80,8 +80,8 @@ The [guide](docs/guide.md) covers every feature.
 
 | | |
 | --- | --- |
-| **Windows** | [Download the installer](https://github.com/Andrics/Dogear/releases/download/v0.11.0/Dogear-0.11.0-Windows-Setup.exe) and open it. If Windows doesn't recognize it, choose **More info**, then **Run anyway**. [Why?](docs/guide.md#windows) |
-| **Android** | [Download the app](https://github.com/Andrics/Dogear/releases/download/v0.11.0/Dogear-0.11.0-Android.apk) on your phone and open it. Your phone may ask you to allow installing from your browser. |
+| **Windows** | [Download the installer](https://github.com/Andrics/Dogear/releases/download/v0.12.0/Dogear-0.12.0-Windows-Setup.exe) and open it. If Windows doesn't recognize it, choose **More info**, then **Run anyway**. [Why?](docs/guide.md#windows) |
+| **Android** | [Download the app](https://github.com/Andrics/Dogear/releases/download/v0.12.0/Dogear-0.12.0-Android.apk) on your phone and open it. Your phone may ask you to allow installing from your browser. |
 | **macOS, Linux** | [Run it in your browser](docs/guide.md#run-it-in-your-browser) with Node.js. |
 
 The Windows and Android apps update from inside the app.
