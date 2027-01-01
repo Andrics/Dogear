@@ -2,6 +2,12 @@
 
 The apps show this to people when they are offered an update, so it is written for them. See [Publishing a new version](docs/development.md#publishing-a-new-version).
 
+## 0.11.0
+
+- On a computer, the bar with Library, Review, Words and Stats stays at the top while you scroll.
+- The keyboard shortcuts next to the text and in reviews are readable again, and the Save button for a DeepL key no longer sticks to its field.
+- On phones, long pages scroll to their very end, and no longer show through behind the clock.
+
 ## 0.10.0
 
 - Listen to easy stories read by a person. Twelve languages have up to 29 recorded stories each, and the line being read lights up. Recordings are separate downloads, so the app stays small.

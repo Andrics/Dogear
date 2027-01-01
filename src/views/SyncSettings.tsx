@@ -100,7 +100,7 @@ function Connect() {
         </li>
         <li>
           <form
-            className="answer"
+            className="field-button"
             onSubmit={(e) => {
               e.preventDefault()
               setBusy(true)
