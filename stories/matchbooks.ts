@@ -26,6 +26,8 @@ const book = sources.find((b) => `${b.lang}-${b.id}` === wanted)
 if (!book) throw new Error(`There is no book ${wanted} in books.json`)
 mkdirSync(work, { recursive: true })
 
+const pause = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000))
+
 async function get(url: string): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
     const problem = await fetch(url, { headers: { 'User-Agent': 'audiobook-text-matcher' } }).then(
@@ -33,8 +35,8 @@ async function get(url: string): Promise<Response> {
       (error: Error) => error,
     )
     if (problem instanceof Response) return problem
-    if (attempt === 5) throw problem
-    await new Promise((done) => setTimeout(done, attempt * 5000))
+    if (attempt === 6) throw problem
+    await pause(attempt * 15)
   }
 }
 
@@ -61,6 +63,8 @@ async function paragraphsOf({ lang, gutenberg, aozora, wikisource }: BookSource)
   const names = range ? Array.from({ length: range[1] }, (_, i) => `${range[0]}${i + 1}`) : pages
   const paragraphs: string[] = []
   for (const name of names) {
+    // Wikisource turns away whoever asks faster.
+    if (names.length > 1) await pause(2)
     const query = new URLSearchParams({
       action: 'parse',
       format: 'json',
