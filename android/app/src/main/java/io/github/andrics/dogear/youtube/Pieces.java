@@ -23,7 +23,11 @@ final class Pieces {
         final int status;
 
         RefusedException(int status) {
-            super("Answered " + status);
+            this(status, "");
+        }
+
+        RefusedException(int status, String where) {
+            super("Answered " + status + where);
             this.status = status;
         }
     }
@@ -37,10 +41,30 @@ final class Pieces {
         boolean cancelled();
     }
 
+    /** Where a file is, and who the link was made for. */
+    static class Link {
+
+        final String url;
+        final String userAgent;
+
+        Link(String url, String userAgent) {
+            this.url = url;
+            this.userAgent = userAgent;
+        }
+    }
+
+    interface Renewal {
+        /** A new link to the same file, or null when there is none. */
+        Link renew() throws IOException;
+    }
+
     private Pieces() {}
 
-    /** Gets all of the file, or what is still missing of it. */
-    static void fetch(String url, String userAgent, File target, long pieceSize, Watcher watcher)
+    /**
+     * Gets all of the file, or what is still missing of it. A link stops working after some hours, or
+     * when the phone moves to another network. So when YouTube refuses one, a new one is asked for.
+     */
+    static void fetch(Link link, Renewal renewal, File target, long pieceSize, Watcher watcher)
         throws IOException {
         long total = Long.MAX_VALUE;
         int failed = 0;
@@ -49,11 +73,15 @@ final class Pieces {
             if (watcher.cancelled()) throw new CancelledException();
             long before = target.length();
             try {
-                total = fetchPiece(url, userAgent, target, pieceSize, watcher);
+                total = fetchPiece(link, target, pieceSize, watcher);
                 if (target.length() == before && before < total) throw new IOException("Nothing came");
                 failed = 0;
-            } catch (RefusedException | CancelledException e) {
+            } catch (CancelledException e) {
                 throw e;
+            } catch (RefusedException e) {
+                Link other = e.status == 403 ? renewal.renew() : null;
+                if (other == null) throw e;
+                link = other;
             } catch (IOException e) {
                 // A piece that broke off halfway still counts as progress.
                 failed = target.length() > before ? 1 : failed + 1;
@@ -76,13 +104,13 @@ final class Pieces {
     }
 
     /** Returns how long the whole file is. */
-    private static long fetchPiece(String url, String userAgent, File target, long size, Watcher watcher)
+    private static long fetchPiece(Link link, File target, long size, Watcher watcher)
         throws IOException {
         long start = target.length();
-        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        HttpURLConnection connection = (HttpURLConnection) new URL(link.url).openConnection();
         connection.setConnectTimeout(30000);
         connection.setReadTimeout(30000);
-        connection.setRequestProperty("User-Agent", userAgent);
+        connection.setRequestProperty("User-Agent", link.userAgent);
         connection.setRequestProperty("Accept-Encoding", "identity");
         connection.setRequestProperty("Range", "bytes=" + start + "-" + (start + size - 1));
         try {
@@ -90,7 +118,7 @@ final class Pieces {
             if (status >= 500) throw new IOException("Answered " + status);
             // Everything had arrived already.
             if (status == 416 && start > 0) return start;
-            if (status != 206) throw new RefusedException(status);
+            if (status != 206) throw new RefusedException(status, " after " + start + " bytes");
             String range = connection.getHeaderField("Content-Range");
             if (range == null || !range.startsWith("bytes " + start + "-")) {
                 throw new IOException("Another part came");

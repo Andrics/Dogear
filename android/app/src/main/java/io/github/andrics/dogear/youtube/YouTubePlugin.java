@@ -28,6 +28,7 @@ import org.json.JSONException;
 import org.schabi.newpipe.extractor.MediaFormat;
 import org.schabi.newpipe.extractor.NewPipe;
 import org.schabi.newpipe.extractor.ServiceList;
+import org.schabi.newpipe.extractor.exceptions.ExtractionException;
 import org.schabi.newpipe.extractor.localization.Localization;
 import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper;
 import org.schabi.newpipe.extractor.stream.AudioStream;
@@ -60,6 +61,8 @@ public class YouTubePlugin extends Plugin {
     /** One of the files of the video that was looked at last. */
     private static class Found {
 
+        /** Tells which file it is when the video is looked at again. */
+        String key;
         String url;
         boolean video;
         boolean webm;
@@ -74,6 +77,7 @@ public class YouTubePlugin extends Plugin {
     private volatile boolean cancelled;
     private String seenId = "";
     private String seenTitle = "";
+    private boolean renewed;
     private final Map<String, Found> formats = new HashMap<>();
     private final Map<String, String> captions = new HashMap<>();
 
@@ -148,8 +152,7 @@ public class YouTubePlugin extends Plugin {
         run(call, answer -> {
             String id = idIn(call);
             tidy(id);
-            NewPipe.init(new Pages());
-            StreamInfo info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=" + id);
+            StreamInfo info = ask(id);
             formats.clear();
             captions.clear();
             seenId = id;
@@ -162,6 +165,51 @@ public class YouTubePlugin extends Plugin {
                 // It's only for show.
             }
         });
+    }
+
+    private static StreamInfo ask(String id) throws IOException, ExtractionException {
+        NewPipe.init(new Pages());
+        return StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=" + id);
+    }
+
+    private static long sizeOf(Stream s) {
+        return s.getItagItem() == null ? 0 : Math.max(0, s.getItagItem().getContentLength());
+    }
+
+    private static String keyOf(Stream s) {
+        String track = s instanceof AudioStream ? ((AudioStream) s).getAudioTrackId() : "";
+        return s.getItagItem().id + " " + track + " " + sizeOf(s);
+    }
+
+    /**
+     * Asks for new links to the same files. Only once in a download: when YouTube refuses the new
+     * ones too, it means it, and Dogear doesn't keep trying to get past that.
+     */
+    private Pieces.Link renew(Found wanted) throws IOException {
+        if (renewed || wanted.size == 0) return null;
+        renewed = true;
+        Map<String, String> links = new HashMap<>();
+        try {
+            StreamInfo info = ask(seenId);
+            List<Stream> streams = new ArrayList<>(info.getVideoOnlyStreams());
+            streams.addAll(info.getVideoStreams());
+            streams.addAll(info.getAudioStreams());
+            for (Stream s : streams) {
+                if (s.isUrl() && s.getItagItem() != null) links.put(keyOf(s), s.getContent());
+            }
+        } catch (ExtractionException e) {
+            throw new IOException(e.getMessage(), e);
+        }
+        if (!links.containsKey(wanted.key)) return null;
+        for (Found found : formats.values()) {
+            String url = links.get(found.key);
+            if (url != null) found.url = url;
+        }
+        return linkTo(wanted);
+    }
+
+    private static Pieces.Link linkTo(Found found) {
+        return new Pieces.Link(found.url, userAgentFor(found.url));
     }
 
     private JSObject describe(StreamInfo info) throws JSONException {
@@ -197,14 +245,15 @@ public class YouTubePlugin extends Plugin {
         return video;
     }
 
-    private JSObject keep(JSArray files, Stream s, boolean video, long size) {
+    private JSObject keep(JSArray files, Stream s, boolean video) {
         MediaFormat format = s.getFormat();
         if (!s.isUrl() || format == null || s.getDeliveryMethod() != DeliveryMethod.PROGRESSIVE_HTTP) return null;
         Found found = new Found();
+        found.key = s.getItagItem() == null ? "" : keyOf(s);
         found.url = s.getContent();
         found.video = video;
         found.webm = format == MediaFormat.WEBM || format == MediaFormat.WEBMA || format == MediaFormat.WEBMA_OPUS;
-        found.size = Math.max(0, size);
+        found.size = sizeOf(s);
         // Dubbed sound has the same number as the original, so that wouldn't tell them apart.
         String id = "f" + formats.size();
         formats.put(id, found);
@@ -220,8 +269,7 @@ public class YouTubePlugin extends Plugin {
         String codec = String.valueOf(s.getCodec());
         // Android can only put this kind into a file since version 14.
         if (codec.startsWith("av01") && Build.VERSION.SDK_INT < 34) return;
-        long size = s.getItagItem() == null ? 0 : s.getItagItem().getContentLength();
-        JSObject file = keep(files, s, true, size);
+        JSObject file = keep(files, s, true);
         if (file == null) return;
         // Such as 1080p60. It isn't always the real height.
         String name = String.valueOf(s.getResolution());
@@ -237,8 +285,7 @@ public class YouTubePlugin extends Plugin {
     }
 
     private void add(JSArray files, AudioStream s) {
-        long size = s.getItagItem() == null ? 0 : s.getItagItem().getContentLength();
-        JSObject file = keep(files, s, false, size);
+        JSObject file = keep(files, s, false);
         if (file == null) return;
         AudioTrackType kind = s.getAudioTrackType();
         file.put("video", false);
@@ -289,6 +336,7 @@ public class YouTubePlugin extends Plugin {
         // The parts and the finished file are there together for a moment.
         if (folder.getUsableSpace() < total * 2) throw new Problem("space");
 
+        renewed = false;
         List<File> parts = new ArrayList<>();
         Watcher watcher = new Watcher(total);
         for (Found found : wanted) {
@@ -297,7 +345,7 @@ public class YouTubePlugin extends Plugin {
             File part = new File(folder, name);
             // One that is too long, or of an unknown length, can't be continued.
             if (part.length() > found.size) part.delete();
-            Pieces.fetch(found.url, userAgentFor(found.url), part, Pieces.SIZE, watcher);
+            Pieces.fetch(linkTo(found), () -> renew(found), part, Pieces.SIZE, watcher);
             parts.add(part);
         }
         JSObject joining = new JSObject();
