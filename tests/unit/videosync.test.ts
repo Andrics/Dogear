@@ -4,90 +4,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppDatabase, type Lesson, type Video } from '../../src/db'
 import { buildLesson } from '../../src/lib/lesson'
 import { DropboxRemote } from '../../src/sync/dropbox'
-import type { StoredVideo, VideoStore } from '../../src/sync/remote'
-import { chooseVideoFor, syncVideos } from '../../src/sync/videos'
+import { settleClash, syncMedia } from '../../src/sync/media'
+import { videoShelf } from '../../src/sync/videos'
+import { MB, MemoryStore } from './memorystore'
 
 vi.hoisted(() => {
   Object.assign(globalThis, { window: { location: { protocol: 'http:' } } })
 })
-
-const MB = 1024 * 1024
-
-/** Dropbox's behavior for large files, in memory. */
-class MemoryStore implements VideoStore {
-  files = new Map<string, { data: Blob; version: string; modified: number }>()
-  uploads = new Map<string, Blob>()
-  free: number | null = null
-  sent = 0
-  got = 0
-  private count = 0
-  /** Runs before each piece moves, and may throw to stand in for a lost connection. */
-  hiccup: (moved: number) => Promise<void> | void = () => {}
-
-  async videos() {
-    return [...this.files].map(([path, { data, version, modified }]): StoredVideo => {
-      const [, , lessonId = '', name = ''] = path.split('/')
-      return { lessonId, name, path: path.toLowerCase(), size: data.size, version, modified }
-    })
-  }
-  async remove(paths: string[]) {
-    for (const key of this.files.keys()) {
-      if (paths.some((p) => `${key.toLowerCase()}/`.startsWith(`${p}/`))) this.files.delete(key)
-    }
-  }
-  async room() {
-    return this.free
-  }
-  async begin() {
-    const name = `upload${++this.count}`
-    this.uploads.set(name, new Blob())
-    return name
-  }
-  async append(upload: string, offset: number, data: Blob) {
-    await this.hiccup(this.sent)
-    const held = this.uploads.get(upload)
-    if (!held) return null
-    if (held.size !== offset) return held.size
-    this.sent += data.size
-    this.uploads.set(upload, new Blob([held, data]))
-    return offset + data.size
-  }
-  async finish(upload: string, _offset: number, path: string) {
-    const data = this.uploads.get(upload)
-    if (!data) return null
-    this.uploads.delete(upload)
-    const version = `rev${++this.count}`
-    this.files.set(path, { data, version, modified: Date.now() })
-    return version
-  }
-  async *download(version: string, from: number) {
-    const file = [...this.files.values()].find((f) => f.version === version)
-    if (!file) throw new Error('missing')
-    const bytes = new Uint8Array(await file.data.arrayBuffer())
-    for (let at = from; at < bytes.length; at += MB) {
-      await this.hiccup(this.got)
-      const piece = bytes.slice(at, at + MB)
-      this.got += piece.length
-      yield piece
-    }
-  }
-}
 
 /** One device: its database, and the files that its person chose. */
 class Device {
   static count = 0
   db = new AppDatabase(`videos-${Device.count++}`)
   files = new Map<string, Blob>()
+  shelf = videoShelf(this.db, (video) => this.read(video))
   all = false
   active = true
   problems = new Map<string, string>()
   moves: string[] = []
 
   async sync() {
-    await syncVideos({
+    await syncMedia({
       db: this.db,
       store,
-      read: (video) => this.read(video),
+      shelf: this.shelf,
       all: () => this.all,
       active: () => this.active,
       onStored: () => {},
@@ -144,7 +84,7 @@ afterEach(async () => {
   await phone.db.delete()
 })
 
-describe('syncVideos', () => {
+describe('syncing videos', () => {
   it('sends nothing until it is turned on', async () => {
     await pc.choose('a', 'one.mp4', film(1000))
     await pc.sync()
@@ -236,7 +176,7 @@ describe('syncVideos', () => {
     store.hiccup = () => {}
     store.uploads.clear()
     await pc.sync()
-    expect((await store.videos())[0]?.size).toBe(10 * MB)
+    expect((await store.stored())[0]?.size).toBe(10 * MB)
   })
 
   it('stops halfway when the person turns it off, and keeps no pieces', async () => {
@@ -263,7 +203,7 @@ describe('syncVideos', () => {
     store.free = MB
     await pc.sync()
     expect(pc.problems.get('a')).toMatch(/1 MB left, and big.mp4 needs 3.1 MB/)
-    expect((await store.videos()).map((v) => v.name)).toEqual(['small.mp4'])
+    expect((await store.stored()).map((v) => v.name)).toEqual(['small.mp4'])
   })
 
   it('says when a file was moved, and fetches it if Dropbox has it', async () => {
@@ -287,7 +227,7 @@ describe('syncVideos', () => {
     await phone.sync()
     await pc.choose('a', 'two.mp4', film(2000), Date.now() + 5000)
     await pc.sync()
-    expect((await store.videos()).map((v) => v.name)).toEqual(['two.mp4'])
+    expect((await store.stored()).map((v) => v.name)).toEqual(['two.mp4'])
     await phone.sync()
     expect(await phone.bytes('a')).toHaveLength(2000)
     expect(await phone.db.videoParts.count()).toBe(1)
@@ -300,7 +240,7 @@ describe('syncVideos', () => {
     await pc.sync()
     await phone.sync()
     expect(await phone.bytes('a')).toHaveLength(500)
-    expect((await store.videos()).map((v) => v.name)).toEqual(['one.mp4'])
+    expect((await store.stored()).map((v) => v.name)).toEqual(['one.mp4'])
   })
 
   /** What the app does when a lesson gets another video. */
@@ -322,7 +262,7 @@ describe('syncVideos', () => {
     await phone.sync()
     expect(phone.problems.get('a')).toMatch(/different video/)
     expect(same(await phone.bytes('a'), await content(film(2000, 3)))).toBe(true)
-    expect((await store.videos()).map((v) => v.name)).toEqual(['pc.mp4'])
+    expect((await store.stored()).map((v) => v.name)).toEqual(['pc.mp4'])
   }
 
   it('replaces a video even when the clock here is behind', async () => {
@@ -352,7 +292,7 @@ describe('syncVideos', () => {
 
   it('asks when both devices replaced the video, and sends the one from here', async () => {
     await clash()
-    await chooseVideoFor(phone.db, 'a', 'mine')
+    await settleClash(phone.shelf, 'a', 'mine')
     await phone.sync()
     await pc.sync()
     expect(phone.problems.get('a')).toBe('')
@@ -361,7 +301,7 @@ describe('syncVideos', () => {
 
   it('asks when both devices replaced the video, and takes the other one', async () => {
     await clash()
-    await chooseVideoFor(phone.db, 'a', 'theirs')
+    await settleClash(phone.shelf, 'a', 'theirs')
     await phone.sync()
     await pc.sync()
     expect(phone.problems.get('a')).toBe('')
@@ -378,7 +318,7 @@ describe('syncVideos', () => {
       await phone.sync()
     }
     await pc.sync()
-    expect((await store.videos()).map((v) => v.name)).toEqual(['phone.mp4'])
+    expect((await store.stored()).map((v) => v.name)).toEqual(['phone.mp4'])
     expect(pc.problems.get('a')).toMatch(/different video/)
     expect(await pc.bytes('a')).toHaveLength(3 * MB)
   })
@@ -411,7 +351,7 @@ describe('syncVideos', () => {
     broken.mockRestore()
     expect(store.files.size).toBe(2)
     await pc.sync()
-    expect((await store.videos()).map((v) => v.name)).toEqual(['two.mp4'])
+    expect((await store.stored()).map((v) => v.name)).toEqual(['two.mp4'])
   })
 
   it('removes the video of a deleted lesson, but not of one that has not arrived', async () => {

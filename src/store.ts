@@ -64,6 +64,7 @@ export interface Settings {
   reminderText: string
   /** Send this device's videos to Dropbox and fetch the others, unless a lesson says otherwise. */
   syncVideos: boolean
+  syncAudio: boolean
   /** The shape picked last, so that the pictures in a library match without effort. */
   pictureShape: Shape
   /**
@@ -104,6 +105,7 @@ const DEFAULTS: Settings = {
   reminderDays: [0, 1, 2, 3, 4, 5, 6],
   reminderText: '',
   syncVideos: false,
+  syncAudio: false,
   pictureShape: 'classic',
   splitAgain: null,
 }
@@ -382,19 +384,26 @@ export async function importTerms(terms: Term[]): Promise<number> {
   return added.length
 }
 
+export const recordingOf = (lessonId: string, file: File): Recording => ({
+  lessonId,
+  name: file.name,
+  blob: file,
+  addedAt: Date.now(),
+})
+
 export async function addLessons(lessons: Lesson[], recording?: File) {
   await db.transaction('rw', db.lessons, db.recordings, async () => {
     await db.lessons.bulkAdd(lessons)
     const first = lessons[0]
     if (recording && first) {
-      await db.recordings.put({ lessonId: first.id, name: recording.name, blob: recording })
+      await db.recordings.put(recordingOf(first.id, recording))
     }
   })
 }
 
 /** Adds a recording to a lesson that has none. `swapContent` replaces one. */
 export async function attachRecording(lessonId: string, file: File) {
-  await db.recordings.put({ lessonId, name: file.name, blob: file })
+  await db.recordings.put(recordingOf(lessonId, file))
   await updateLesson(lessonId, {})
 }
 

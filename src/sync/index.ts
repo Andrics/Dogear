@@ -1,14 +1,17 @@
 import Dexie from 'dexie'
 import { useSyncExternalStore } from 'react'
 import { db } from '../db'
+import { chooseAudioSync } from '../lib/audiochoice'
 import { createStore, getSettings, loadVocabulary } from '../store'
 import { readVideo } from '../videos'
+import { audioChoicesVersion, audioShelf, syncAudioChoices } from './audio'
 import { cutsVersion, syncCuts } from './cuts'
 import { authorizeUrl, createVerifier, DropboxRemote, redeemCode } from './dropbox'
 import { cleanUp, remoteVersion, syncOnce } from './engine'
+import { type Held, newest, type Shelf, settleClash, syncMedia, type Transfer } from './media'
 import { cleanUpPictures, picturesVersion, syncPictures } from './pictures'
-import { DisconnectedError, type StoredVideo } from './remote'
-import { chooseVideoFor, newest, syncVideos, type Transfer } from './videos'
+import { DisconnectedError, type StoredMedia } from './remote'
+import { videoShelf } from './videos'
 
 /**
  * Identifies Dogear to Dropbox. It isn't a secret: every app without a server shows it.
@@ -35,19 +38,20 @@ const status = createStore<SyncStatus>({ connected: false, busy: false, syncedAt
 export const useSyncStatus = () => useSyncExternalStore(status.subscribe, status.get)
 const update = (change: Partial<SyncStatus>) => status.set({ ...status.get(), ...change })
 
-export interface VideoStatus {
+export type MediaKind = 'audio' | 'video'
+
+export interface MediaStatus {
   /** What is in Dropbox, by lesson. Null until it is known. */
-  stored: Map<string, StoredVideo> | null
+  stored: Map<string, StoredMedia> | null
   transfer: Transfer | null
-  /** Why a lesson's video isn't in step. */
+  /** Why a lesson's file isn't in step. */
   problems: Map<string, string>
 }
 
-const NO_VIDEOS: VideoStatus = { stored: null, transfer: null, problems: new Map() }
-const videoStatus = createStore(NO_VIDEOS)
-export const useVideoStatus = () => useSyncExternalStore(videoStatus.subscribe, videoStatus.get)
-const updateVideos = (change: Partial<VideoStatus>) =>
-  videoStatus.set({ ...videoStatus.get(), ...change })
+const NOTHING: MediaStatus = { stored: null, transfer: null, problems: new Map() }
+const mediaStatus = { audio: createStore(NOTHING), video: createStore(NOTHING) }
+export const useMediaStatus = (kind: MediaKind) =>
+  useSyncExternalStore(mediaStatus[kind].subscribe, mediaStatus[kind].get)
 
 let remote: DropboxRemote | null = null
 /** Changes made here that haven't been sent. A fresh start can't know, so it assumes some. */
@@ -57,6 +61,8 @@ let unsentPictures = true
 let knownPictures = ''
 let unsentCuts = true
 let knownCuts = ''
+let unsentChoices = true
+let knownChoices = ''
 let timer: ReturnType<typeof setTimeout> | undefined
 
 const read = async <T>(key: string) => (await db.meta.get(key))?.value as T | undefined
@@ -77,13 +83,14 @@ async function run() {
   try {
     if (!(await runLessons(connection))) return
     await runCuts(connection)
+    await runChoices(connection)
     // After lessons and words are safe, so that a problem with a picture never holds them up.
     await runPictures(connection)
   } finally {
     update({ busy: false })
   }
   // Not waited for, since videos can take hours and words shouldn't wait for them.
-  void runVideos()
+  void runMedia()
 }
 
 async function due(key: string) {
@@ -129,6 +136,18 @@ async function runCuts(connection: DropboxRemote) {
   }
 }
 
+async function runChoices(connection: DropboxRemote) {
+  if (connection !== remote) return
+  try {
+    if (!unsentChoices && (await audioChoicesVersion(connection)) === knownChoices) return
+    unsentChoices = false
+    knownChoices = (await syncAudioChoices(db, connection)).version
+  } catch (error) {
+    unsentChoices = true
+    if (connection === remote) await explain(error)
+  }
+}
+
 async function runPictures(connection: DropboxRemote) {
   if (connection !== remote) return
   try {
@@ -145,58 +164,78 @@ async function runPictures(connection: DropboxRemote) {
   }
 }
 
-let videosRunning = false
-/** Something changed while videos were being synced, so it has to be looked at once more. */
-let videosAgain = false
+let mediaRunning = false
+/** Something changed while files were being synced, so it has to be looked at once more. */
+let mediaAgain = false
 
-async function runVideos() {
-  videosAgain = true
-  if (videosRunning) return
-  videosRunning = true
+async function bringInStep<T extends Held>(
+  connection: DropboxRemote,
+  shelf: Shelf<T>,
+  all: () => boolean,
+) {
+  const status = mediaStatus[shelf.kind]
+  const update = (change: Partial<MediaStatus>) => {
+    if (connection === remote) status.set({ ...status.get(), ...change })
+  }
+  try {
+    await syncMedia({
+      db,
+      store: connection,
+      shelf,
+      all,
+      active: () => connection === remote,
+      onStored: (stored) => update({ stored: newest(stored) }),
+      onTransfer: (transfer) => update({ transfer }),
+      onProblem: (lessonId, problem) => {
+        const { problems } = status.get()
+        if ((problems.get(lessonId) ?? '') === problem) return
+        const next = new Map(problems)
+        if (problem) next.set(lessonId, problem)
+        else next.delete(lessonId)
+        update({ problems: next })
+      },
+    })
+  } catch (error) {
+    if (connection === remote) await explain(error)
+  }
+}
+
+const shelves = { audio: audioShelf(db), video: videoShelf(db, readVideo) }
+
+async function runMedia() {
+  mediaAgain = true
+  if (mediaRunning) return
+  mediaRunning = true
   const work = async () => {
-    while (videosAgain && remote) {
-      videosAgain = false
+    while (mediaAgain && remote) {
+      mediaAgain = false
       const connection = remote
-      await syncVideos({
-        db,
-        store: connection,
-        read: readVideo,
-        all: () => getSettings().syncVideos,
-        active: () => connection === remote,
-        onStored: (stored) => updateVideos({ stored: newest(stored) }),
-        onTransfer: (transfer) => updateVideos({ transfer }),
-        onProblem: (lessonId, problem) => {
-          const { problems } = videoStatus.get()
-          if ((problems.get(lessonId) ?? '') === problem) return
-          const next = new Map(problems)
-          if (problem) next.set(lessonId, problem)
-          else next.delete(lessonId)
-          updateVideos({ problems: next })
-        },
-      })
+      // Audio first, because it's small next to videos. Trouble with one never stops the other.
+      await bringInStep(connection, shelves.audio, () => getSettings().syncAudio)
+      if (connection !== remote) continue
+      await bringInStep(connection, shelves.video, () => getSettings().syncVideos)
     }
   }
-  const connection = remote
   try {
     // One tab is enough, and two would send everything twice.
     if (!navigator.locks) await work()
     else await navigator.locks.request('dogear-videos', { ifAvailable: true }, (l) => l && work())
-  } catch (error) {
-    if (connection === remote) await explain(error)
   } finally {
-    videosRunning = false
+    mediaRunning = false
   }
 }
 
-/** Decides about one lesson's video, or leaves it to the setting for all videos again. */
-export async function setVideoSync(lessonId: string, on: boolean | null) {
-  await db.lessons.update(lessonId, { videoSync: { on, at: Date.now() } })
+/** Decides about one lesson's file, or leaves it to the setting for all of them again. */
+export async function setMediaSync(kind: MediaKind, lessonId: string, on: boolean | null) {
+  if (kind === 'audio') await chooseAudioSync(db, lessonId, on)
+  else await db.lessons.update(lessonId, { videoSync: { on, at: Date.now() } })
   void syncNow()
 }
 
-/** Ends a clash between this device's video and the one in Dropbox. */
-export async function settleVideo(lessonId: string, which: 'mine' | 'theirs') {
-  await chooseVideoFor(db, lessonId, which)
+/** Ends a clash between this device's file and the one in Dropbox. */
+export async function settleMedia(kind: MediaKind, lessonId: string, which: 'mine' | 'theirs') {
+  if (kind === 'audio') await settleClash(shelves.audio, lessonId, which)
+  else await settleClash(shelves.video, lessonId, which)
   void syncNow()
 }
 
@@ -212,8 +251,10 @@ async function forget() {
   knownVersion = ''
   knownPictures = ''
   knownCuts = ''
+  knownChoices = ''
   await db.meta.delete('dropbox')
-  videoStatus.set(NO_VIDEOS)
+  mediaStatus.audio.set(NOTHING)
+  mediaStatus.video.set(NOTHING)
   update({ connected: false })
 }
 
@@ -235,6 +276,7 @@ export async function connect(code: string) {
   unsent = true
   unsentPictures = true
   unsentCuts = true
+  unsentChoices = true
   update({ connected: true, error: '' })
   await syncNow()
 }
@@ -247,7 +289,7 @@ export async function disconnect() {
   await connection?.revoke().catch(() => {})
 }
 
-const WATCHED = /\/(lessons|terms|sentences|activity|tombstones|videos)\//
+const WATCHED = /\/(lessons|terms|sentences|activity|tombstones|videos|recordings)\//
 
 export async function startSync() {
   if (!APP_KEY) return
@@ -257,7 +299,9 @@ export async function startSync() {
     const pictures = changed.some((part) => part.includes('/pictures/'))
     const others = changed.some((part) => WATCHED.test(part))
     const cuts = changed.some((part) => part.includes('/cuts/'))
-    if (!pictures && !cuts && !others) return
+    const choices = changed.some((part) => part.includes('/audioChoices/'))
+    if (!pictures && !cuts && !choices && !others) return
+    unsentChoices ||= choices
     unsentCuts ||= cuts
     unsentPictures ||= pictures
     unsent ||= others
@@ -266,7 +310,9 @@ export async function startSync() {
   })
   document.addEventListener('visibilitychange', () => {
     // Leaving is the last chance to send, and coming back the first to receive.
-    if (!document.hidden || unsent || unsentPictures || unsentCuts) void syncNow()
+    if (!document.hidden || unsent || unsentPictures || unsentCuts || unsentChoices) {
+      void syncNow()
+    }
   })
   window.addEventListener('online', () => void syncNow())
   setInterval(() => !document.hidden && void syncNow(), CHECK_EVERY)

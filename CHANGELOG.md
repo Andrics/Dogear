@@ -2,6 +2,14 @@
 
 The apps show this to people when they are offered an update, so it is written for them. See [Publishing a new version](docs/development.md#publishing-a-new-version).
 
+## 0.11.0
+
+- Audio you add to a lesson can sync to your other devices through your Dropbox. Turn on Sync audio on this device in Settings on each device, or choose it for a single lesson in its menu in the library.
+- On a computer, the bar with Library, Review, Words and Stats stays at the top while you scroll.
+- The keyboard shortcuts next to the text and in reviews are readable again, and the Save button for a DeepL key no longer sticks to its field.
+- On phones, long pages scroll to their very end, and no longer show through behind the clock.
+- Many more Japanese words show their pitch accent, such as 図書館, 日本語 and 新幹線: about nine in ten common words instead of eight. Where Dogear worked the accent out from similar words, it says Probably and draws a dashed line. If you already have the pitch accents, press Update accents in Settings.
+
 ## 0.10.0
 
 - Listen to easy stories read by a person. Twelve languages have up to 29 recorded stories each, and the line being read lights up. Recordings are separate downloads, so the app stays small.

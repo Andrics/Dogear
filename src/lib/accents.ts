@@ -6,11 +6,15 @@ import { hasKanji, toHiragana } from './morphemes.ts'
 
 /** A reading, then the accents it can have, the usual one first. Empty when it's the key itself. */
 export type StoredAccent = [reading: string, ...accents: number[]]
+/** Comes before a word whose accent was worked out, which older versions of the app don't ask for. */
+export const LIKELY = '?'
 export type ReadAccents = (key: string) => Promise<StoredAccent[] | undefined>
 
 export interface Accent {
   kana: string
   accents: number[]
+  /** Worked out from similar words, so it may be wrong. */
+  likely?: true
 }
 
 /** A small ゃ is said together with the kana before it. ー, っ and ん have a beat of their own. */
@@ -37,12 +41,16 @@ export async function accentsOf(
   const [key, spoken] =
     reading && !hasKanji(word) && hasKanji(reading) ? [reading, word] : [word, reading]
   const at = async (key: string, readings: string[] | null) => {
-    const stored = (await read(key)) ?? []
-    const known = stored.map(([kana, ...accents]) => ({ kana: kana || key, accents }))
+    const listed = (await read(key)) ?? []
+    const likely = (await read(LIKELY + key)) ?? []
+    const known: Accent[] = [
+      ...listed.map(([kana, ...accents]) => ({ kana: kana || key, accents })),
+      ...likely.map(([kana, ...accents]) => ({ kana, accents, likely: true as const })),
+    ]
     if (!readings) return known
     return readings.flatMap((kana) => {
       const same = known.find((k) => toHiragana(k.kana) === toHiragana(kana))
-      return same ? [{ kana, accents: same.accents }] : []
+      return same ? [{ ...same, kana }] : []
     })
   }
   const found = await at(key, spoken ? spoken.split('、') : null)

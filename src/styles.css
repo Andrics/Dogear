@@ -28,6 +28,25 @@
   --shadow: 0 1px 2px rgb(22 36 31 / 0.08), 0 8px 24px rgb(22 36 31 / 0.07);
   --ui: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
   --read: "Literata Variable", "Noto Serif", "Noto Serif CJK SC", Georgia, serif;
+  /* How much of the top of the window the top bar always covers. */
+  --bar: 0px;
+}
+
+html {
+  scroll-padding-top: var(--bar);
+}
+
+/* A wide window has the tabs at the top, so they stay there, unless that leaves little to read. */
+@media (width > 56rem) and (height >= 30rem) {
+  :root {
+    --bar: calc(3.125rem + max(0.625rem, env(safe-area-inset-top)));
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 13;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -101,6 +120,22 @@ body {
   color: var(--ink);
   font: 1rem / 1.5 var(--ui);
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Keeps the page from showing through behind the clock of a phone. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 12;
+  height: env(safe-area-inset-top);
+  background: var(--ground);
+  pointer-events: none;
+}
+
+/* These fill the screen in a colour of their own, and never scroll behind the clock. */
+body:has(.watch, .audio-mode)::before {
+  content: none;
 }
 
 h1,
@@ -311,6 +346,7 @@ input[type="checkbox"] {
   gap: 0.5rem;
   padding: 0.625rem max(1rem, env(safe-area-inset-left));
   padding-top: max(0.625rem, env(safe-area-inset-top));
+  background: var(--ground);
 }
 
 .logo {
@@ -382,7 +418,7 @@ input[type="checkbox"] {
 .page {
   max-width: 60rem;
   margin: 0 auto;
-  padding: 1.5rem 1rem 6rem;
+  padding: 1.5rem 1rem calc(6rem + env(safe-area-inset-bottom));
   display: grid;
   gap: 1.5rem;
 }
@@ -882,21 +918,21 @@ input[type="checkbox"] {
   background: var(--ground);
 }
 
-.video-sync {
+.media-sync {
   width: 16rem;
   padding: 0 0.75rem 0.5rem;
   border-top: 1px solid var(--line);
 }
 
-.video-sync .setting {
+.media-sync .setting {
   border: 0;
 }
 
-.menu-items .video-sync button {
+.menu-items .media-sync button {
   margin-top: 0.375rem;
 }
 
-.video-problems {
+.media-problems {
   display: grid;
   gap: 0.5rem;
   padding: 0;
@@ -1051,7 +1087,7 @@ input[type="range"] {
 .reader {
   max-width: 74rem;
   margin: 0 auto;
-  padding: 0 1rem 6rem;
+  padding: 0 1rem 1rem;
 }
 
 .reader-head {
@@ -1126,7 +1162,7 @@ input[type="range"] {
 
 .reader > .reader-head {
   position: sticky;
-  top: 0;
+  top: var(--bar);
   z-index: 12;
   background: var(--ground);
 }
@@ -1220,6 +1256,11 @@ input[type="range"] {
 /* A finger dragging sideways turns the page. */
 .reader .sheet {
   touch-action: pan-y;
+}
+
+/* Room for the player. It is part of the row, so the panel beside it isn't pushed up at the end. */
+.reader .sheet {
+  margin-bottom: calc(5rem + env(safe-area-inset-bottom));
 }
 
 @media (any-pointer: coarse) {
@@ -1405,10 +1446,10 @@ input[type="range"] {
 
 .panel {
   position: sticky;
-  top: 4.25rem;
+  top: calc(var(--bar) + 4.25rem);
   display: grid;
   gap: 0.875rem;
-  max-height: calc(100dvh - 5.25rem);
+  max-height: calc(100dvh - var(--bar) - 5.25rem);
   padding: 1rem;
   overflow-y: auto;
   border-radius: 0.75rem;
@@ -1511,6 +1552,15 @@ input[type="range"] {
 
 .accent > .falls {
   border-right: 2px solid var(--coral);
+}
+
+/* Worked out, and not taken from a list. */
+.accent.likely > .high {
+  border-top-style: dashed;
+}
+
+.accent.likely > .falls {
+  border-right-style: dashed;
 }
 
 .senses > div {
@@ -2361,7 +2411,7 @@ kbd {
   padding: 0.5rem;
 }
 
-.keys {
+.maker .keys {
   display: grid;
   gap: 0.375rem;
   margin: 0.5rem 0 0;
@@ -3001,6 +3051,18 @@ kbd {
   font-size: 1.125rem;
 }
 
+/* A field with the button that sends it. */
+.field-button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.field-button input:not([type="checkbox"]) {
+  flex: 1 1 14rem;
+  width: auto;
+}
+
 .study-actions .keys {
   text-align: center;
 }
@@ -3172,7 +3234,7 @@ kbd {
 
 .word-details {
   position: sticky;
-  top: 1rem;
+  top: calc(var(--bar) + 1rem);
   display: flex;
   flex-direction: column;
   /* Starts below the heading, and the level buttons are in view without scrolling. */
@@ -3781,7 +3843,7 @@ td {
   }
 
   .reader {
-    padding: 0 0 6rem;
+    padding: 0 0 calc(6rem + env(safe-area-inset-bottom));
   }
 
   .reader-head {
@@ -3794,6 +3856,10 @@ td {
 
   .reader-body {
     display: block;
+  }
+
+  .reader .sheet {
+    margin-bottom: 0;
   }
 
   .sheet {
@@ -4020,7 +4086,8 @@ td {
   }
 }
 
-.outdated {
+.outdated,
+.elsewhere {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -4033,7 +4100,8 @@ td {
   border-radius: 0.75rem;
 }
 
-.outdated p {
+.outdated p,
+.elsewhere p {
   flex: 1 1 16rem;
   margin: 0;
 }

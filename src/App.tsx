@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { type MouseEvent, useEffect, useLayoutEffect, useRef } from 'react'
 import { FeedbackAddress } from './components/FeedbackAddress'
 import { Icon } from './components/Icon'
 import { Toaster, toastError } from './components/Toast'
@@ -92,8 +92,26 @@ function TopBar({ view, id }: { view: string; id: string }) {
   const { lang } = useSettings()
   const { all, sentences } = useVocabulary()
   const due = dueCards([...all.values(), ...sentences.values()]).length
+  const followed = useRef(false)
+
+  // A page opened from here starts at its top, however far down the last one was. Going back
+  // keeps the place, which the browser remembers.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when another page is shown
+  useLayoutEffect(() => {
+    if (followed.current) window.scrollTo(0, 0)
+    followed.current = false
+  }, [view, id])
+
+  const follow = (e: MouseEvent<HTMLElement>) => {
+    const link = (e.target as HTMLElement).closest('a')
+    if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return
+    if (link.hash === window.location.hash) window.scrollTo(0, 0)
+    else followed.current = true
+  }
+
   return (
-    <header className="topbar">
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only hears the links in it, which answer to the keyboard
+    <header className="topbar" onClick={follow}>
       <a className="logo" href="#/library" aria-label="Dogear, go to the library">
         <span className="logo-mark" aria-hidden="true" />
         <span className="logo-name">Dogear</span>
