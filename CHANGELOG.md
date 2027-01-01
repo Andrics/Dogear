@@ -2,6 +2,10 @@
 
 The apps show this to people when they are offered an update, so it is written for them. See [Publishing a new version](docs/development.md#publishing-a-new-version).
 
+## 0.12.0
+
+- Classic audiobooks for advanced readers, in 14 languages: read the full text while a person reads it to you, with the sentence lit up. Press Audiobooks in the library, and download a chapter or a whole book.
+
 ## 0.11.0
 
 - Short everyday sentences read by people, under Easy stories, in 13 languages: about 1,100 for Japanese, with English, and 200 to 420 each for Arabic, Chinese, English, French, German, Indonesian, Korean, Portuguese, Russian, Spanish, Turkish and Vietnamese. Download only the sets you want. Save a sentence, and your reviews play the same voice.

@@ -31,6 +31,7 @@ Dogear is free and open source, with no account, subscription or server. Your le
 - **Blue** words are new and **yellow** ones you're learning. Words you know stay plain.
 - See how hard a lesson is, and how much of it you already know, before you open it.
 - No idea where to start? Download easy illustrated stories in 27 languages.
+- Ready for more? Read classic books while a person reads them to you, in 14 languages.
 
 <img src="docs/images/library.webp" alt="The library, with illustrated Spanish stories, how hard each one is, and how many of its words are known, seen and unknown">
 
@@ -115,6 +116,8 @@ Slower and faster playback is done by [Signalsmith Stretch](https://github.com/S
 The easy stories aren't part of the app. They come from [African Storybook](https://www.africanstorybook.org) and the translators of the [Global African Storybook Project](https://github.com/global-asp/global-asp), under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/). Only stories whose text and pictures both allow it are offered, and each one names who made it on its last page. The recordings of some come from [Global Storybooks](https://globalstorybooks.net), under the same license.
 
 The short sentences and their recordings aren't part of the app either. They are from the [TUFS Language Modules](https://www.coelang.tufs.ac.jp/mt/vmod/) of the Tokyo University of Foreign Studies, and the English of the Japanese ones is from [TALPCo](https://github.com/matbahasa/TALPCo). Both are under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/).
+
+The audiobooks aren't part of the app either. They are recordings by the volunteers of [LibriVox](https://librivox.org), kept by the [Internet Archive](https://archive.org), of texts from [Project Gutenberg](https://www.gutenberg.org), [Aozora Bunko](https://www.aozora.gr.jp) and [Wikisource](https://wikisource.org). The texts and the recordings are in the public domain in the United States. Each chapter names its author, its reader and where it comes from.
 
 The starter stories were written for this project and fall under the same license as the app. The pictures on this page show stories by several authors, who are [named here](docs/images/README.md).
 
