@@ -1513,6 +1513,15 @@ input[type="range"] {
   border-right: 2px solid var(--coral);
 }
 
+/* Worked out, and not taken from a list. */
+.accent.likely > .high {
+  border-top-style: dashed;
+}
+
+.accent.likely > .falls {
+  border-right-style: dashed;
+}
+
 .senses > div {
   display: grid;
   gap: 0.25rem;

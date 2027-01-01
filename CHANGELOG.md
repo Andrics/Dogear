@@ -2,6 +2,10 @@
 
 The apps show this to people when they are offered an update, so it is written for them. See [Publishing a new version](docs/development.md#publishing-a-new-version).
 
+## 0.11.0
+
+- Many more Japanese words show their pitch accent, such as 図書館, 日本語 and 新幹線: about nine in ten common words instead of eight. Where Dogear worked the accent out from similar words, it says Probably and draws a dashed line. If you already have the pitch accents, press Update accents in Settings.
+
 ## 0.10.0
 
 - Listen to easy stories read by a person. Twelve languages have up to 29 recorded stories each, and the line being read lights up. Recordings are separate downloads, so the app stays small.

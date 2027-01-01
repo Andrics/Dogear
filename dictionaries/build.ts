@@ -4,7 +4,7 @@
 //   node dictionaries/build.ts <folder with the originals> <folder for the results>
 //
 // The originals are jmdict.json, cedict.txt, raw-wiktextract-data.jsonl.gz and the folders
-// lindera-ipadic, unidic and forms. See
+// lindera-ipadic, unidic, open-jtalk and forms. See
 // .github/workflows/dictionaries.yml for where they come from.
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -34,6 +34,7 @@ import { CHECKS } from './checks.ts'
 import { Collection } from './collection.ts'
 import { buildForms } from './forms.ts'
 import {
+  type JMdict,
   readCedict,
   readJMdict,
   readWiktionary,
@@ -75,12 +76,13 @@ async function finish(collection: Collection) {
 }
 
 const japanese = new Collection('ja')
-readJMdict(JSON.parse(readFileSync(join(from, 'jmdict.json'), 'utf8')), japanese)
+const jmdict: JMdict = JSON.parse(readFileSync(join(from, 'jmdict.json'), 'utf8'))
+readJMdict(jmdict, japanese)
 await finish(japanese)
 
 // They come first after the dictionary, so that a problem shows before the long part.
 const splitters = [await buildSplitter(join(from, 'lindera-ipadic'), to, problems)]
-const accents = [await buildAccents(join(from, 'unidic'), to, problems)]
+const accents = [await buildAccents(from, to, jmdict, problems)]
 const forms = await buildForms(join(from, 'forms'), to, problems)
 
 const chinese = new Collection('zh')

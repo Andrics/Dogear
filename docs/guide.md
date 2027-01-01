@@ -73,7 +73,7 @@ In twelve languages, most of the stories that Global Storybooks recorded can als
 
 One more download finds whole words in Japanese lessons and shows furigana or romaji above them. Choose which behind the gear in the reader.
 
-Another small one, of about 2 MB, knows the pitch accent of 300,000 words. Tap a word, and a line above its kana shows where the voice is high and where it falls. The number next to it is the part of the word after which it falls, as in most dictionaries, and 0 means that it doesn't. A bent word such as 食べました shows the accent of 食べる. Many compound words, such as 図書館, have no accent yet. Both downloads are in Settings and in the reader's options while you're learning Japanese.
+Another small one, of about 3 MB, knows the pitch accent of 330,000 words. Tap a word, and a line above its kana shows where the voice is high and where it falls. The number next to it is the part of the word after which it falls, as in most dictionaries, and 0 means that it doesn't. A bent word such as 食べました shows the accent of 食べる. For some compound words, such as 国民性, the accent was worked out from words with the same ending. Those say **Probably** and have a dashed line, since they can be wrong. Words that don't follow a pattern show no accent. If you already have the accents from an older version, press **Update accents** in Settings to get the newer ones. Both downloads are in Settings and in the reader's options while you're learning Japanese.
 
 ### Read Chinese
 
