@@ -22,7 +22,7 @@ import {
   type StoryFile,
 } from '../src/lib/stories.ts'
 import { makeSets, oddOnes, readSentences, readTranslations } from './sentences.ts'
-import { decode, joinSentences, lengthOf } from './voices.ts'
+import { decode, joinSentences, lengthOf, tidySound } from './voices.ts'
 
 const [from, to] = process.argv.slice(2)
 if (!from || !to) throw new Error('Say where the originals are and where the results go.')
@@ -96,7 +96,7 @@ for (const { code } of LANGUAGES) {
       return file ? [{ ...sentence, file }] : []
     })
     const timed = await each(heard, async (s) => {
-      const sound = await decode(s.file)
+      const sound = tidySound(await decode(s.file))
       return { ...s, sound, seconds: lengthOf(sound) }
     })
     const odd = oddOnes(timed)
@@ -116,7 +116,7 @@ for (const { code } of LANGUAGES) {
           title,
           artist: UNIVERSITY,
           album: LICENSE.project,
-          comment: `${LICENSE.license}, ${LICENSE.licenseUrl}. From ${LICENSE.url}, joined and made smaller for Dogear.`,
+          comment: `${LICENSE.license}, ${LICENSE.licenseUrl}. From ${LICENSE.url}, trimmed, joined and made smaller for Dogear.`,
         },
       )
       const voice = { name: `speakers of the ${UNIVERSITY}`, ...LICENSE }

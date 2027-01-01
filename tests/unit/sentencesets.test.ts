@@ -8,6 +8,7 @@ import {
   readSentences,
   readTranslations,
 } from '../../stories/sentences'
+import { tidySound } from '../../stories/voices'
 
 const dump = (instances: string[][], shown: string[]) => `
 COPY t_instance (id, targetlanguage, trans, module_id) FROM stdin;
@@ -61,6 +62,15 @@ describe('making sets', () => {
     const sets = makeSets(all)
     expect(sets.map((set) => set.length)).toEqual([17, 17, 17])
     expect(sets.flat().map((s) => s.text.length)).toEqual(all.map((_, i) => i + 1))
+  })
+
+  it('cuts long silence around a quiet sentence and makes it louder', () => {
+    const quiet = Int16Array.from({ length: 1000 }, (_, i) => (i >= 400 && i < 600 ? 10_000 : 20))
+    const sound = tidySound(quiet, 100)
+    expect(sound).toHaveLength(230)
+    expect(Math.max(...sound)).toBe(29_490)
+    const loud = Int16Array.from([32_767, -32_768])
+    expect(tidySound(loud, 100)).toEqual(loud)
   })
 
   it('finds recordings that are far too short or too long', () => {

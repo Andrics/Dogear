@@ -105,13 +105,17 @@ export function timeLines(lines: string[], length: number, pauses: Cue[]): Cue[]
 const round = (n: number) => Math.round(n * 100) / 100
 
 /** One MP3 from several sounds. */
-async function encode(sounds: Int16Array[], tags: Record<string, string>): Promise<Buffer> {
+async function encode(
+  sounds: Int16Array[],
+  tags: Record<string, string>,
+  rate = '64k',
+): Promise<Buffer> {
   const sound = Buffer.concat(
     sounds.map((s) => new Uint8Array(s.buffer, s.byteOffset, s.byteLength)),
   )
   return ffmpeg(
     [
-      ...[...FORMAT, '-i', '-', '-c:a', 'libmp3lame', '-b:a', '64k', '-id3v2_version', '3'],
+      ...[...FORMAT, '-i', '-', '-c:a', 'libmp3lame', '-b:a', rate, '-id3v2_version', '3'],
       ...Object.entries(tags).flatMap(([name, value]) => ['-metadata', `${name}=${value}`]),
       // Two runs give the same file, so nothing is published again without a reason.
       ...['-fflags', '+bitexact', '-f', 'mp3', '-'],
@@ -122,6 +126,22 @@ async function encode(sounds: Int16Array[], tags: Record<string, string>): Promi
 
 /** How long a sound is, in seconds. */
 export const lengthOf = (sound: Int16Array) => sound.length / RATE
+
+/** What is left of the silence before and after a sentence, in seconds. */
+const EDGE = 0.15
+
+/** A sentence without long silence around it, and as loud as the others. */
+export function tidySound(sound: Int16Array, rate = RATE): Int16Array {
+  const peak = sound.reduce((most, value) => Math.max(most, Math.abs(value)), 0)
+  if (peak === 0) return sound
+  const isLoud = (value: number) => Math.abs(value) > peak * 0.03
+  const edge = Math.round(rate * EDGE)
+  const from = Math.max(0, sound.findIndex(isLoud) - edge)
+  const to = Math.min(sound.length, sound.findLastIndex(isLoud) + 1 + edge)
+  // Never quieter, and not so much louder that the noise behind a voice comes forward.
+  const gain = Math.max(1, Math.min(4, (0.9 * 32_767) / peak))
+  return sound.slice(from, to).map((value) => Math.round(value * gain))
+}
 
 /** Silence between two sentences, long enough to say one again, in seconds. */
 const GAP = 1
@@ -138,13 +158,8 @@ export async function joinSentences(
     at += lengthOf(sound) + GAP
     return { start: round(start), end: round(start + lengthOf(sound)) }
   })
-  return {
-    data: await encode(
-      sounds.flatMap((sound) => [sound, silence]),
-      tags,
-    ),
-    cues,
-  }
+  const all = sounds.flatMap((sound) => [sound, silence])
+  return { data: await encode(all, tags, '48k'), cues }
 }
 
 /** Joins the recordings of a title and its pages, and makes them smaller. */

@@ -4,6 +4,7 @@ The apps show this to people when they are offered an update, so it is written f
 
 ## 0.11.0
 
+- Short everyday sentences read by people, under Easy stories, in 13 languages: about 1,100 for Japanese, with English, and 200 to 420 each for Arabic, Chinese, English, French, German, Indonesian, Korean, Portuguese, Russian, Spanish, Turkish and Vietnamese. Download only the sets you want. Save a sentence, and your reviews play the same voice.
 - Audio you add to a lesson can sync to your other devices through your Dropbox. Turn on Sync audio on this device in Settings on each device, or choose it for a single lesson in its menu in the library.
 - On a computer, the bar with Library, Review, Words and Stats stays at the top while you scroll.
 - The keyboard shortcuts next to the text and in reviews are readable again, and the Save button for a DeepL key no longer sticks to its field.
