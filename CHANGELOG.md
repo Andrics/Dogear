@@ -2,6 +2,15 @@
 
 The apps show this to people when they are offered an update, so it is written for them. See [Publishing a new version](docs/development.md#publishing-a-new-version).
 
+## 0.12.0
+
+- Classic audiobooks for advanced readers, in 14 languages: read the full text while a person reads it to you, with the sentence lit up. Press Audiobooks in the library, and download a chapter or a whole book.
+- Going back from the subtitle screen of a recording without text leads to the library, not to an almost empty page without buttons. On phones, the title of such a page no longer hides behind the clock.
+- A recording without text opens where you make its subtitles, instead of asking for a video it never had.
+- On Android, downloads from YouTube wait as long as YouTube makes everyone wait before a video, and show how long that is. Before, YouTube refused some of them, most often when you chose only the sound.
+- On Android, some songs downloaded from YouTube came without their sound, or couldn't be played at all. That is fixed. Songs you already downloaded that way need downloading again.
+- When a recording can't be played where you make subtitles, Dogear says more about why, and plays another one you choose.
+
 ## 0.11.0
 
 - Short everyday sentences read by people, under Easy stories, in 13 languages: about 1,100 for Japanese, with English, and 200 to 420 each for Arabic, Chinese, English, French, German, Indonesian, Korean, Portuguese, Russian, Spanish, Turkish and Vietnamese. Download only the sets you want. Save a sentence, and your reviews play the same voice.

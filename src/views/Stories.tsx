@@ -5,6 +5,7 @@ import { Icon } from '../components/Icon'
 import { SentenceSets } from '../components/SentenceSets'
 import { db } from '../db'
 import { megabytes, PLACE, useDownload } from '../dictionaries'
+import { BOOK_LANGUAGES } from '../lib/books'
 import { language } from '../lib/languages'
 import { LEVELS, type Level, type StoryOffer, storyLessonId } from '../lib/stories'
 import { useSettings } from '../store'
@@ -117,6 +118,19 @@ export function Stories() {
             />
           ))}
         </>
+      )}
+      {BOOK_LANGUAGES.has(lang) && (
+        <section aria-label="Audiobooks">
+          <h2>Looking for more?</h2>
+          <p>
+            Classic {name} books, read by volunteers, with the text that follows along. They are for
+            when you read well already.
+          </p>
+          <a className="button" href="#/books">
+            <Icon name="library" />
+            {name} audiobooks
+          </a>
+        </section>
       )}
       {!problem && stories && here && heard && (
         <SentenceSets lang={lang} name={name} here={here} heard={heard} />

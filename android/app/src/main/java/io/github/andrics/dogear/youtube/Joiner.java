@@ -60,22 +60,34 @@ final class Joiner {
         BooleanSupplier cancelled
     ) throws IOException {
         MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+        // Some sound starts a moment before zero, which a player leaves out. The muxer takes no such
+        // time, so then everything starts that much later, and the two stay together.
+        long early = 0;
+        for (MediaExtractor source : sources) {
+            if (source.getSampleTrackIndex() >= 0) early = Math.max(early, -source.getSampleTime());
+        }
+        long[] written = new long[tracks.length];
         while (true) {
             if (cancelled.getAsBoolean()) throw new Pieces.CancelledException();
             // Whichever is behind goes next, so that the two lie side by side in the file.
             int next = -1;
             for (int i = 0; i < tracks.length; i++) {
+                // At the end the time is -1, but a time before zero isn't the end.
+                if (sources.get(i).getSampleTrackIndex() < 0) continue;
                 long time = sources.get(i).getSampleTime();
-                if (time >= 0 && (next < 0 || time < sources.get(next).getSampleTime())) next = i;
+                if (next < 0 || time < sources.get(next).getSampleTime()) next = i;
             }
-            if (next < 0) return;
+            if (next < 0) break;
             MediaExtractor source = sources.get(next);
             int size = source.readSampleData(buffer, 0);
-            if (size < 0) return;
+            if (size < 0) throw new IOException("A part can't be read");
             boolean key = (source.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC) != 0;
-            info.set(0, size, source.getSampleTime(), key ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0);
+            info.set(0, size, Math.max(0, source.getSampleTime() + early), key ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0);
             muxer.writeSampleData(tracks[next], buffer, info);
+            written[next]++;
             source.advance();
         }
+        // Better no file than one without its sound.
+        for (long count : written) if (count == 0) throw new IOException("A part has nothing in it");
     }
 }

@@ -12,6 +12,7 @@ import { UpdateNotice } from '../components/Update'
 import { WordCounts } from '../components/WordCounts'
 import { db, type Lesson } from '../db'
 import { type LevelOf, useDifficulty } from '../difficulty'
+import { BOOK_LANGUAGES } from '../lib/books'
 import { DIFFICULTIES, type Difficulty } from '../lib/difficulty'
 import { language } from '../lib/languages'
 import { audioFileName, lessonPath, progressOf } from '../lib/lesson'
@@ -47,7 +48,11 @@ export function Library() {
   )
   if (!lessons) return null
 
-  const open = (lesson: Lesson) => `#/${lessonPath(lesson, filmed?.has(lesson.id) ?? false)}`
+  const open = (lesson: Lesson) =>
+    `#/${lessonPath(lesson, {
+      filmed: filmed?.has(lesson.id) ?? false,
+      recorded: recorded?.has(lesson.id) ?? false,
+    })}`
   const started = lessons
     .filter((l) => l.furthest > 0 && !l.finishedAt)
     .sort((a, b) => b.openedAt - a.openedAt)[0]
@@ -77,6 +82,12 @@ export function Library() {
             <Icon name="library" />
             Easy stories
           </a>
+          {BOOK_LANGUAGES.has(lang) && (
+            <a className="button" href="#/books">
+              <Icon name="play" />
+              Audiobooks
+            </a>
+          )}
           <a className="button" href="#/subtitles">
             <Icon name="captions" />
             Make subtitles

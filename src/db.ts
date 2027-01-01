@@ -40,6 +40,8 @@ export interface Lesson {
   split?: string
   /** Subtitle timing, one for each paragraph. */
   cues?: Cue[]
+  /** The lines that start a paragraph, when its sentences have a line each. Books have that. */
+  starts?: number[]
   /** Ready-made translations, one for each sentence. */
   translations?: string[]
   /**

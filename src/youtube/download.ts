@@ -35,6 +35,8 @@ interface Progress {
   total: number
   /** Everything arrived, and is being put together. */
   joining?: boolean
+  /** For so many seconds YouTube doesn't hand over anything yet. */
+  waiting?: number
 }
 interface Answer {
   problem?: Problem
@@ -152,6 +154,8 @@ export interface Job {
   stage: 'idle' | 'preparing' | 'looking' | 'captions' | 'downloading' | 'joining' | 'saving'
   received: number
   total: number
+  /** In seconds, until YouTube hands over the files. */
+  waiting: number
   video: FoundVideo | null
   picture: Blob | null
   problem: DownloadError | null
@@ -161,6 +165,7 @@ const store = createStore<Job>({
   stage: 'idle',
   received: 0,
   total: 0,
+  waiting: 0,
   video: null,
   picture: null,
   problem: null,
@@ -171,8 +176,8 @@ export const forgetVideo = () => update({ video: null, picture: null, problem: n
 
 async function run<A extends keyof Answers>(action: A, what: object = {}): Promise<Answers[A]> {
   if (!downloader) throw new DownloadError('failed')
-  const answer = await downloader.run(action, what, ({ received, total, joining }) =>
-    update({ received, total, ...(joining && { stage: 'joining' as const }) }),
+  const answer = await downloader.run(action, what, ({ received, total, joining, waiting = 0 }) =>
+    update({ received, total, waiting, ...(joining && { stage: 'joining' as const }) }),
   )
   const { problem, detail } = answer
   if (problem === 'blocked') {
@@ -187,7 +192,7 @@ async function run<A extends keyof Answers>(action: A, what: object = {}): Promi
 /** Does one thing at a time, and remembers what went wrong for the page to show. */
 async function job(work: () => Promise<void>) {
   if (store.get().stage !== 'idle' || (await blockedUntil())) return
-  update({ problem: null, received: 0, total: 0 })
+  update({ problem: null, received: 0, total: 0, waiting: 0 })
   try {
     await work()
   } catch (error) {

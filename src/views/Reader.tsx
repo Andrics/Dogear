@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { setBackHandler } from '../back'
 import { AudioRoom } from '../components/AudioRoom'
 import { Bookmarks } from '../components/Bookmarks'
@@ -28,6 +28,7 @@ import { WithLesson } from '../components/WithLesson'
 import { type Selected, WordPanel } from '../components/WordPanel'
 import { db, type Lesson } from '../db'
 import { bookmarksOf } from '../lib/bookmarks'
+import { runOn } from '../lib/books'
 import { language } from '../lib/languages'
 import type { Status } from '../lib/terms'
 import { joinSentences, pageOf, paginate, parseText, runsOn } from '../lib/text'
@@ -705,21 +706,26 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
                 busy={dragging.turning}
                 style={{ fontSize: settings.textSize }}
               >
-                {page.paragraphs.map((paragraph) => (
-                  <p key={paragraph.index}>
-                    {paragraph.sentences.map((sentence, i) => (
-                      <SentenceText
-                        key={sentence.index}
-                        sentence={sentence}
-                        first={i === 0}
-                        vocabulary={vocabulary}
-                        {...selectedTokens(selection, sentence)}
-                        reading={
-                          hasRecording ? spoken === paragraph.index : reading === sentence.index
-                        }
-                        bookmarked={bookmarked.has(sentence.index)}
-                        look={look}
-                      />
+                {runOn(page.paragraphs, lesson.starts).map((lines) => (
+                  <p key={lines[0]?.index}>
+                    {lines.map((paragraph, n) => (
+                      <Fragment key={paragraph.index}>
+                        {n > 0 && !language(lang).unspaced && ' '}
+                        {paragraph.sentences.map((sentence, i) => (
+                          <SentenceText
+                            key={sentence.index}
+                            sentence={sentence}
+                            first={i === 0}
+                            vocabulary={vocabulary}
+                            {...selectedTokens(selection, sentence)}
+                            reading={
+                              hasRecording ? spoken === paragraph.index : reading === sentence.index
+                            }
+                            bookmarked={bookmarked.has(sentence.index)}
+                            look={look}
+                          />
+                        ))}
+                      </Fragment>
                     ))}
                   </p>
                 ))}

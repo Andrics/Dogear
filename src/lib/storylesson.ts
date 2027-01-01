@@ -1,6 +1,6 @@
 import type { Lesson } from '../db'
 import { buildLesson, replaceContent } from './lesson'
-import { isSet, offerLessonId, type Placed, type StoryFile } from './stories'
+import { isChapter, isSet, offerLessonId, type Placed, type StoryFile } from './stories'
 import { parseText } from './text'
 
 /**
@@ -23,11 +23,23 @@ export function pairSentences(pages: StoryFile['pages'], lang: string): string[]
 const placeOf = (offer: Placed) =>
   isSet(offer)
     ? { course: 'Short sentences', order: Number(offer.id) }
-    : {
-        course: 'Easy stories',
-        // In the same order as the list they were downloaded from.
-        order: (offer.level * 1000 + offer.pages) * 10_000 + Number(offer.id),
-      }
+    : isChapter(offer)
+      ? { course: offer.book, order: offer.place }
+      : {
+          course: 'Easy stories',
+          // In the same order as the list they were downloaded from.
+          order: (offer.level * 1000 + offer.pages) * 10_000 + Number(offer.id),
+        }
+
+/** In a book, a page is a paragraph with a line for every sentence. */
+function startsOf(pages: StoryFile['pages']): number[] {
+  let line = 0
+  return pages.map(({ text }) => {
+    const start = line
+    line += text.split('\n').length
+    return start
+  })
+}
 
 export function storyLesson(
   offer: Placed,
@@ -48,6 +60,7 @@ export function storyLesson(
     {
       id: offerLessonId(lang, offer),
       ...placeOf(offer),
+      ...(isChapter(offer) && { starts: startsOf(story.pages) }),
       // An old date, so that a copy that has been read always wins a merge. Only one that is
       // brought back has to be later than its own deletion.
       updatedAt: deletedAt + 1,

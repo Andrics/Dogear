@@ -33,6 +33,8 @@ interface Stand {
   answers?: Record<string, object>
   /** Leaves the download running until `finish` is called. */
   slow?: boolean
+  /** For how many seconds YouTube holds the download back. */
+  waiting?: number
 }
 
 /** Stands in for the part of the Windows app that talks to YouTube. */
@@ -88,7 +90,7 @@ async function installedApp(page: Page, stand: Stand = {}) {
               }
             }
             if (action === 'download') {
-              onProgress({ received: 30e6, total: 94e6 })
+              onProgress({ received: 30e6, total: 94e6, waiting: stand.waiting })
               if (stand.slow) {
                 await new Promise<void>((resolve) => {
                   finish = resolve
@@ -207,6 +209,17 @@ test('downloads only the sound, in the quality that was picked', async ({ page }
   expect((await asked(page)).at(-1)).toBe('clear')
   await page.goto('/#/library')
   await expect(page.locator('.lesson').filter({ hasText: 'Un gato' })).toContainText('with audio')
+})
+
+test('says that YouTube makes people wait', async ({ page }) => {
+  await installedApp(page, { slow: true, waiting: 12 })
+  await agree(page)
+  await find(page)
+  await page.getByRole('button', { name: /^Download \(/ }).click()
+  await expect(page.getByText('Starts in 12 seconds.')).toBeVisible()
+  await expect(page.getByText('30 MB of')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByText('Starts in 12 seconds.')).toHaveCount(0)
 })
 
 test('explains a block by YouTube, and leaves YouTube alone until it is over', async ({ page }) => {

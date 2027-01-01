@@ -1,5 +1,6 @@
 // Stories people can download inside the app. `stories/build.ts` publishes a list for each
 // language, a small file for each story, and one picture for each that all languages share.
+import { type ChapterOffer, chapterLessonId } from './books.ts'
 import type { Cue } from './importers'
 
 export const STORIES_FORMAT = 1
@@ -75,10 +76,16 @@ export interface SentenceList {
 }
 
 /** Enough of a story or a set to give it a place in the library. */
-export type Placed = Pick<StoryOffer, 'id' | 'level' | 'pages'> | Pick<SentenceSet, 'id' | 'first'>
+export type Placed =
+  | Pick<StoryOffer, 'id' | 'level' | 'pages'>
+  | Pick<SentenceSet, 'id' | 'first'>
+  | Pick<ChapterOffer, 'id' | 'book' | 'place'>
 
 export const isSet = <T extends Placed>(offer: T): offer is Extract<T, { first: string }> =>
   'first' in offer
+
+export const isChapter = <T extends Placed>(offer: T): offer is Extract<T, { book: string }> =>
+  'book' in offer
 
 export interface StoryFile {
   title: string
@@ -105,7 +112,7 @@ export const storyLessonId = (lang: string, id: string) => `story-${lang}-${id}`
 export const setLessonId = (lang: string, id: string) => `sentences-${lang}-${id}`
 
 export const offerLessonId = (lang: string, offer: Placed) =>
-  (isSet(offer) ? setLessonId : storyLessonId)(lang, offer.id)
+  (isSet(offer) ? setLessonId : isChapter(offer) ? chapterLessonId : storyLessonId)(lang, offer.id)
 
 const isLink = (v: unknown) => typeof v === 'string' && v.startsWith('https://')
 const isName = (v: unknown) => typeof v === 'string' && v !== ''

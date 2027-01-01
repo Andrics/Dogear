@@ -71,6 +71,14 @@ In twelve languages, most of the stories that Global Storybooks recorded can als
 
 Below the stories are **short sentences**, each read by a person, in 13 languages: Arabic, Chinese, English, French, German, Indonesian, Japanese, Korean, Portuguese, Russian, Spanish, Turkish and Vietnamese. They come in sets of about 20, and the first sets have the shortest sentences. A set becomes a lesson like any other. The Japanese ones have an English translation. Save a sentence, and your reviews play the same voice.
 
+### Read the classics, and hear them read
+
+When easy stories get too easy, press **Audiobooks** in the library. There are classic books in 14 languages: Chinese, Dutch, Finnish, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish and Swedish. Each has the full text and a recording by a volunteer of LibriVox, and the sentence being read lights up. They are old books for advanced readers, so expect some old words and spellings.
+
+Download one chapter at a time, or the rest of a book at once. The page says how long each chapter is and how much space it takes, about half a megabyte a minute. Dogear found out by listening when each sentence is read, so here and there the light can be a little early or late.
+
+The books are in the public domain in the United States, and their authors died more than 70 years ago. If you live in a country that protects books for longer, check its rules first.
+
 ### Read Japanese
 
 One more download finds whole words in Japanese lessons and shows furigana or romaji above them. Choose which behind the gear in the reader.
@@ -119,6 +127,7 @@ Choose **Add something**, then **Download from YouTube**, and paste the link. Yo
 A video goes into a Dogear folder among your own videos (**Videos** on Windows, **Movies** on Android), and stays there if you delete the lesson. Sound is kept inside Dogear, and you can save it as a file from the lesson's menu in the library. Only one video is downloaded at a time, and an interrupted download goes on from where it stopped.
 
 - **YouTube has blocked downloads for a while.** YouTube does this to an internet connection that downloads a lot. Dogear waits an hour before it asks again, and doesn't try to get around it.
+- **Starts in a few seconds.** YouTube only hands over a video once the ads before it would be over or could be skipped. Dogear shows no ads, but it waits as long.
 - **YouTube refused to hand over this video.** It does this to some downloads at some times, even when others work. Dogear asks for a new link once, and then stops. What has arrived is kept, so you can try again later.
 - Videos for members only, for signed-in viewers, with copy protection or still streaming can't be downloaded.
 - YouTube changes often, which can break downloads. On Windows, Dogear gets fixes by itself. On Android they come with a newer version of Dogear.
@@ -243,6 +252,7 @@ The browser version can't use DeepL, because DeepL doesn't answer web pages.
 
 - The word you tap, or see in a review without a saved meaning, is sent to Wiktionary, unless a dictionary on your device has it. You can turn this off in Settings, and then it's only sent when you ask.
 - Opening Settings checks GitHub for dictionaries, and so does the library while it warns you that one is missing. Opening Easy stories checks it for stories and shows their pictures. Recordings are only downloaded when you ask for them. That is also where they are downloaded from.
+- The list of audiobooks and their texts come from GitHub too. Their recordings come from the Internet Archive, only when you press Download, and it sees your internet address.
 - The Windows and Android apps ask GitHub whether there is a newer version when they start. You can turn this off in Settings. If you turn on notifications about new versions, they also ask once a day while they're closed. Updates are downloaded from GitHub too, only when you press Download.
 - A sentence is sent to MyMemory only when you press Translate, or drag over words while watching a video. With a DeepL key of your own, it goes to DeepL instead, and to MyMemory only for languages DeepL doesn't have.
 - When you download from YouTube, YouTube sees your internet address and which video you ask for, like when you watch it there. Nothing is signed in, and no cookies are kept. On Windows, Dogear also asks GitHub for a newer yt-dlp, at most once a day and only when you use the downloader.

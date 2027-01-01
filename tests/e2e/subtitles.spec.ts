@@ -162,8 +162,16 @@ test('adds a recording without text, and types its lines', async ({ page }) => {
   await choose(page, 'Choose audio', audio)
   await expect(page.getByRole('button', { name: 'Add and read' })).toBeHidden()
   await page.getByRole('button', { name: 'Add and make subtitles' }).click()
-  // Leaving before there is any text doesn't lead to a dead end.
-  await page.getByRole('link', { name: 'Back to the lesson' }).click()
+  // Leaving before there is any text leads to the library, not to an empty lesson.
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await expect(page.getByRole('heading', { name: /library/ })).toBeVisible()
+  // From there it opens where its text can be made, not as a video that is missing.
+  await page.getByRole('link', { name: 'charla' }).click()
+  await expect(page.getByRole('heading', { name: 'Subtitles', exact: true })).toBeVisible()
+  // The lesson itself has a way out too.
+  await page.goto(page.url().replace('subtitles', 'read'))
+  await expect(page.getByText('This lesson has no text yet')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Library', exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Make subtitles' }).click()
   await seek(page, 2)
   await page.getByRole('button', { name: 'Add a line' }).click()
@@ -182,6 +190,21 @@ test('offers the subtitle maker when adding something, but not when editing', as
   await page.getByRole('button', { name: 'Edit or replace' }).click()
   await expect(page.getByRole('heading', { name: 'Edit lesson' })).toBeVisible()
   await expect(page.getByRole('link', { name: /^Make subtitles/ })).toBeHidden()
+})
+
+test('says more about a recording that can not be played, and takes another', async ({ page }) => {
+  await begin(page)
+  await page.goto('/#/library')
+  await page.getByRole('link', { name: 'Make subtitles' }).click()
+  const broken = { name: 'rota.mp3', mimeType: 'audio/mpeg', buffer: Buffer.alloc(3000, 7) }
+  await choose(page, 'Choose audio', broken)
+  await page.getByRole('button', { name: 'Start' }).click()
+  await expect(page.getByText("Dogear can't play this recording here.")).toBeVisible()
+  await page.getByText('Details').click()
+  await expect(page.locator('.missing code')).toContainText(/audio\/mpeg, .*, 4 /)
+  await choose(page, 'Choose audio', audio)
+  await expect(page.getByText('/ 0:12')).toBeVisible()
+  await expect(page.getByText("Dogear can't play this recording here.")).toHaveCount(0)
 })
 
 test('asks for audio or a video when a lesson has neither', async ({ page }) => {

@@ -81,7 +81,7 @@ export function replaceContent(
   const built = buildLesson({ ...source, title: source.title ?? old.title }, old.lang, {}, now)
   const { title, text, vocab, words, sentences } = built
   // Without `split`, Japanese is counted again with the words of the new text.
-  const { cues: _c, translations: _t, split: _s, bookmarks, credit, ...kept } = old
+  const { cues: _c, translations: _t, split: _s, bookmarks, credit, starts, ...kept } = old
   const translations = source.translations ?? moveTranslations(old, built)
   const content: Content = {
     text,
@@ -103,6 +103,8 @@ export function replaceContent(
     furthest,
     finishedAt: old.text === text || (furthest > 0 && furthest >= sentences) ? old.finishedAt : 0,
     // Another text altogether isn't by the same people.
+    // The lines are no longer the same ones.
+    ...(starts && old.text === text && { starts }),
     ...(credit && isEdited(old, built) && { credit }),
     ...(bookmarks && { bookmarks: moveBookmarks(old, built) }),
     updatedAt: now,
@@ -137,9 +139,14 @@ export function progressOf(lesson: Lesson): string | null {
   return `${Math.round((lesson.furthest / Math.max(1, lesson.sentences)) * 100)}% read`
 }
 
-/** Where a lesson opens. Without text there is nothing to read, so its video may still have to come from elsewhere. */
-export const lessonPath = (lesson: Lesson, filmed: boolean) =>
-  `${filmed || !lesson.text ? 'watch' : 'read'}/${lesson.id}`
+/**
+ * Where a lesson opens. Without text there is nothing to read: a recording can get some, and
+ * otherwise its video may still have to come from elsewhere.
+ */
+export function lessonPath(lesson: Lesson, has: { filmed: boolean; recorded: boolean }) {
+  const view = has.filmed ? 'watch' : lesson.text ? 'read' : has.recorded ? 'subtitles' : 'watch'
+  return `${view}/${lesson.id}`
+}
 
 /** The start of a text, cut between words where the language has spaces. */
 export function previewOf(text: string, most = 400): string {

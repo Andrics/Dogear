@@ -2050,8 +2050,9 @@ kbd {
 
 /* Watching */
 
-.view-watch .topbar,
-.view-subtitles .topbar {
+/* Only for the player itself. A plain page shown in its place needs the bar to get away from it. */
+.view-watch:not(:has(.page)) .topbar,
+.view-subtitles:not(:has(.page)) .topbar {
   display: none;
 }
 
@@ -3856,7 +3857,7 @@ td {
   }
 
   /* Reading gets the whole screen. */
-  .view-read .topbar {
+  .view-read:not(:has(.page)) .topbar {
     display: none;
   }
 
@@ -4192,4 +4193,31 @@ td {
 
 .youtube-working .download {
   max-width: none;
+}
+
+.book {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.book h2 {
+  margin: 0;
+  font-family: var(--read);
+  overflow-wrap: anywhere;
+}
+
+.book p {
+  margin: 0;
+}
+
+.book details {
+  width: 100%;
+}
+
+.book summary {
+  padding: 0.5rem 0;
+  cursor: pointer;
 }
