@@ -6,6 +6,8 @@ The apps show this to people when they are offered an update, so it is written f
 
 - Going back from the subtitle screen of a recording without text leads to the library, not to an almost empty page without buttons. On phones, the title of such a page no longer hides behind the clock.
 - A recording without text opens where you make its subtitles, instead of asking for a video it never had.
+- On Android, downloads from YouTube wait as long as YouTube makes everyone wait before a video, and show how long that is. Before, YouTube refused some of them, most often when you chose only the sound.
+- When a recording can't be played where you make subtitles, Dogear says more about why, and plays another one you choose.
 
 ## 0.11.0
 

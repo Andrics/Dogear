@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.WindowManager;
@@ -69,6 +70,9 @@ public class YouTubePlugin extends Plugin {
         long size;
     }
 
+    /** Two advertisements that can't be skipped take about this long. */
+    private static final long YOUNG = 45_000;
+
     private interface Work {
         void into(JSObject answer) throws Exception;
     }
@@ -78,6 +82,10 @@ public class YouTubePlugin extends Plugin {
     private String seenId = "";
     private String seenTitle = "";
     private boolean renewed;
+    private boolean waited;
+    /** When the links were made, and when YouTube hands over what is behind them. */
+    private long askedAt;
+    private long readyAt;
     private final Map<String, Found> formats = new HashMap<>();
     private final Map<String, String> captions = new HashMap<>();
 
@@ -167,9 +175,13 @@ public class YouTubePlugin extends Plugin {
         });
     }
 
-    private static StreamInfo ask(String id) throws IOException, ExtractionException {
-        NewPipe.init(new Pages());
-        return StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=" + id);
+    private StreamInfo ask(String id) throws IOException, ExtractionException {
+        Pages pages = new Pages();
+        NewPipe.init(pages);
+        StreamInfo info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=" + id);
+        askedAt = SystemClock.elapsedRealtime();
+        readyAt = pages.readyAt;
+        return info;
     }
 
     private static long sizeOf(Stream s) {
@@ -179,6 +191,34 @@ public class YouTubePlugin extends Plugin {
     private static String keyOf(Stream s) {
         String track = s instanceof AudioStream ? ((AudioStream) s).getAudioTrackId() : "";
         return s.getItagItem().id + " " + track + " " + sizeOf(s);
+    }
+
+    /** Waits for a moment, and says so on the page. */
+    private void waitUntil(long time, Watcher watcher) throws IOException {
+        for (long left; (left = time - SystemClock.elapsedRealtime()) > 0; ) {
+            JSObject progress = new JSObject();
+            progress.put("received", watcher.received);
+            progress.put("total", watcher.total);
+            progress.put("waiting", (left + 999) / 1000);
+            notifyListeners("progress", progress);
+            Pieces.pause(Math.min(left, 1000), watcher);
+        }
+    }
+
+    /**
+     * YouTube refused a file. It does that to links that are too young, so this waits first, in case
+     * the answer about the video didn't say for how long. After that, it takes a new link.
+     */
+    private Pieces.Link afterRefusal(Found found, Watcher watcher) throws IOException {
+        long old = askedAt + YOUNG;
+        if (!waited && SystemClock.elapsedRealtime() < old) {
+            waited = true;
+            waitUntil(old, watcher);
+            return linkTo(found);
+        }
+        Pieces.Link link = renew(found);
+        if (link != null) waitUntil(readyAt, watcher);
+        return link;
     }
 
     /**
@@ -337,15 +377,17 @@ public class YouTubePlugin extends Plugin {
         if (folder.getUsableSpace() < total * 2) throw new Problem("space");
 
         renewed = false;
+        waited = false;
         List<File> parts = new ArrayList<>();
         Watcher watcher = new Watcher(total);
+        waitUntil(readyAt, watcher);
         for (Found found : wanted) {
             // The size tells whether what is there already belongs to the same file.
             String name = (found.video ? "video-" : "sound-") + found.size + (found.webm ? ".webm" : ".mp4");
             File part = new File(folder, name);
             // One that is too long, or of an unknown length, can't be continued.
             if (part.length() > found.size) part.delete();
-            Pieces.fetch(linkTo(found), () -> renew(found), part, Pieces.SIZE, watcher);
+            Pieces.fetch(linkTo(found), () -> afterRefusal(found, watcher), part, Pieces.SIZE, watcher);
             parts.add(part);
         }
         JSObject joining = new JSObject();
@@ -364,11 +406,17 @@ public class YouTubePlugin extends Plugin {
             // The page copies a recording into its own storage, like any other recording.
             File whole = new File(folder, webm ? "whole.webm" : "whole.m4a");
             whole.delete();
-            int mode = ParcelFileDescriptor.MODE_READ_WRITE | ParcelFileDescriptor.MODE_CREATE;
-            try (ParcelFileDescriptor target = ParcelFileDescriptor.open(whole, mode)) {
-                Joiner.join(parts, webm, target.getFileDescriptor(), () -> cancelled);
+            if (webm) {
+                // It is a whole file already, so there is nothing that Android could get wrong.
+                if (!parts.get(0).renameTo(whole)) throw new IOException("The sound can't be moved");
+            } else {
+                // YouTube's m4a comes in pieces that many music players can't handle.
+                int mode = ParcelFileDescriptor.MODE_READ_WRITE | ParcelFileDescriptor.MODE_CREATE;
+                try (ParcelFileDescriptor target = ParcelFileDescriptor.open(whole, mode)) {
+                    Joiner.join(parts, false, target.getFileDescriptor(), () -> cancelled);
+                }
+                for (File part : parts) part.delete();
             }
-            for (File part : parts) part.delete();
             answer.put("name", name + (webm ? ".webm" : ".m4a"));
             answer.put("uri", Uri.fromFile(whole).toString());
         }

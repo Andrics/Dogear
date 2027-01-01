@@ -10,6 +10,7 @@ import { Speed, Track } from '../components/Track'
 import { Missing, useOpened } from '../components/VideoSource'
 import { WithLesson } from '../components/WithLesson'
 import { db, type Lesson, type Video } from '../db'
+import { megabytes } from '../dictionaries'
 import { clock } from '../lib/cues'
 import { markOf } from '../lib/edition'
 import { language } from '../lib/languages'
@@ -90,6 +91,11 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
   const [length, setLength] = useState(0)
   const [rate, setRate] = useState(1)
   const [problem, setProblem] = useState(false)
+  /** What the browser says about a file that it can't play. */
+  const [detail, setDetail] = useState('')
+  // One file that can't be played says nothing about the next.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new source gets a new chance
+  useEffect(() => setProblem(false), [src])
 
   // The lines here are the ones that count. The lesson is only read once, and written to.
   const [lines, setLines] = useState(() => linesOf(lesson))
@@ -382,13 +388,18 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
             onPause={() => setPlaying(false)}
             onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
             onSeeked={(e) => setTime(e.currentTarget.currentTime)}
-            onError={() => setProblem(true)}
+            onError={(e) => {
+              const { error } = e.currentTarget
+              setDetail(`${error?.code} ${error?.message}`)
+              setProblem(true)
+            }}
           />
         )}
         {!video && !recording && !inDropbox && <AudioElsewhere lessonId={lesson.id} />}
         {!video && (recording ? problem : !inDropbox) && (
           <NoMedia
             problem={problem}
+            detail={recording ? `${kindOf(recording)}, ${detail}` : ''}
             onAudio={async () => {
               const chosen = await chooseAudio()
               if (!chosen) return
@@ -601,9 +612,12 @@ function keepTyping(e: React.MouseEvent) {
   if (onButton && window.matchMedia('(pointer: coarse)').matches) e.preventDefault()
 }
 
+const kindOf = ({ type, size }: Blob) => `${type || 'unknown type'}, ${megabytes(size)}`
+
 /** Shown when there is nothing to play yet, or the recording can't be played. */
 function NoMedia(props: {
   problem: boolean
+  detail: string
   onAudio: () => Promise<void>
   onVideo: () => Promise<void>
 }) {
@@ -614,6 +628,12 @@ function NoMedia(props: {
           ? "Dogear can't play this recording here. MP3 and M4A files work almost everywhere."
           : "This lesson's audio or video isn't on this device. Choose it to time the lines."}
       </p>
+      {props.problem && props.detail && (
+        <details>
+          <summary>Details</summary>
+          <code>{props.detail}</code>
+        </details>
+      )}
       <div className="panel-row">
         <button type="button" onClick={() => props.onAudio().catch(toastError)}>
           <Icon name="sound" />

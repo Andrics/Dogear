@@ -1,5 +1,6 @@
 package io.github.andrics.dogear.youtube;
 
+import android.os.SystemClock;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -17,6 +18,9 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException;
 
 /** How NewPipe Extractor reaches YouTube. No cookies are kept, and nobody is signed in. */
 final class Pages extends Downloader {
+
+    /** When the files may be asked for, by the clock that only goes forward. */
+    long readyAt;
 
     static final String USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0";
 
@@ -45,6 +49,11 @@ final class Pages extends Downloader {
             Map<String, List<String>> headers = new HashMap<>(connection.getHeaderFields());
             headers.remove(null);
             String body = new String(read(connection), StandardCharsets.UTF_8);
+            // The library asks as two of YouTube's apps. The links come from this one.
+            if (data != null && new String(data, StandardCharsets.UTF_8).contains("VISIONOS")) {
+                long wait = Waiting.in(body);
+                if (wait > 0) readyAt = SystemClock.elapsedRealtime() + wait;
+            }
             return new Response(
                 status,
                 connection.getResponseMessage(),

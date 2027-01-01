@@ -291,4 +291,27 @@ public class DownloadTest {
         for (String name : answers.keySet()) expected.put(name, "ok");
         assertEquals(expected, answers);
     }
+
+    @Test
+    public void knowsHowLongYouTubeMakesPeopleWait() {
+        String ad = "{'instreamVideoAdRenderer': {'playerVars': 'a=1&length_seconds=15&b=2'%s}}";
+        String whole = String.format(ad, "");
+        String skippable = String.format(ad, ", 'skipOffsetMilliseconds': 5000");
+        String placement = "{'adPlacementRenderer': {'config': {'adPlacementConfig': {'kind': '%s'}}, 'renderer': %s}}";
+        String start = "AD_PLACEMENT_KIND_START";
+        String layout = "{'playerBytesAdLayoutRenderer': {'renderingContent': %s}}";
+        String slot = "{'adSlotRenderer': {'adSlotMetadata': {'triggerEvent': '%s'}, 'fulfillmentContent': {'fulfilledLayout': %s}}}";
+        String before = "SLOT_TRIGGER_EVENT_BEFORE_CONTENT";
+        String two = "{'playerBytesSequentialLayoutRenderer': {'sequentialLayouts': ["
+            + String.format(layout, whole) + "," + String.format(layout, skippable) + "]}}";
+
+        assertEquals(0, Waiting.in("{}"));
+        assertEquals(0, Waiting.in("Not this"));
+        assertEquals(16000, Waiting.in("{'adPlacements': [" + String.format(placement, start, whole) + "]}"));
+        assertEquals(6000, Waiting.in("{'adPlacements': [" + String.format(placement, start, skippable) + "]}"));
+        // One in the middle of the video keeps nobody waiting at the start.
+        assertEquals(0, Waiting.in("{'adPlacements': [" + String.format(placement, "AD_PLACEMENT_KIND_MILLISECONDS", whole) + "]}"));
+        assertEquals(16000, Waiting.in("{'adSlots': [" + String.format(slot, before, String.format(layout, whole)) + "]}"));
+        assertEquals(21000, Waiting.in("{'adSlots': [" + String.format(slot, before, String.format(layout, two)) + "]}"));
+    }
 }
