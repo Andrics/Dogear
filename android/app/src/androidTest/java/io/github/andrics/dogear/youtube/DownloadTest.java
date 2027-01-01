@@ -342,7 +342,7 @@ public class DownloadTest {
         source.release();
         assertTrue("It starts at " + first, first < -1);
 
-        int count = samples(sound, "audio/").size();
+        List<String> before = samples(sound, "audio/");
         for (List<File> parts : List.of(List.of(film, sound), List.of(sound))) {
             File whole = new File(context.getCacheDir(), "early.mp4");
             whole.delete();
@@ -350,13 +350,17 @@ public class DownloadTest {
             try (ParcelFileDescriptor target = ParcelFileDescriptor.open(whole, mode)) {
                 Joiner.join(parts, false, target.getFileDescriptor(), () -> false);
             }
-            assertEquals(count, samples(whole, "audio/").size());
-            assertEquals(3.05, length(whole, "audio/"), 0.1);
+            List<String> after = samples(whole, "audio/");
+            String facts = parts.size() + " parts, starts at " + first + ", before " + length(sound, "audio/")
+                + " s " + before.subList(0, 3) + ", after " + length(whole, "audio/") + " s "
+                + after.subList(0, Math.min(3, after.size())) + ", plays " + playing(whole);
+            assertEquals(facts, before.size(), after.size());
+            assertEquals(facts, 3.05, length(whole, "audio/"), 0.1);
             if (parts.size() == 2) {
                 assertEquals(samples(film, "video/").size(), samples(whole, "video/").size());
-                assertEquals(3, length(whole, "video/"), 0.1);
+                assertEquals(facts, 3, length(whole, "video/"), 0.1);
             }
-            assertEquals("ok", playing(whole));
+            assertTrue(facts, facts.endsWith("plays ok"));
         }
     }
 }

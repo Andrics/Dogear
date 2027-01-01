@@ -177,6 +177,12 @@ jobs:
             npm run test:android -- "$RUNNER_TEMP/newer"
             adb install -r -d "$RUNNER_TEMP/published/Dogear.apk"
             npm run test:android -- published
+      # Gradle only says that something failed, and the report stays on GitHub's computer.
+      - name: Show which tests failed on the emulator
+        if: failure()
+        run: |
+          find android/app/build/outputs/androidTest-results -name '*.xml' \
+            -exec grep -hE -A 12 '<failure|<testsuite ' {} + | cut -c 1-600 || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
