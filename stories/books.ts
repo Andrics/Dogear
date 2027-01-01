@@ -251,11 +251,13 @@ export function settleCues(cues: (Cue | null)[], seconds = 0): (Cue | null)[] {
 
 function groupLines(lines: Line[], cues: (Cue | null)[]): Spoken[][] {
   const groups = new Map<number, Spoken[]>()
+  let latest = 0
   for (const [i, { text, paragraph }] of lines.entries()) {
     const cue = cues[i]
     if (!cue) continue
     const group = groups.get(paragraph) ?? []
-    group.push([round(cue.start), round(cue.end), text])
+    latest = Math.max(latest, cue.start)
+    group.push([round(latest), round(Math.max(latest, cue.end)), text])
     groups.set(paragraph, group)
   }
   return [...groups.values()]

@@ -611,7 +611,7 @@
     "archive": "kokoro_natsume_um_librivox",
     "aozora": "000148/files/773_14560",
     "reader": "ekzemplaro",
-    "titles": "{kanji}"
+    "titles": "第{kanji}章"
   },
   {
     "lang": "ja",
@@ -624,7 +624,7 @@
     "archive": "botchan_1310_librivox",
     "aozora": "000148/files/752_14964",
     "reader": "ekzemplaro",
-    "titles": "{kanji}"
+    "titles": "第{kanji}章"
   },
   {
     "lang": "ja",
@@ -637,7 +637,7 @@
     "archive": "nihyakutouka_ez_librivox",
     "aozora": "000148/files/751_14958",
     "reader": "ekzemplaro",
-    "titles": "{kanji}"
+    "titles": "第{kanji}章"
   },
   {
     "lang": "ja",
@@ -650,7 +650,7 @@
     "archive": "toshisyun_um_librivox",
     "aozora": "000879/files/43015_17432",
     "reader": "ekzemplaro",
-    "titles": "{kanji}"
+    "titles": "第{kanji}章"
   },
   {
     "lang": "ja",
@@ -663,7 +663,7 @@
     "archive": "gongitsune_um_librivox",
     "aozora": "000121/files/628_14895",
     "reader": "ekzemplaro",
-    "titles": "{kanji}"
+    "titles": "第{kanji}章"
   },
   {
     "lang": "ja",
@@ -676,7 +676,7 @@
     "archive": "onsyuu_no_kanatani_1303_librivox",
     "aozora": "000083/files/496_19866",
     "reader": "ekzemplaro",
-    "titles": "{kanji}"
+    "titles": "第{kanji}章"
   },
   {
     "lang": "ja",
@@ -689,7 +689,7 @@
     "archive": "gan_1311_librivox",
     "aozora": "000129/files/45224_19919",
     "reader": "ekzemplaro",
-    "titles": "{kanji}"
+    "titles": "第{kanji}章"
   },
   {
     "lang": "ja",
@@ -702,7 +702,7 @@
     "archive": "futon_ek_1303_librivox",
     "aozora": "000214/files/1669_8259",
     "reader": "ekzemplaro",
-    "titles": "{kanji}"
+    "titles": "第{kanji}章"
   },
   {
     "lang": "ja",
@@ -715,6 +715,6 @@
     "archive": "kouyahijiri_1303_librivox",
     "aozora": "000050/files/521_20583",
     "reader": "ekzemplaro",
-    "titles": "{kanji}"
+    "titles": "第{kanji}章"
   }
 ]
