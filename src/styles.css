@@ -2050,8 +2050,9 @@ kbd {
 
 /* Watching */
 
-.view-watch .topbar,
-.view-subtitles .topbar {
+/* Only for the player itself. A plain page shown in its place needs the bar to get away from it. */
+.view-watch:not(:has(.page)) .topbar,
+.view-subtitles:not(:has(.page)) .topbar {
   display: none;
 }
 
@@ -3856,7 +3857,7 @@ td {
   }
 
   /* Reading gets the whole screen. */
-  .view-read .topbar {
+  .view-read:not(:has(.page)) .topbar {
     display: none;
   }
 

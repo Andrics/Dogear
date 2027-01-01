@@ -139,9 +139,14 @@ export function progressOf(lesson: Lesson): string | null {
   return `${Math.round((lesson.furthest / Math.max(1, lesson.sentences)) * 100)}% read`
 }
 
-/** Where a lesson opens. Without text there is nothing to read, so its video may still have to come from elsewhere. */
-export const lessonPath = (lesson: Lesson, filmed: boolean) =>
-  `${filmed || !lesson.text ? 'watch' : 'read'}/${lesson.id}`
+/**
+ * Where a lesson opens. Without text there is nothing to read: a recording can get some, and
+ * otherwise its video may still have to come from elsewhere.
+ */
+export function lessonPath(lesson: Lesson, has: { filmed: boolean; recorded: boolean }) {
+  const view = has.filmed ? 'watch' : lesson.text ? 'read' : has.recorded ? 'subtitles' : 'watch'
+  return `${view}/${lesson.id}`
+}
 
 /** The start of a text, cut between words where the language has spaces. */
 export function previewOf(text: string, most = 400): string {

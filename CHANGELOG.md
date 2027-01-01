@@ -5,6 +5,8 @@ The apps show this to people when they are offered an update, so it is written f
 ## 0.12.0
 
 - Classic audiobooks for advanced readers, in 14 languages: read the full text while a person reads it to you, with the sentence lit up. Press Audiobooks in the library, and download a chapter or a whole book.
+- Going back from the subtitle screen of a recording without text leads to the library, not to an almost empty page without buttons. On phones, the title of such a page no longer hides behind the clock.
+- A recording without text opens where you make its subtitles, instead of asking for a video it never had.
 
 ## 0.11.0
 
