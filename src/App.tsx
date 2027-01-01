@@ -8,6 +8,7 @@ import { dueCards } from './lib/terms'
 import { useNotifications } from './notifications'
 import { useRoute } from './router'
 import { updateSettings, useSettings, useVocabulary } from './store'
+import { Books } from './views/Books'
 import { Import } from './views/Import'
 import { LessonInfo } from './views/LessonInfo'
 import { Library } from './views/Library'
@@ -72,6 +73,8 @@ export function App() {
         <YouTube key={lang} />
       ) : view === 'stories' ? (
         <Stories key={lang} />
+      ) : view === 'books' ? (
+        <Books key={lang} />
       ) : view === 'review' ? (
         <Review key={lang} />
       ) : view === 'words' ? (

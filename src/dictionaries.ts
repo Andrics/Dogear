@@ -153,6 +153,35 @@ export async function fetchOffer(
   return file
 }
 
+/** How long to wait before asking again, in milliseconds. */
+const PAUSES = [1000, 4000]
+
+/**
+ * Gets a recording from the site that keeps it. Its exact size isn't known beforehand, since
+ * such a site may make its files again. Servers there are often busy, so it asks a few times.
+ */
+export async function fetchSound(
+  url: string,
+  signal: AbortSignal,
+  onProgress: (received: number) => void,
+): Promise<Uint8Array<ArrayBuffer>> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await fetch(url, { signal })
+      const size = Number(response.headers.get('Content-Length'))
+      const isSound = !/^text\//.test(response.headers.get('Content-Type') ?? '')
+      if (!response.ok || !response.body || !isSound || !(size > 0)) throw unreachable('recording')
+      return await receive(response, size, onProgress)
+    } catch (error) {
+      const pause = PAUSES[attempt]
+      if (signal.aborted || pause === undefined) throw error
+      await new Promise((resolve) => setTimeout(resolve, pause))
+      signal.throwIfAborted()
+      onProgress(0)
+    }
+  }
+}
+
 /** Downloads a dictionary and puts it in place of an older one. False when it was cancelled. */
 export function downloadDictionary(lang: string): Promise<boolean> {
   return download(lang, async (signal, show) => {

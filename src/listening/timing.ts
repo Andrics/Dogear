@@ -88,7 +88,7 @@ function tidy(lines: TimedLine[]): TimedLine[] {
 }
 
 /** Letters to compare by, so that accents, capitals and ways of writing don't matter. */
-function plain(character: string): string {
+export function plain(character: string): string {
   return foldHanzi(character)
     .normalize('NFKD')
     .replace(/[^\p{L}\p{N}]/gu, '')

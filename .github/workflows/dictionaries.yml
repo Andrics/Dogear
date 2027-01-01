@@ -21,6 +21,7 @@ on:
       - "src/lib/morphemes.ts"
       - "src/lib/splitpack.ts"
       - "src/lib/stories.ts"
+      - "src/lib/books.ts"
       - ".github/workflows/dictionaries.yml"
   pull_request:
     paths: *paths
@@ -58,6 +59,8 @@ jobs:
           stories/getsentences.sh sentence-originals
           node stories/buildsentences.ts sentence-originals site/stories
           rm -rf sentence-originals
+      - name: Make the audiobooks
+        run: node stories/buildbooks.ts site/stories
       - name: Get the originals
         env:
           GH_TOKEN: ${{ github.token }}

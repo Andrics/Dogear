@@ -1,0 +1,192 @@
+// Puts the text of a classic book together with what was heard in its recording.
+import type { Cue } from '../src/lib/importers.ts'
+import { parseText } from '../src/lib/text.ts'
+import { matchLetters, type Piece, plain, timeLines } from '../src/listening/timing.ts'
+
+/** A book in books.json. The author died more than 70 years ago, which the tests check. */
+export interface BookSource {
+  lang: string
+  id: string
+  title: string
+  english: string
+  author: string
+  died: number
+  year: number
+  /** As they are called at LibriVox. */
+  reader: string
+  /** Of the chapters, where LibriVox has none that will do. `{n}` is the number. */
+  titles?: string | string[]
+  /** Its name at the Internet Archive. */
+  archive: string
+  /** One of these says where the text is. */
+  gutenberg?: number
+  aozora?: string
+  /** Names of pages, or the beginning that they share and how many there are. */
+  wikisource?: { pages?: string[]; range?: [string, number] }
+}
+
+export interface Sound {
+  file: string
+  title: string
+  size: number
+  seconds: number
+}
+
+/** When it starts and ends in the recording, and what is read. */
+export type Spoken = [start: number, end: number, text: string]
+
+export interface MatchedBook {
+  /** `place` counts from 1, and chapters that don't fit their recording are missing. */
+  chapters: (Sound & { place: number; paragraphs: Spoken[][] })[]
+}
+
+interface Line {
+  text: string
+  /** Which paragraph it is from. */
+  paragraph: number
+}
+
+/** Chapters with less of their text found in the recording are left out. */
+const ENOUGH = 0.6
+/** More lines in a row that can't be found were probably not read. */
+const SKIPPED = 8
+
+const lettersOf = (text: string) => [...text].flatMap((c) => [...plain(c)])
+
+/** Which recording each line is read in, or -1. Most of its letters have to be in there. */
+export function placeLines(lines: string[], heard: Piece[][]): number[] {
+  const said: string[] = []
+  const from: number[] = []
+  for (const [i, pieces] of heard.entries()) {
+    for (const { text } of pieces) {
+      for (const letter of lettersOf(text)) {
+        said.push(letter)
+        from.push(i)
+      }
+    }
+  }
+  const text: string[] = []
+  const lineOf: number[] = []
+  for (const [i, line] of lines.entries()) {
+    for (const letter of lettersOf(line)) {
+      text.push(letter)
+      lineOf.push(i)
+    }
+  }
+  const sizes = new Array<number>(lines.length).fill(0)
+  for (const i of lineOf) sizes[i] = (sizes[i] as number) + 1
+  const votes = lines.map(() => new Map<number, number>())
+  for (const [a, b] of matchLetters(text, said)) {
+    const vote = votes[lineOf[a] as number] as Map<number, number>
+    const place = from[b] as number
+    vote.set(place, (vote.get(place) ?? 0) + 1)
+  }
+  return votes.map((vote, i) => {
+    const [place, count] = [...vote].reduce((best, v) => (v[1] > best[1] ? v : best), [-1, 0])
+    return count >= (sizes[i] as number) * 0.5 ? place : -1
+  })
+}
+
+/** The first and one past the last line of each recording, going by where most lines are. */
+export function rangesOf(places: number[], count: number): [number, number][] {
+  return Array.from({ length: count }, (_, place) => {
+    const mine = places.flatMap((p, i) => (p === place ? [i] : []))
+    // Single lines far away only look alike.
+    const middle = mine[mine.length >> 1]
+    if (middle === undefined) return [0, 0]
+    const at = mine.length >> 1
+    let [first, last] = [at, at]
+    const far = (a: number, b: number) => (mine[b] as number) - (mine[a] as number) > 60
+    while (first > 0 && !far(first - 1, first)) first--
+    while (last < mine.length - 1 && !far(last, last + 1)) last++
+    return [mine[first] as number, (mine[last] as number) + 1]
+  })
+}
+
+const round = (n: number) => Math.round(n * 100) / 100
+
+export function matchBook(
+  { lang }: Pick<BookSource, 'lang'>,
+  paragraphs: string[],
+  sounds: Sound[],
+  heard: Piece[][],
+): { file: MatchedBook; report: string[] } {
+  const lines: Line[] = paragraphs.flatMap((text, paragraph) =>
+    parseText(text, lang).flatMap(({ sentences }) =>
+      sentences.map((s) => ({ text: s.text, paragraph })),
+    ),
+  )
+  const texts = lines.map(({ text }) => text)
+  const ranges = rangesOf(placeLines(texts, heard), sounds.length)
+  const report: string[] = []
+  const chapters: MatchedBook['chapters'] = []
+  for (const [i, sound] of sounds.entries()) {
+    const [from, to] = ranges[i] as [number, number]
+    const mine = lines.slice(from, to)
+    const { cues, heard: share } = timeLines(
+      mine.map(({ text }) => text),
+      heard[i] as Piece[],
+    )
+    const missed = cues.filter((cue) => !cue).length
+    // What was heard in the recording, to see whether the text leaves something out.
+    const said = lettersOf((heard[i] as Piece[]).map((p) => p.text).join('')).length
+    const written = lettersOf(mine.map(({ text }) => text).join('')).length
+    const facts = `${share.toFixed(2)} heard, ${missed} of ${mine.length} lines missed, ${(written / Math.max(1, said)).toFixed(2)} of its length`
+    const good = share >= ENOUGH
+    report.push(
+      `${good ? 'ok ' : 'BAD'} ${sound.file} "${sound.title}" ${facts}: ${mine[0]?.text.slice(0, 40)}`,
+    )
+    if (!good) continue
+    chapters.push({ ...sound, place: i + 1, paragraphs: groupLines(mine, settleCues(cues)) })
+  }
+  return { file: { chapters }, report }
+}
+
+/** Lines that weren't found get the moment between their neighbours, or go if many weren't read. */
+export function settleCues(cues: (Cue | null)[]): (Cue | null)[] {
+  const out = [...cues]
+  for (let i = 0; i < out.length; i++) {
+    if (out[i]) continue
+    let to = i
+    while (to < out.length && !out[to]) to++
+    const start = out[i - 1]?.end ?? 0
+    const end = Math.max(start, out[to]?.start ?? start)
+    const inside = i > 0 && to < out.length
+    if (inside && to - i <= SKIPPED) {
+      const each = (end - start) / (to - i)
+      for (let n = i; n < to; n++) {
+        out[n] = { start: start + each * (n - i), end: start + each * (n - i + 1) }
+      }
+    }
+    i = to
+  }
+  return out
+}
+
+function groupLines(lines: Line[], cues: (Cue | null)[]): Spoken[][] {
+  const groups = new Map<number, Spoken[]>()
+  for (const [i, { text, paragraph }] of lines.entries()) {
+    const cue = cues[i]
+    if (!cue) continue
+    const group = groups.get(paragraph) ?? []
+    group.push([round(cue.start), round(cue.end), text])
+    groups.set(paragraph, group)
+  }
+  return [...groups.values()]
+}
+
+const DIGITS = '〇一二三四五六七八九'
+/** A number as Japanese books write it above their chapters. */
+export function kanjiNumber(n: number): string {
+  const part = (digit: number, unit: string) =>
+    digit === 0 ? '' : (digit === 1 ? '' : DIGITS[digit]) + unit
+  const [hundreds, tens, ones] = [Math.floor(n / 100), Math.floor(n / 10) % 10, n % 10]
+  return part(hundreds, '百') + part(tens, '十') + (ones ? DIGITS[ones] : '')
+}
+
+/** What a chapter is called. LibriVox puts its number first, which the list shows anyway. */
+export function chapterTitle({ title, titles }: BookSource, place: number, given: string): string {
+  if (Array.isArray(titles)) return titles[place - 1] ?? title
+  if (titles) return titles.replace('{n}', `${place}`).replace('{kanji}', kanjiNumber(place))
+  return given.replace(/^(?:cap\.? )?\d+\s*[-–.:]?\s+/i, '').trim() || `${title} ${place}`
+}

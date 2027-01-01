@@ -1,10 +1,10 @@
 // Stories people download inside the app. Each becomes a lesson like any other.
 import { db } from './db'
-import { download, fetchOffer, fetchPublished, type Show } from './dictionaries'
+import { download, fetchOffer, fetchPublished, fetchSound, type Show } from './dictionaries'
+import { BOOKS_FORMAT, type BookList, type BookOffer, type ChapterOffer } from './lib/books'
 import { fileName } from './lib/lesson'
 import { type Image, jpeg, type Picture } from './lib/pictures'
 import {
-  isSet,
   offerLessonId,
   type PublishedFile,
   type SentenceList,
@@ -17,9 +17,13 @@ import {
 import { storyLesson, withTiming } from './lib/storylesson'
 import { thisDevice } from './store'
 
-type Source = StoryOffer | SentenceSet
+type Source = StoryOffer | SentenceSet | ChapterOffer
+
+const isStory = (offer: Source): offer is StoryOffer => 'cover' in offer
+const soundOf = (offer: Source) => ('sound' in offer ? offer.sound : offer.audio)
 
 export const allStories = (lang: string) => `stories-${lang}`
+export const allChapters = (lang: string, book: string) => `book-${lang}-${book}`
 export const allSentences = (lang: string) => `sentences-${lang}`
 
 /** The stories there are for a language, the easiest first. */
@@ -41,6 +45,15 @@ export async function getSentences(lang: string, signal?: AbortSignal): Promise<
   return list.format === STORIES_FORMAT ? list.sets : []
 }
 
+/** The audiobooks there are for a language. */
+export async function getBooks(lang: string, signal?: AbortSignal): Promise<BookOffer[]> {
+  const list = await fetchPublished<BookList>(`stories/books-${lang}.json`, 'audiobooks', signal)
+  if (list.format !== BOOKS_FORMAT) {
+    throw new Error('The audiobooks need a newer version of Dogear.')
+  }
+  return list.books
+}
+
 export const setsSize = (sets: SentenceSet[]) =>
   sets.reduce((n, { size, audio }) => n + size + audio.size, 0)
 
@@ -50,7 +63,7 @@ export const sizeOf = (stories: StoryOffer[]) =>
 export const voicesSize = (stories: StoryOffer[]) =>
   stories.reduce((n, { audio }) => n + (audio?.size ?? 0), 0)
 
-/** The picture of a story. Sets of sentences have none. */
+/** The picture of a story. Nothing else has one. */
 function pictureOf(offer: StoryOffer, lessonId: string, cover: Uint8Array): Picture {
   const { sha256: hash, width, height } = offer.cover
   const image: Image = { hash, width, height, shape: 'whole', crop: { x: 0, y: 0, w: 1, h: 1 } }
@@ -60,7 +73,7 @@ function pictureOf(offer: StoryOffer, lessonId: string, cover: Uint8Array): Pict
 
 async function store(offer: Source, lang: string, story: StoryFile, cover?: Uint8Array) {
   const lessonId = offerLessonId(lang, offer)
-  const picture = cover && !isSet(offer) && pictureOf(offer, lessonId, cover)
+  const picture = cover && isStory(offer) && pictureOf(offer, lessonId, cover)
   await db.transaction('rw', db.lessons, db.pictures, db.tombstones, async () => {
     // It may have come in by syncing in the meantime, with a place in it.
     if (await db.lessons.get(lessonId)) return
@@ -107,8 +120,8 @@ export function downloadStories(
     const here = new Set((await db.lessons.bulkGet(ids)).map((l) => l?.id))
     const read = new Set((await db.recordings.bulkGet(ids)).map((r) => r?.lessonId))
     const work = stories.map((offer, i) => {
-      const { audio } = offer
-      const cover = isSet(offer) ? undefined : offer.cover
+      const audio = soundOf(offer)
+      const cover = isStory(offer) ? offer.cover : undefined
       return {
         offer,
         cover,
@@ -129,13 +142,21 @@ export function downloadStories(
       done += offer.size
       return file
     }
+    const getVoice = async (voice: PublishedFile | ChapterOffer['sound']) => {
+      if (!('url' in voice)) return get(voice)
+      const file = await fetchSound(voice.url, signal, (received) =>
+        show({ received: done + Math.min(received, voice.size), total, storing: false }),
+      )
+      done += voice.size
+      return file
+    }
     for (const { offer, cover, text, voice } of work) {
       if (!text && !voice) continue
       const story: StoryFile = JSON.parse(new TextDecoder().decode(await get(offer)))
-      // A set of sentences is about the sound, so it only comes in together with it.
-      const sound = voice && isSet(offer) ? await get(voice) : undefined
+      // Without its sound, only a story is worth having.
+      const sound = voice && !isStory(offer) ? await getVoice(voice) : undefined
       if (text) await store(offer, lang, story, cover && (await get(cover)))
-      if (voice) await storeVoice(offer, lang, story, sound ?? (await get(voice)))
+      if (voice) await storeVoice(offer, lang, story, sound ?? (await getVoice(voice)))
     }
   })
 }

@@ -77,6 +77,7 @@ function isLesson(v: Partial<Lesson> | null): v is Lesson {
         v.bookmarks.every((b) => number(b?.sentence) && number(b.at)))) &&
     (v.cues === undefined ||
       (Array.isArray(v.cues) && v.cues.every((c) => number(c?.start) && number(c?.end)))) &&
+    (v.starts === undefined || (Array.isArray(v.starts) && v.starts.every(number))) &&
     (v.videoSync === undefined ||
       (number(v.videoSync?.at) && [true, false, null].includes(v.videoSync.on))) &&
     (v.edition === undefined || isEdition(v.edition)) &&

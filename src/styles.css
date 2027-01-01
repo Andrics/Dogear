@@ -4193,3 +4193,30 @@ td {
 .youtube-working .download {
   max-width: none;
 }
+
+.book {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.book h2 {
+  margin: 0;
+  font-family: var(--read);
+  overflow-wrap: anywhere;
+}
+
+.book p {
+  margin: 0;
+}
+
+.book details {
+  width: 100%;
+}
+
+.book summary {
+  padding: 0.5rem 0;
+  cursor: pointer;
+}
