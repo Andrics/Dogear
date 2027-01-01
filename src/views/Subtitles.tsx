@@ -289,10 +289,16 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
   }
 
   const lessonAddress = `#/${video ? 'watch' : 'read'}/${lesson.id}`
+  // Without text there is nothing to read, so a recording's lesson would be an empty page.
+  const empty = !video && !lines.some((line) => line.text.trim())
   return (
     <main className="watch maker">
       <header className="reader-head">
-        <a className="round quiet" href={lessonAddress} aria-label="Back to the lesson">
+        <a
+          className="round quiet"
+          href={empty ? '#/library' : lessonAddress}
+          aria-label={empty ? 'Back to the library' : 'Back to the lesson'}
+        >
           <Icon name="back" />
         </a>
         <div className="maker-title">
