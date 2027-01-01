@@ -182,7 +182,7 @@ const NUMBERED =
 const isHeading = (text: string) =>
   text.length < 60 &&
   !ENDS.test(text) &&
-  (NUMBERED.test(text) || (/\p{Lu}{2}/u.test(text) && text === text.toUpperCase()))
+  (NUMBERED.test(text) || (/^[^!?—]*\p{Lu}{2}[^!?—]*$/u.test(text) && text === text.toUpperCase()))
 
 /** A chapter without what isn't part of the book, and without the next one's heading. */
 export function tidyChapter<T extends { paragraphs: Spoken[][] }>(chapter: T): T {
@@ -244,5 +244,8 @@ export function kanjiNumber(n: number): string {
 export function chapterTitle({ title, titles }: BookSource, place: number, given: string): string {
   if (Array.isArray(titles)) return titles[place - 1] ?? title
   if (titles) return titles.replace('{n}', `${place}`).replace('{kanji}', kanjiNumber(place))
-  return given.replace(/^(?:cap\.? )?\d+\s*[-–.:]?\s+/i, '').trim() || `${title} ${place}`
+  const name = given
+    .replace(/^(?:cap\.? )?\d+\s*[-–.:]?\s+/i, '')
+    .replace(/\s+-\s+cap\.? [IVXLC]+$/i, '')
+  return name.trim() || `${title} ${place}`
 }

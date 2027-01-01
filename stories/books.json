@@ -57,7 +57,23 @@
     "year": 1887,
     "archive": "lehorla_1203_naf_librivox",
     "gutenberg": 10775,
-    "reader": "Naf"
+    "reader": "Naf",
+    "titles": [
+      "Le Horla",
+      "Amour",
+      "Le Trou",
+      "Sauvée",
+      "Clochette",
+      "Le Marquis de Fumerol",
+      "Le Signe",
+      "Le Diable",
+      "Les Rois",
+      "Au bois",
+      "Une famille",
+      "Joseph",
+      "L’Auberge",
+      "Le Vagabond"
+    ]
   },
   {
     "lang": "es",
@@ -143,7 +159,18 @@
     "year": 1880,
     "archive": "mandarim_2302_librivox",
     "gutenberg": 16384,
-    "reader": "L.S.B.Seabra"
+    "reader": "L.S.B.Seabra",
+    "titles": [
+      "Prólogo",
+      "Capítulo I",
+      "Capítulo II",
+      "Capítulo III",
+      "Capítulo IV",
+      "Capítulo V",
+      "Capítulo VI",
+      "Capítulo VII",
+      "Capítulo VIII"
+    ]
   },
   {
     "lang": "it",
@@ -154,7 +181,9 @@
     "died": 1890,
     "year": 1883,
     "archive": "avventure_pinocchio_librivox",
-    "wikisource": { "range": ["Le avventure di Pinocchio/Capitolo ", 36] },
+    "wikisource": {
+      "range": ["Le avventure di Pinocchio/Capitolo ", 36]
+    },
     "reader": "Simona",
     "titles": "Capitolo {n}"
   },
@@ -180,7 +209,24 @@
     "year": 1887,
     "archive": "mattinate_napoletane_dl_librivox",
     "gutenberg": 29873,
-    "reader": "Davide Lequile"
+    "reader": "Davide Lequile",
+    "titles": [
+      "Vulite 'o vasillo?",
+      "Serafina",
+      "L'abbandonato",
+      "Gli amici",
+      "Fortunata la fiorista",
+      "L'amico Richter",
+      "Senza vederlo",
+      "La regina di Mezzocannone",
+      "L'impazzito per l'acqua",
+      "Notte della Befana",
+      "Scirocco",
+      "Suor Carmelina",
+      "Documenti umani",
+      "Le bevitrici di sangue",
+      "Alba"
+    ]
   },
   {
     "lang": "de",
@@ -304,7 +350,21 @@
     "year": 1856,
     "archive": "vandrande_draeknarne_0907_librivox",
     "gutenberg": 9827,
-    "reader": "Lars Rolander"
+    "reader": "Lars Rolander",
+    "titles": [
+      "Djäkneupptåg",
+      "Masugnen",
+      "Korporal Brant",
+      "Patron Brackander",
+      "Hos korporalens",
+      "Patronen och länsmannen",
+      "De båda rivalerna",
+      "Avsked från hemmet",
+      "Värvaren",
+      "Djäknarne",
+      "Auktionen",
+      "Slutet"
+    ]
   },
   {
     "lang": "sv",
@@ -351,7 +411,9 @@
     "died": 1936,
     "year": 1918,
     "archive": "na_wzgorzu_roz_1202_librivox",
-    "wikisource": { "pages": ["Na wzgórzu róż (zbiór)/całość"] },
+    "wikisource": {
+      "pages": ["Na wzgórzu róż (zbiór)/całość"]
+    },
     "reader": "Piotr Nater",
     "titles": [
       "Na wzgórzu róż",
@@ -371,7 +433,9 @@
     "died": 1916,
     "year": 1880,
     "archive": "za_chlebem_2010_librivox",
-    "wikisource": { "pages": ["Za chlebem (Sienkiewicz)/całość"] },
+    "wikisource": {
+      "pages": ["Za chlebem (Sienkiewicz)/całość"]
+    },
     "reader": "Piotr Nater"
   },
   {
@@ -412,7 +476,9 @@
     "died": 1881,
     "year": 1848,
     "archive": "white_nights_librivox",
-    "wikisource": { "pages": ["Белые ночи (Достоевский)"] },
+    "wikisource": {
+      "pages": ["Белые ночи (Достоевский)"]
+    },
     "reader": "Yakovlev Valery",
     "titles": [
       "Ночь первая",
@@ -433,7 +499,9 @@
     "died": 1883,
     "year": 1872,
     "archive": "veshnie_vody_1607_librivox",
-    "wikisource": { "range": ["Вешние воды (Тургенев)/", 44] },
+    "wikisource": {
+      "range": ["Вешние воды (Тургенев)/", 44]
+    },
     "reader": "tovarisch"
   },
   {
@@ -475,7 +543,9 @@
     "died": 1943,
     "year": 1922,
     "archive": "short_stories_hyun_1411_librivox",
-    "wikisource": { "pages": ["피아노 (현진건)", "피아노", "술 권하는 사회", "빈처"] },
+    "wikisource": {
+      "pages": ["피아노 (현진건)", "피아노", "술 권하는 사회", "빈처"]
+    },
     "reader": "Jessie Yun",
     "titles": ["피아노", "술 권하는 사회 1", "술 권하는 사회 2", "빈처 1", "빈처 2"]
   },

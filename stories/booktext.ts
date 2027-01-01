@@ -41,6 +41,7 @@ export function readGutenberg(source: string, unspaced = false): string[] {
     .replace(/\[(?:Note|Nota|Footnote|Fußnote|Voetnoot)[^\]]*\]/gi, '')
     .replace(/ ?[[({]\d{1,3}[\])}]/g, '')
     .replace(/[_=]([^_=\n]+(?:\n[^_=\n]+)*)[_=]/g, '$1')
+    .replace(/\^(o|a)\b/g, (_, letter) => (letter === 'o' ? 'º' : 'ª'))
     .replace(/ ?--+ ?/g, (dash) => (dash.startsWith(' ') ? ' — ' : '—'))
     .split(/\n\s*\n/)
     .map((p) => (unspaced ? p.replace(/\s+/g, '') : tidy(p)))
