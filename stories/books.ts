@@ -139,7 +139,32 @@ export function matchBook(
     if (!good) continue
     chapters.push({ ...sound, place: i + 1, paragraphs: groupLines(mine, settleCues(cues)) })
   }
-  return { file: { chapters }, report }
+  return { file: { chapters: chapters.map(tidyChapter) }, report }
+}
+
+// What surrounds a text on Wikisource and Project Gutenberg, and notes of the editors.
+const EXTRA =
+  /^(?:↑|\[\*|End of (?:the )?Project Gutenberg|См\. также|Энциклопеди|Лаборатория Фантастики$|Википроекты|Фото, аудио и видео$|Данные$|Цитаты и афоризмы$|Примечания$|위키백과|출전: |.*저자: |\d+.*현진건$)/u
+const ENDS = /^(?:fin|fine|fim|ende|einde|the end|loppu|slut|koniec|конец|τελοσ|τέλος|終|完)\W*$/iu
+const NUMBERED =
+  /^(?:(?:chap|cap|kap|hoofdst|luku|rozdz|глава|κεφ|第)[\p{L}ú]*\.? *)?(?:[IVXLC]+|\d+|[一二三四五六七八九十百]+)[章回]?\W*$/iu
+const isHeading = (text: string) =>
+  text.length < 60 &&
+  !ENDS.test(text) &&
+  (NUMBERED.test(text) || (/\p{Lu}{2}/u.test(text) && text === text.toUpperCase()))
+
+/** A chapter without what isn't part of the book, and without the next one's heading. */
+export function tidyChapter<T extends { paragraphs: Spoken[][] }>(chapter: T): T {
+  const paragraphs = chapter.paragraphs
+    .filter((p) => !EXTRA.test(p.map(([, , text]) => text).join(' ')))
+    .map((p) => p.map(([a, b, text]): Spoken => [a, b, text.replace(/^[🙝🙟\s]+/u, '')]))
+  const last = () =>
+    paragraphs
+      .at(-1)
+      ?.map(([, , text]) => text)
+      .join(' ')
+  while (paragraphs.length > 1 && isHeading(last() ?? '')) paragraphs.pop()
+  return { ...chapter, paragraphs }
 }
 
 /** Lines that weren't found get the moment between their neighbours, or go if many weren't read. */

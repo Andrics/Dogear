@@ -13,6 +13,7 @@ import {
   placeLines,
   rangesOf,
   settleCues,
+  tidyChapter,
 } from '../../stories/books'
 import { readAozora, readGutenberg, readWikisource } from '../../stories/booktext'
 
@@ -129,6 +130,19 @@ describe('matching a book with its recordings', () => {
     ])
     const skipped = new Array(9).fill(null)
     expect(settleCues([cue(1), ...skipped, cue(4)])).toEqual([cue(1), ...skipped, cue(4)])
+  })
+
+  it('leaves out what is not part of the book, and the heading of the next chapter', () => {
+    const tidied = (...texts: string[]) =>
+      tidyChapter({ paragraphs: texts.map((text) => [[0, 1, text]]) })
+        .paragraphs.flat()
+        .map((l) => l[2])
+    expect(tidied('I', 'Данные', 'Era tarde.', '↑ Nota', 'CAPITOLO IV.', 'LA NOCHE')).toEqual([
+      'I',
+      'Era tarde.',
+    ])
+    expect(tidied('🙝🙟 "봄"', 'FINE')).toEqual(['"봄"', 'FINE'])
+    expect(tidied('一', '寒い。', '二')).toEqual(['一', '寒い。'])
   })
 
   it('names the chapters', () => {
