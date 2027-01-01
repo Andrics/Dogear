@@ -323,7 +323,8 @@ public class DownloadTest {
             for (int i = 0; i < source.getTrackCount(); i++) {
                 MediaFormat format = source.getTrackFormat(i);
                 if (!String.valueOf(format.getString(MediaFormat.KEY_MIME)).startsWith(kind)) continue;
-                return format.getLong(MediaFormat.KEY_DURATION) / 1e6;
+                // Files in pieces may not say.
+                return format.containsKey(MediaFormat.KEY_DURATION) ? format.getLong(MediaFormat.KEY_DURATION) / 1e6 : -1;
             }
         } finally {
             source.release();
