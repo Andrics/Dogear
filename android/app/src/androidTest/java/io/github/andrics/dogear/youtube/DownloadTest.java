@@ -344,6 +344,14 @@ public class DownloadTest {
         assertTrue("It starts at " + first, first < -1);
 
         List<String> before = samples(sound, "audio/");
+        // The picture must come out as long as with any other sound.
+        File usual = new File(context.getCacheDir(), "usual.mp4");
+        usual.delete();
+        int create = ParcelFileDescriptor.MODE_READ_WRITE | ParcelFileDescriptor.MODE_CREATE;
+        try (ParcelFileDescriptor target = ParcelFileDescriptor.open(usual, create)) {
+            Joiner.join(List.of(film, asset("sound.mp4")), false, target.getFileDescriptor(), () -> false);
+        }
+        double picture = length(usual, "video/");
         for (List<File> parts : List.of(List.of(film, sound), List.of(sound))) {
             File whole = new File(context.getCacheDir(), "early.mp4");
             whole.delete();
@@ -359,7 +367,7 @@ public class DownloadTest {
             assertEquals(facts, 3.05, length(whole, "audio/"), 0.1);
             if (parts.size() == 2) {
                 assertEquals(samples(film, "video/").size(), samples(whole, "video/").size());
-                assertEquals(facts, 3, length(whole, "video/"), 0.1);
+                assertEquals(facts, picture, length(whole, "video/"), 0.05);
             }
             assertTrue(facts, facts.endsWith("plays ok"));
         }
