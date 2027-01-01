@@ -5,7 +5,8 @@ import { packDictionary } from '../../src/lib/dictfile'
 import { begin, word } from './helpers'
 
 const files = {
-  'ja.dogear': packDictionary('ja', 3, [
+  'ja.dogear': packDictionary('ja', 4, [
+    ['国民性', { w: '国民性', r: 'こくみんせい', s: [['noun', 'national character']] }],
     ['食べる', { w: '食べる', r: 'たべる', s: [['ichidan verb', 'to eat']], c: ['v1'] }],
     ['橋', { w: '橋', r: 'はし', s: [['noun', 'bridge']] }],
     ['箸', { w: '箸', r: 'はし', s: [['noun', 'chopsticks']] }],
@@ -15,9 +16,13 @@ const files = {
     ['橋', ['はし', 2]],
     ['箸', ['はし', 1]],
   ]),
+  'ja-accents-newer.dogear': packDictionary<StoredAccent>('ja', 2, [
+    ['箸', ['はし', 1]],
+    ['?国民性', ['こくみんせい', 0]],
+  ]),
 }
 
-async function publish(page: Page) {
+async function publish(page: Page, accents: keyof typeof files = 'ja-accents.dogear') {
   const headers = { 'Access-Control-Allow-Origin': '*' }
   const offer = (file: keyof typeof files) => ({
     lang: 'ja',
@@ -32,7 +37,7 @@ async function publish(page: Page) {
       json: {
         format: 1,
         dictionaries: [offer('ja.dogear')],
-        accents: [offer('ja-accents.dogear')],
+        accents: [offer(accents)],
       },
     }),
   )
@@ -86,4 +91,42 @@ test('shows the pitch accent of a tapped word once it is downloaded', async ({ p
   await word(page, '箸').click()
   await expect(page.getByRole('button', { name: 'chopsticks' })).toBeVisible()
   await expect(accent).toHaveCount(0)
+})
+
+test('updates older accents, and says which ones were worked out', async ({ page }) => {
+  await begin(page, '日本語')
+  await publish(page)
+  await page.goto('/#/import')
+  await page.getByRole('textbox', { name: 'Title' }).fill('国民性')
+  await page.getByRole('textbox', { name: /^Text/ }).fill('国民性')
+  await page.getByRole('button', { name: 'Add and read' }).click()
+  await expect(page.getByRole('button', { name: 'Reader options' })).toBeVisible()
+
+  await page.goto('/#/settings')
+  await page.getByRole('button', { name: 'Download the Japanese dictionary' }).first().click()
+  await page.getByRole('button', { name: 'Download the Japanese pitch accents' }).click()
+  await expect(page.getByText('The Japanese pitch accents are ready')).toBeVisible()
+  const update = page.getByRole('button', { name: 'Update accents' })
+  await expect(update).toHaveCount(0)
+
+  await page.unrouteAll()
+  await publish(page, 'ja-accents-newer.dogear')
+  await page.reload()
+  await update.click()
+  await expect(update).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: 'Remove the Japanese pitch accents' }),
+  ).toBeVisible()
+
+  await page.goto('/#/')
+  await page
+    .getByRole('link', { name: /国民性/ })
+    .first()
+    .click()
+  await word(page, '国民').click()
+  const accent = page.getByRole('list', { name: 'Pitch accent' })
+  await expect(accent).toHaveText(
+    'こくみんせいProbably 0, flat, without a fall. Worked out from similar words.',
+  )
+  await expect(accent.locator('.likely')).toHaveCount(1)
 })

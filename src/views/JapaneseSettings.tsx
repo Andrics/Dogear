@@ -1,9 +1,11 @@
+import { useEffect, useState } from 'react'
 import { offeredAccents, removeAccents, useStoredAccents } from '../accents'
 import { AccentsButton } from '../components/AccentsDownload'
 import { SplitAgainSetting } from '../components/SplitAgain'
 import { SplitterButton, useOfferedSize } from '../components/SplitterDownload'
 import { toast, toastError } from '../components/Toast'
 import { megabytes } from '../dictionaries'
+import type { CatalogEntry } from '../lib/dictfile'
 import {
   isBroken,
   isOutdated,
@@ -66,8 +68,15 @@ export function JapaneseSettings() {
 
 function AccentSetting() {
   const accents = useStoredAccents()
-  const size = useOfferedSize(accents === null, offeredAccents)
+  const [offer, setOffer] = useState<CatalogEntry>()
+  useEffect(() => {
+    const controller = new AbortController()
+    // Without a connection, what is on this device still works.
+    offeredAccents(controller.signal).then(setOffer, () => {})
+    return () => controller.abort()
+  }, [])
   if (accents === undefined) return null
+  const newer = accents && offer && offer.file !== accents.file
   return (
     <div className="setting">
       <span>
@@ -75,10 +84,11 @@ function AccentSetting() {
         <small>
           {accents
             ? `On this device, ${megabytes(accents.size)}. Tap a word to see its accent.`
-            : `${size ? `${megabytes(size)}. ` : ''}Shows where the voice goes up and down in a word when you tap it.`}
+            : `${offer ? `${megabytes(offer.size)}. ` : ''}Shows where the voice goes up and down in a word when you tap it.`}
         </small>
       </span>
       <div className="dictionary-actions">
+        {newer && <AccentsButton label="Update accents" />}
         {accents ? (
           <button
             type="button"
