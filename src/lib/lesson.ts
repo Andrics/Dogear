@@ -177,6 +177,12 @@ const ENDINGS: Record<string, string> = {
   'audio/flac': 'flac',
 }
 
+/** The type that a recording's name tells. Empty when it doesn't, and then players find out. */
+export function typeOfAudio(name: string): string {
+  const ending = name.slice(name.lastIndexOf('.') + 1).toLowerCase()
+  return Object.entries(ENDINGS).find(([, known]) => known === ending)?.[0] ?? ''
+}
+
 /** What a lesson's recording is called when it's saved as a file: its title, and its own ending. */
 export function audioFileName(title: string, recording: { name: string; blob: Blob }): string {
   const own = /\.([a-z0-9]{2,5})$/i.exec(recording.name)?.[1]

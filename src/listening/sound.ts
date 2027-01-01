@@ -1,6 +1,6 @@
 // The sound of a recording or a video, a little at a time, so that a long film fits in memory.
 import type { AudioSample } from 'mediabunny'
-import type { VideoSource } from '../videos'
+import type { Source } from '../sync/media'
 import { RATE } from './listen.ts'
 import { Resampler } from './resample.ts'
 
@@ -35,7 +35,7 @@ export interface OpenedSound {
 const HOLE = 0.05
 
 /** The sound in a file, and how to let go of the file again. */
-export async function openTrack(source: Blob | VideoSource) {
+export async function openTrack(source: Blob | Source) {
   const { ALL_FORMATS, AudioSampleSink, BlobSource, CustomSource, Input } = await import(
     'mediabunny'
   )
@@ -58,7 +58,7 @@ export async function openTrack(source: Blob | VideoSource) {
   return { track, sink: new AudioSampleSink(track), close: () => input.dispose() }
 }
 
-export async function openSound(source: Blob | VideoSource): Promise<OpenedSound> {
+export async function openSound(source: Blob | Source): Promise<OpenedSound> {
   const { track, sink, close } = await openTrack(source)
   const length = await track.computeDuration()
 

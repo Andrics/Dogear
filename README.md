@@ -102,7 +102,7 @@ Dogear is [AGPL-3.0](LICENSE): use, change and share it, and share your code too
 
 The dictionaries aren't part of the app and have their own license, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They are made from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), the property of the [Electronic Dictionary Research and Development Group](https://www.edrdg.org/) and used in conformance with the Group's [licence](https://www.edrdg.org/edrdg/licence.html), from [CC-CEDICT](https://cc-cedict.org), and from [Wiktionary](https://en.wiktionary.org).
 
-Japanese pitch accents come from [UniDic](https://clrd.ninjal.ac.jp/unidic/en/) by the UniDic Consortium, under the BSD license.
+Japanese pitch accents come from [UniDic](https://clrd.ninjal.ac.jp/unidic/en/) by the UniDic Consortium and from [Open JTalk](https://open-jtalk.sourceforge.net/), both under the BSD license ([their](https://andrics.github.io/Dogear/unidic-notice.txt) [notices](https://andrics.github.io/Dogear/open-jtalk-notice.txt)).
 
 The lists that put forms like "go" and "went" together aren't part of the app either. They are made from [Simplemma](https://github.com/adbar/simplemma) by Adrien Barbaresi (MIT) and the sources it names, which [keep their own licenses](https://andrics.github.io/Dogear/forms-notice.txt), and from FrequencyWords.
 

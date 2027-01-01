@@ -7,10 +7,10 @@ export function Accents({ word, reading }: { word: string; reading?: string | un
   if (accents.length === 0) return null
   return (
     <ul className="accents" aria-label="Pitch accent">
-      {accents.flatMap(({ kana, accents }) =>
+      {accents.flatMap(({ kana, accents, likely }) =>
         accents.map((accent) => (
           <li key={`${kana} ${accent}`}>
-            <span lang="ja" className="accent">
+            <span lang="ja" className={likely ? 'accent likely' : 'accent'}>
               {beats(kana).map((beat, i) => (
                 <span
                   // biome-ignore lint/suspicious/noArrayIndexKey: the same beat can come twice
@@ -22,7 +22,9 @@ export function Accents({ word, reading }: { word: string; reading?: string | un
               ))}
             </span>
             <span className="hint">
+              {likely && 'Probably '}
               {accent}, {fallInWords(kana, accent)}
+              {likely && '. Worked out from similar words.'}
             </span>
           </li>
         )),

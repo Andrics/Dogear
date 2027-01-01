@@ -214,7 +214,9 @@ export function Settings() {
           <a href="https://andrics.github.io/Dogear/forms-notice.txt">their licenses</a>), and{' '}
           <a href="https://github.com/hermitdave/FrequencyWords">FrequencyWords</a>. Pitch accents
           come from <a href="https://clrd.ninjal.ac.jp/unidic/en/">UniDic</a> by the UniDic
-          Consortium (<a href="https://andrics.github.io/Dogear/unidic-notice.txt">its notice</a>).
+          Consortium (<a href="https://andrics.github.io/Dogear/unidic-notice.txt">its notice</a>),
+          and from <a href="https://open-jtalk.sourceforge.net/">Open JTalk</a> (
+          <a href="https://andrics.github.io/Dogear/open-jtalk-notice.txt">its notices</a>).
           Simplified and traditional characters are converted with{' '}
           <a href="https://github.com/BYVoid/OpenCC">OpenCC</a> (
           <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>), and pinyin

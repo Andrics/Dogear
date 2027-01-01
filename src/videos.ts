@@ -3,6 +3,7 @@
 import { Capacitor, registerPlugin, SystemBars } from '@capacitor/core'
 import { db, type Video, type VideoHandle } from './db'
 import { chooseFile, isNative } from './platform'
+import type { Source } from './sync/media'
 
 interface VideosPlugin {
   /** Asks for a video with Android's own file chooser. Without `uri`, none was chosen. */
@@ -136,8 +137,9 @@ export async function putBack(lessonId: string, held: HeldVideo) {
   else chosen.delete(lessonId)
 }
 
-/** Names of copies that are still coming in. */
+/** Names of copies that are still coming in, and the same for audio. */
 export const COMING = 'videosComing'
+export const AUDIO_COMING = 'audioComing'
 
 /**
  * Forgets the videos of deleted lessons, and copies that were replaced. Not done right away, so
@@ -148,7 +150,8 @@ export async function forgetVideos() {
   const used = new Set(videos.map((v) => v.lessonId))
   const kept = await db.videoHandles.toCollection().primaryKeys()
   await db.videoHandles.bulkDelete(kept.filter((id) => !used.has(id)))
-  const coming = ((await db.meta.get(COMING))?.value ?? []) as string[]
+  const lists = await db.meta.bulkGet([COMING, AUDIO_COMING])
+  const coming = lists.flatMap((list) => (list?.value ?? []) as string[])
   const copies = new Set([...videos.map((v) => v.copy), ...coming])
   const stored = (await db.videoParts.orderBy('copy').uniqueKeys()) as string[]
   await db.videoParts
@@ -212,14 +215,8 @@ export async function openVideo(video: Video, ask = true): Promise<OpenedVideo> 
   return { src, release: () => URL.revokeObjectURL(src) }
 }
 
-/** A video that can be read piece by piece, since a whole one doesn't fit in memory. */
-export interface VideoSource {
-  size: number
-  read(start: number, end: number): Promise<Blob>
-}
-
 /** For sending a video. Never asks the person anything. */
-export async function readVideo(video: Video): Promise<VideoSource | Unavailable> {
+export async function readVideo(video: Video): Promise<Source | Unavailable> {
   if (video.uri) {
     const { uri } = video
     const { there, size } = await checkPlace(uri)

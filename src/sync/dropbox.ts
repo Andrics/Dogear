@@ -1,9 +1,9 @@
 import {
   DisconnectedError,
   FullError,
+  type MediaStore,
   type Remote,
-  type StoredVideo,
-  type VideoStore,
+  type StoredMedia,
 } from './remote'
 
 // Dropbox lets an app without a server sign people in: the person copies a code from
@@ -62,7 +62,7 @@ export async function redeemCode(
   return token
 }
 
-/** Headers can't hold every character, and names of videos have all kinds. */
+/** Headers can't hold every character, and names of files have all kinds. */
 const headerJson = (value: unknown) =>
   JSON.stringify(value).replace(
     /[\u007f-\uffff]/g,
@@ -70,9 +70,8 @@ const headerJson = (value: unknown) =>
   )
 
 const CONTENT = 'https://content.dropboxapi.com/2/files'
-export const VIDEOS = '/videos'
 
-export class DropboxRemote implements Remote, VideoStore {
+export class DropboxRemote implements Remote, MediaStore {
   private access = ''
   private expires = 0
 
@@ -185,9 +184,9 @@ export class DropboxRemote implements Remote, VideoStore {
     return files.map((f) => ({ path: f.path_lower, modified: Date.parse(f.server_modified) }))
   }
 
-  async videos() {
-    const files = await this.files(VIDEOS, true)
-    return files.flatMap((f): StoredVideo[] => {
+  async stored(folder: string) {
+    const files = await this.files(folder, true)
+    return files.flatMap((f): StoredMedia[] => {
       const [, , lessonId, name] = f.path_lower.split('/')
       if (!lessonId || !name) return []
       return [
