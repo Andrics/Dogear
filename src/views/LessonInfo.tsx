@@ -69,7 +69,7 @@ function Info({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Vocabulary }
         </div>
       </header>
 
-      <a className="button primary" href={`#/${lessonPath(lesson, more.filmed)}`}>
+      <a className="button primary" href={`#/${lessonPath(lesson, more)}`}>
         Open lesson
       </a>
 

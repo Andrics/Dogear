@@ -130,3 +130,19 @@ test('no button sticks to the field next to it', async ({ page }) => {
     expect(stuck, path).toEqual([])
   }
 })
+
+test('a plain page in place of a lesson has the bar, clear of the clock', async ({
+  page,
+}, info) => {
+  await begin(page)
+  if (info.project.name === 'phone') await phoneBars(page)
+  // Lessons that are gone, and choosing what to make subtitles for.
+  for (const path of ['read/gone', 'watch/gone', 'subtitles/gone', 'subtitles']) {
+    await page.goto(`/#/${path}`)
+    await expect(page.locator('main.page h1')).toBeVisible()
+    const title = await box(page, 'main.page h1')
+    const bar = await box(page, '.topbar')
+    expect(title.y, path).toBeGreaterThanOrEqual(Math.max(bar.bottom, 40))
+    await expect(page.getByRole('link', { name: 'Library', exact: true })).toBeVisible()
+  }
+})

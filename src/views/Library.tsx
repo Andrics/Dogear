@@ -47,7 +47,11 @@ export function Library() {
   )
   if (!lessons) return null
 
-  const open = (lesson: Lesson) => `#/${lessonPath(lesson, filmed?.has(lesson.id) ?? false)}`
+  const open = (lesson: Lesson) =>
+    `#/${lessonPath(lesson, {
+      filmed: filmed?.has(lesson.id) ?? false,
+      recorded: recorded?.has(lesson.id) ?? false,
+    })}`
   const started = lessons
     .filter((l) => l.furthest > 0 && !l.finishedAt)
     .sort((a, b) => b.openedAt - a.openedAt)[0]

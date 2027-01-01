@@ -2,6 +2,11 @@
 
 The apps show this to people when they are offered an update, so it is written for them. See [Publishing a new version](docs/development.md#publishing-a-new-version).
 
+## 0.12.0
+
+- Going back from the subtitle screen of a recording without text leads to the library, not to an almost empty page without buttons. On phones, the title of such a page no longer hides behind the clock.
+- A recording without text opens where you make its subtitles, instead of asking for a video it never had.
+
 ## 0.11.0
 
 - Short everyday sentences read by people, under Easy stories, in 13 languages: about 1,100 for Japanese, with English, and 200 to 420 each for Arabic, Chinese, English, French, German, Indonesian, Korean, Portuguese, Russian, Spanish, Turkish and Vietnamese. Download only the sets you want. Save a sentence, and your reviews play the same voice.

@@ -162,8 +162,16 @@ test('adds a recording without text, and types its lines', async ({ page }) => {
   await choose(page, 'Choose audio', audio)
   await expect(page.getByRole('button', { name: 'Add and read' })).toBeHidden()
   await page.getByRole('button', { name: 'Add and make subtitles' }).click()
-  // Leaving before there is any text doesn't lead to a dead end.
-  await page.getByRole('link', { name: 'Back to the lesson' }).click()
+  // Leaving before there is any text leads to the library, not to an empty lesson.
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await expect(page.getByRole('heading', { name: /library/ })).toBeVisible()
+  // From there it opens where its text can be made, not as a video that is missing.
+  await page.getByRole('link', { name: 'charla' }).click()
+  await expect(page.getByRole('heading', { name: 'Subtitles', exact: true })).toBeVisible()
+  // The lesson itself has a way out too.
+  await page.goto(page.url().replace('subtitles', 'read'))
+  await expect(page.getByText('This lesson has no text yet')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Library', exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Make subtitles' }).click()
   await seek(page, 2)
   await page.getByRole('button', { name: 'Add a line' }).click()
