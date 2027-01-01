@@ -116,7 +116,7 @@ const MESSAGES: Record<Exclude<Problem, 'blocked' | 'cancelled'>, string> = {
   drm: "This video is copy-protected, so Dogear can't download it.",
   live: 'This is a live stream. Try again once it has ended.',
   refused:
-    'YouTube refused to hand over this video. Try another quality, or try again later. If it happens with every video, YouTube has probably changed something.',
+    'YouTube refused to hand over this video. It does that to some downloads at some times, even when others work. What has arrived is kept, so try again later. If it happens with every video, YouTube has probably changed something.',
   old: 'Downloading needs Android 10 or later.',
   failed:
     "This didn't work. If it happens with every video, YouTube has probably changed something.",

@@ -69,11 +69,13 @@ Download illustrated children's stories in 27 languages, sorted by how much text
 
 In twelve languages, most of the stories that Global Storybooks recorded can also be read to you by a person: Arabic, Chinese, English, French, German, Italian, Korean, Persian, Polish, Portuguese, Spanish and Turkish. Recordings are downloads of their own, about 1.3 MB each, so take only the ones you want: **With recording** gets the story and its voice together, and **Add recording** adds the voice to a story you already have. The line being read lights up, and reviews can play the original sentence. All other stories use the voice of your device.
 
+Below the stories are **short sentences**, each read by a person, in 13 languages: Arabic, Chinese, English, French, German, Indonesian, Japanese, Korean, Portuguese, Russian, Spanish, Turkish and Vietnamese. They come in sets of about 20, and the first sets have the shortest sentences. A set becomes a lesson like any other. The Japanese ones have an English translation. Save a sentence, and your reviews play the same voice.
+
 ### Read Japanese
 
 One more download finds whole words in Japanese lessons and shows furigana or romaji above them. Choose which behind the gear in the reader.
 
-Another small one, of about 2 MB, knows the pitch accent of 300,000 words. Tap a word, and a line above its kana shows where the voice is high and where it falls. The number next to it is the part of the word after which it falls, as in most dictionaries, and 0 means that it doesn't. A bent word such as 食べました shows the accent of 食べる. Many compound words, such as 図書館, have no accent yet. Both downloads are in Settings and in the reader's options while you're learning Japanese.
+Another small one, of about 3 MB, knows the pitch accent of 330,000 words. Tap a word, and a line above its kana shows where the voice is high and where it falls. The number next to it is the part of the word after which it falls, as in most dictionaries, and 0 means that it doesn't. A bent word such as 食べました shows the accent of 食べる. For some compound words, such as 国民性, the accent was worked out from words with the same ending. Those say **Probably** and have a dashed line, since they can be wrong. Words that don't follow a pattern show no accent. If you already have the accents from an older version, press **Update accents** in Settings to get the newer ones. Both downloads are in Settings and in the reader's options while you're learning Japanese.
 
 ### Read Chinese
 
@@ -117,6 +119,7 @@ Choose **Add something**, then **Download from YouTube**, and paste the link. Yo
 A video goes into a Dogear folder among your own videos (**Videos** on Windows, **Movies** on Android), and stays there if you delete the lesson. Sound is kept inside Dogear, and you can save it as a file from the lesson's menu in the library. Only one video is downloaded at a time, and an interrupted download goes on from where it stopped.
 
 - **YouTube has blocked downloads for a while.** YouTube does this to an internet connection that downloads a lot. Dogear waits an hour before it asks again, and doesn't try to get around it.
+- **YouTube refused to hand over this video.** It does this to some downloads at some times, even when others work. Dogear asks for a new link once, and then stops. What has arrived is kept, so you can try again later.
 - Videos for members only, for signed-in viewers, with copy protection or still streaming can't be downloaded.
 - YouTube changes often, which can break downloads. On Windows, Dogear gets fixes by itself. On Android they come with a newer version of Dogear.
 
@@ -187,7 +190,7 @@ If you've been using Dogear in a browser, its words don't move over on their own
 
 [**Download Dogear for Android**](https://github.com/Andrics/Dogear/releases/download/v0.10.0/Dogear-0.10.0-Android.apk) on your phone and open the file. Your phone may ask you to allow installing apps from your browser. The app works on its own and doesn't need your computer.
 
-When a newer version is out, Dogear says so in the library and in **Settings**. Open **What's new** to see what it brings. Press **Download**, then **Install**. Your phone asks you to confirm, and the first time also to allow installing from Dogear. Dogear closes to update, and you can open it again after a few seconds. If nothing happens for a minute, press **Try again**. Your lessons and words stay. Version 0.5.0 and older can't do this yet, so download and open the newer file once.
+When a newer version is out, Dogear says so in the library and in **Settings**. Open **What's new** to see what it brings. Press **Download**, then **Install**. Your phone asks you to confirm, and the first time also to allow installing from Dogear. Dogear closes to update, and you can open it again after a few seconds. Sometimes Play Protect, which checks new apps, gets stuck. If nothing happens for 45 seconds, Dogear starts over once, and your phone asks you to confirm again. You can also press **Try again**. Your lessons and words stay. Version 0.5.0 and older can't do this yet, so download and open the newer file once.
 
 Uninstalling Dogear from your phone erases them there, so sync or save a backup first.
 
@@ -214,9 +217,11 @@ You need a Dropbox account. A free one is enough. On each device:
 2. Sign in to the same Dropbox account and allow access. Dogear can only see its own folder there.
 3. Paste the code into Dogear and press **Connect**.
 
-Dogear then syncs by itself while it's open and online. If you use two devices at once, the changes from both are kept, and the latest change to a word wins. Lesson pictures and corrected words come along too. Audio you added stays on the device you added it to.
+Dogear then syncs by itself while it's open and online. If you use two devices at once, the changes from both are kept, and the latest change to a word wins. Lesson pictures and corrected words come along too.
 
-Videos only sync if you want them to, because they are large and a free Dropbox holds 2 GB. Turn on **Sync videos on this device** in Settings, on each device that should send and fetch them. For a single video, use **Sync this video** in the menu of its lesson in the library. That choice counts on all your devices and wins over the setting. Keep Dogear open while a video is on its way. If it's interrupted, it goes on from there next time.
+Audio only syncs if you want it to, because it takes space in your Dropbox. Turn on **Sync audio on this device** in Settings, on each device that should send and fetch it. For a single lesson, use **Sync this audio** in its menu in the library. That choice counts on all your devices and wins over the setting. Recordings that belong to downloaded stories aren't sent, since each device can download them.
+
+Videos work the same way, with a switch of their own, because they are large and a free Dropbox holds 2 GB. Turn on **Sync videos on this device** in Settings, on each device that should send and fetch them. For a single video, use **Sync this video** in the menu of its lesson in the library. That choice counts on all your devices and wins over the setting. Keep Dogear open while audio or a video is on its way. If it's interrupted, it goes on from there next time.
 
 ## Notifications
 
@@ -243,6 +248,6 @@ The browser version can't use DeepL, because DeepL doesn't answer web pages.
 - When you download from YouTube, YouTube sees your internet address and which video you ask for, like when you watch it there. Nothing is signed in, and no cookies are kept. On Windows, Dogear also asks GitHub for a newer yt-dlp, at most once a day and only when you use the downloader.
 - When you download a model for automatic subtitles, it comes from Hugging Face, GitHub and npm, which see your internet address. The recordings themselves never leave your device.
 - Some voices, depending on your device, read text aloud through the maker's servers.
-- If you connect Dropbox to sync, your words, lessons, their pictures and progress go to a folder in your own Dropbox. So do your videos, if you turn that on.
+- If you connect Dropbox to sync, your words, lessons, their pictures and progress go to a folder in your own Dropbox. So do your audio and videos, if you turn that on.
 
 Nothing else is sent anywhere.

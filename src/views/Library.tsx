@@ -3,12 +3,12 @@ import { useState } from 'react'
 import { Icon } from '../components/Icon'
 import { LevelFlair } from '../components/LevelFlair'
 import { chooseAudio } from '../components/MediaField'
+import { MediaSyncSwitch, useMediaFact } from '../components/MediaSync'
 import { MissingNotice } from '../components/Missing'
 import { SplitAgainNotice } from '../components/SplitAgain'
 import { Thumbnail } from '../components/Thumbnail'
 import { toast, toastError } from '../components/Toast'
 import { UpdateNotice } from '../components/Update'
-import { useVideoFact, VideoSyncSwitch } from '../components/VideoSync'
 import { WordCounts } from '../components/WordCounts'
 import { db, type Lesson } from '../db'
 import { type LevelOf, useDifficulty } from '../difficulty'
@@ -202,7 +202,8 @@ function LessonRow(props: {
 }) {
   const { lesson, vocabulary, level } = props
   const title = useShown(lesson.lang)(lesson.title)
-  const video = useVideoFact(lesson.id, props.filmed)
+  const video = useMediaFact('video', lesson.id, props.filmed)
+  const audio = useMediaFact('audio', lesson.id, props.recorded)
 
   return (
     <li className="lesson">
@@ -214,7 +215,7 @@ function LessonRow(props: {
         {typeof level === 'number' && <LevelFlair level={level} />}
         <span>
           {progressOf(lesson) ?? `${lesson.words.toLocaleString()} words`}
-          {video || (props.recorded && ', with audio')}
+          {video || audio}
         </span>
       </span>
       <WordCounts lesson={lesson} vocabulary={vocabulary} />
@@ -289,7 +290,8 @@ function LessonRow(props: {
           <button type="button" onClick={() => remove([lesson]).catch(toastError)}>
             Delete
           </button>
-          <VideoSyncSwitch lesson={lesson} filmed={props.filmed} />
+          <MediaSyncSwitch kind="audio" lesson={lesson} here={props.recorded} />
+          <MediaSyncSwitch kind="video" lesson={lesson} here={props.filmed} />
         </div>
       </details>
     </li>

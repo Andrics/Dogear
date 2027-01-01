@@ -4,17 +4,23 @@ import { download, fetchOffer, fetchPublished, type Show } from './dictionaries'
 import { fileName } from './lib/lesson'
 import { type Image, jpeg, type Picture } from './lib/pictures'
 import {
+  isSet,
+  offerLessonId,
   type PublishedFile,
+  type SentenceList,
+  type SentenceSet,
   STORIES_FORMAT,
   type StoryFile,
   type StoryList,
   type StoryOffer,
-  storyLessonId,
 } from './lib/stories'
 import { storyLesson, withTiming } from './lib/storylesson'
 import { thisDevice } from './store'
 
+type Source = StoryOffer | SentenceSet
+
 export const allStories = (lang: string) => `stories-${lang}`
+export const allSentences = (lang: string) => `sentences-${lang}`
 
 /** The stories there are for a language, the easiest first. */
 export async function getStories(lang: string, signal?: AbortSignal): Promise<StoryOffer[]> {
@@ -25,37 +31,55 @@ export async function getStories(lang: string, signal?: AbortSignal): Promise<St
   return list.stories
 }
 
+/** The sets of sentences there are for a language, the shortest sentences first. */
+export async function getSentences(lang: string, signal?: AbortSignal): Promise<SentenceSet[]> {
+  const list = await fetchPublished<SentenceList>(
+    `stories/sentences-${lang}.json`,
+    'sentences',
+    signal,
+  )
+  return list.format === STORIES_FORMAT ? list.sets : []
+}
+
+export const setsSize = (sets: SentenceSet[]) =>
+  sets.reduce((n, { size, audio }) => n + size + audio.size, 0)
+
 export const sizeOf = (stories: StoryOffer[]) =>
   stories.reduce((n, { size, cover }) => n + size + cover.size, 0)
 
 export const voicesSize = (stories: StoryOffer[]) =>
   stories.reduce((n, { audio }) => n + (audio?.size ?? 0), 0)
 
-async function store(offer: StoryOffer, lang: string, story: StoryFile, cover: Uint8Array) {
-  const lessonId = storyLessonId(lang, offer.id)
+/** The picture of a story. Sets of sentences have none. */
+function pictureOf(offer: StoryOffer, lessonId: string, cover: Uint8Array): Picture {
   const { sha256: hash, width, height } = offer.cover
   const image: Image = { hash, width, height, shape: 'whole', crop: { x: 0, y: 0, w: 1, h: 1 } }
   // As old as the lesson, so that a picture chosen on another device wins over it.
-  const picture: Picture = { lessonId, at: 1, image, data: jpeg(new Uint8Array(cover)) }
+  return { lessonId, at: 1, image, data: jpeg(new Uint8Array(cover)) }
+}
+
+async function store(offer: Source, lang: string, story: StoryFile, cover?: Uint8Array) {
+  const lessonId = offerLessonId(lang, offer)
+  const picture = cover && !isSet(offer) && pictureOf(offer, lessonId, cover)
   await db.transaction('rw', db.lessons, db.pictures, db.tombstones, async () => {
     // It may have come in by syncing in the meantime, with a place in it.
     if (await db.lessons.get(lessonId)) return
     const grave = `lesson:${lessonId}`
     const deleted = await db.tombstones.get(grave)
     await db.lessons.add(storyLesson(offer, story, lang, deleted?.at))
-    await db.pictures.put(picture)
+    if (picture) await db.pictures.put(picture)
     await db.tombstones.delete(grave)
   })
 }
 
 async function storeVoice(
-  offer: StoryOffer & { audio: PublishedFile },
+  offer: Source,
   lang: string,
   story: StoryFile,
   sound: Uint8Array<ArrayBuffer>,
 ) {
   if (!story.voice) return
-  const lessonId = storyLessonId(lang, offer.id)
+  const lessonId = offerLessonId(lang, offer)
   const { cues: _, ...voice } = story.voice
   const name = `${fileName(story.title) || 'story'}.mp3`
   const blob = new Blob([sound], { type: 'audio/mpeg' })
@@ -74,28 +98,27 @@ async function storeVoice(
  */
 export function downloadStories(
   id: string,
-  stories: StoryOffer[],
+  stories: Source[],
   lang: string,
   voices = false,
 ): Promise<boolean> {
   return download(id, async (signal, show) => {
-    const ids = stories.map((s) => storyLessonId(lang, s.id))
+    const ids = stories.map((s) => offerLessonId(lang, s))
     const here = new Set((await db.lessons.bulkGet(ids)).map((l) => l?.id))
     const read = new Set((await db.recordings.bulkGet(ids)).map((r) => r?.lessonId))
     const work = stories.map((offer, i) => {
       const { audio } = offer
+      const cover = isSet(offer) ? undefined : offer.cover
       return {
         offer,
+        cover,
         text: !here.has(ids[i]),
-        voiced: voices && audio && !read.has(ids[i]) ? { ...offer, audio } : null,
+        voice: voices && !read.has(ids[i]) ? audio : undefined,
       }
     })
     const total = work.reduce(
-      (n, { offer, text, voiced }) =>
-        n +
-        (text || voiced ? offer.size : 0) +
-        (text ? offer.cover.size : 0) +
-        (voiced?.audio.size ?? 0),
+      (n, { offer, cover, text, voice }) =>
+        n + (text || voice ? offer.size : 0) + (text ? (cover?.size ?? 0) : 0) + (voice?.size ?? 0),
       0,
     )
     let done = 0
@@ -106,11 +129,13 @@ export function downloadStories(
       done += offer.size
       return file
     }
-    for (const { offer, text, voiced } of work) {
-      if (!text && !voiced) continue
+    for (const { offer, cover, text, voice } of work) {
+      if (!text && !voice) continue
       const story: StoryFile = JSON.parse(new TextDecoder().decode(await get(offer)))
-      if (text) await store(offer, lang, story, await get(offer.cover))
-      if (voiced) await storeVoice(voiced, lang, story, await get(voiced.audio))
+      // A set of sentences is about the sound, so it only comes in together with it.
+      const sound = voice && isSet(offer) ? await get(voice) : undefined
+      if (text) await store(offer, lang, story, cover && (await get(cover)))
+      if (voice) await storeVoice(offer, lang, story, sound ?? (await get(voice)))
     }
   })
 }

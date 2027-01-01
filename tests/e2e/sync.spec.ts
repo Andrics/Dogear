@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { type Browser, expect, type Page, test } from '@playwright/test'
 import {
   addPicture,
+  audioMode,
   begin,
   choose,
   openStory,
@@ -263,7 +264,7 @@ test('brings videos along once both devices turn that on', async ({ browser }, i
   const { pc, phone } = await withVideo(browser, dropbox)
   await syncNow(pc)
   await expect(everyVideo(pc)).not.toBeChecked()
-  await expect(pc.getByText(/you can still choose for a single video/)).toBeVisible()
+  await expect(pc.getByText(/you can still choose for a single lesson/)).toBeVisible()
   expect(videos(dropbox)).toEqual([])
 
   await everyVideo(pc).check()
@@ -337,6 +338,89 @@ test('says when Dropbox has no room for a video, and keeps syncing words', async
   await syncNow(pc)
   await expect.poll(() => videos(dropbox)).toHaveLength(1)
   await expect(pc.getByText(/Your Dropbox has/)).toHaveCount(0)
+  await pc.context().close()
+  await phone.context().close()
+})
+
+const sounds = (dropbox: FakeDropbox) =>
+  [...dropbox.files.keys()].filter((path) => path.startsWith('/audio/'))
+const everyAudio = (page: Page) => page.getByLabel(/Sync audio on this device/)
+const thisAudio = (page: Page) => page.getByLabel(/^Sync this audio/)
+
+/** Two connected devices, the first with audio in its library. */
+async function withAudio(browser: Browser, dropbox: FakeDropbox) {
+  const phone = await device(browser, dropbox)
+  await connect(phone)
+  await phone.goto('/#/import')
+  await phone.getByLabel(/^Text/).fill('El gato duerme.')
+  await phone.getByLabel(/^Title/).fill('Serie')
+  await choose(phone, 'Choose audio', { name: 'a.wav', mimeType: 'audio/wav', buffer: wav(4) })
+  await phone.getByRole('button', { name: 'Add and read' }).click()
+  await expect(phone.locator('.text')).toContainText('El gato')
+  const pc = await device(browser, dropbox)
+  await connect(pc)
+  return { pc, phone }
+}
+
+test('brings audio along once both devices turn that on', async ({ browser }, info) => {
+  const dropbox = new FakeDropbox()
+  const { pc, phone } = await withAudio(browser, dropbox)
+  await syncNow(phone)
+  await expect(everyAudio(phone)).not.toBeChecked()
+  expect(sounds(dropbox)).toEqual([])
+  await everyAudio(phone).check()
+  await expect.poll(() => sounds(dropbox)).toEqual([expect.stringMatching(/\/a\.wav$/)])
+
+  await syncNow(pc)
+  await pc.screenshot({ path: info.outputPath('settings.png'), fullPage: true })
+  await pc.goto('/#/library')
+  await expect(pc.getByText('audio in your Dropbox')).toBeVisible()
+  await pc.goto('/#/settings')
+  await everyAudio(pc).check()
+  await pc.goto('/#/library')
+  await expect(pc.getByText('with audio')).toBeVisible()
+  // It's still there after a restart, and plays to the end.
+  await pc.reload()
+  await pc.getByRole('link', { name: 'Serie', exact: true }).click()
+  await audioMode(pc)
+  await pc.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect
+    .poll(() => pc.locator('audio').evaluate((el: HTMLAudioElement) => el.currentTime))
+    .toBeGreaterThan(0.5)
+  expect(await pc.locator('audio').evaluate((el: HTMLAudioElement) => el.duration)).toBeCloseTo(4)
+  await pc.context().close()
+  await phone.context().close()
+})
+
+test('gets the audio of a single lesson from where it is read', async ({ browser }, info) => {
+  const dropbox = new FakeDropbox()
+  const { pc, phone } = await withAudio(browser, dropbox)
+  await options(phone)
+  await expect(phone.getByText(/^Off, because syncing all audio is off/)).toBeVisible()
+  await thisAudio(phone).check()
+  await expect.poll(() => sounds(dropbox)).toHaveLength(1)
+  await phone.screenshot({ path: info.outputPath('lesson.png') })
+  // Takes the choice back for the other device, so that it has to ask.
+  await phone.getByRole('button', { name: 'Use the setting for all audio' }).click()
+  await expect(phone.getByText(/^Off, because syncing all audio is off/)).toBeVisible()
+  await syncNow(phone)
+
+  await syncNow(pc)
+  await pc.goto('/#/library')
+  await expect(pc.getByText('audio in your Dropbox')).toBeVisible()
+  await pc.getByRole('link', { name: 'Serie', exact: true }).click()
+  await expect(pc.getByText("This lesson's audio is in your Dropbox.")).toBeVisible()
+  await pc.screenshot({ path: info.outputPath('reader.png') })
+  await pc.getByRole('button', { name: /^Get it/ }).click()
+  await expect(pc.getByText("This lesson's audio is in your Dropbox.")).toHaveCount(0)
+  await audioMode(pc)
+
+  await options(pc)
+  await thisAudio(pc).uncheck()
+  await expect.poll(() => sounds(dropbox)).toHaveLength(0)
+  await syncNow(phone)
+  await phone.goto('/#/library')
+  await expect(phone.getByText('with audio')).toBeVisible()
   await pc.context().close()
   await phone.context().close()
 })

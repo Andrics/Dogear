@@ -1,5 +1,6 @@
 // Updating the Windows and Android apps from inside. The apps themselves find, download and check
 // the newer version, outside the page. Nothing is downloaded or installed until it's asked for.
+import { App } from '@capacitor/app'
 import { registerPlugin } from '@capacitor/core'
 import { useSyncExternalStore } from 'react'
 import { isNative } from './platform'
@@ -156,15 +157,56 @@ export async function downloadUpdate() {
 
 export const cancelUpdate = () => void updater?.cancel()
 
+/** How long an installation can take with nothing of Android's on the screen. */
+const STUCK = 45_000
+
+/**
+ * Calls back once when Android seems to have forgotten the installation. Its questions, and those
+ * of Play Protect, pause Dogear, so only the time in front counts. Play Protect can fail to show its
+ * question about an app it hasn't seen before, and then never answers. A second try gets past that.
+ */
+async function whenStuck(callback: () => void): Promise<() => void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const pause = () => clearTimeout(timer)
+  const resume = () => {
+    pause()
+    timer = setTimeout(() => {
+      stop()
+      callback()
+    }, STUCK)
+  }
+  const listeners = await Promise.all([
+    App.addListener('pause', pause),
+    App.addListener('resume', resume),
+  ])
+  const stop = () => {
+    pause()
+    for (const listener of listeners) void listener.remove()
+  }
+  resume()
+  return stop
+}
+
 let attempts = 0
 
-/** On Android this can be asked again while it seems stuck, which starts over. */
-export async function installUpdate() {
+/**
+ * On Android this can be asked again while it seems stuck, which starts over. Dogear does that once
+ * by itself.
+ */
+export async function installUpdate(again = false): Promise<void> {
   const { stage } = store.get()
   if (!updater || (stage !== 'ready' && !(isNative && stage === 'installing'))) return
   const attempt = ++attempts
   update({ stage: 'installing' })
-  const { problem } = await updater.install()
+  let retry: Promise<void> | undefined
+  const stop =
+    isNative && !again
+      ? await whenStuck(() => {
+          if (attempt === attempts) retry = installUpdate(true)
+        })
+      : undefined
+  const { problem } = await updater.install().finally(stop)
+  if (retry) return retry
   if (!problem || attempt !== attempts) return
   update({ stage: problem === 'damaged' ? 'offered' : 'ready' })
   if (problem !== 'cancelled') throw new Error(MESSAGES[problem])

@@ -43,7 +43,7 @@ export function UpdateSteps() {
         {!isNative
           ? 'Dogear closes, updates and opens again by itself.'
           : installing
-            ? 'Dogear closes when the update goes in. Open it again after a few seconds. If nothing happens for a minute, press Try again.'
+            ? 'Dogear closes when the update goes in. Open it again after a few seconds. If your phone gets stuck, Dogear asks once more by itself. You can also press Try again.'
             : 'Your phone asks you to confirm, and then Dogear closes to update. The first time, it also asks you to allow installing from Dogear.'}
       </span>
     </>

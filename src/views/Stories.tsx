@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { DownloadButton } from '../components/DictionaryDownload'
 import { Icon } from '../components/Icon'
+import { SentenceSets } from '../components/SentenceSets'
 import { db } from '../db'
 import { megabytes, PLACE, useDownload } from '../dictionaries'
 import { language } from '../lib/languages'
@@ -116,6 +117,9 @@ export function Stories() {
             />
           ))}
         </>
+      )}
+      {!problem && stories && here && heard && (
+        <SentenceSets lang={lang} name={name} here={here} heard={heard} />
       )}
     </main>
   )

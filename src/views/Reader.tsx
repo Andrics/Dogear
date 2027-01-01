@@ -16,6 +16,7 @@ import {
   WordArea,
 } from '../components/LessonText'
 import { LessonTitle } from '../components/LessonTitle'
+import { AudioElsewhere } from '../components/MediaSync'
 import { MiniPlayer } from '../components/MiniPlayer'
 import { Outdated } from '../components/Outdated'
 import { Popup } from '../components/Popup'
@@ -668,6 +669,7 @@ function LessonReader({ lesson, vocabulary }: { lesson: Lesson; vocabulary: Voca
           </header>
 
           <Outdated lessonId={lesson.id} kind="audio" />
+          {hasRecording === false && hasVideo === false && <AudioElsewhere lessonId={lesson.id} />}
           <div className="reader-body">
             <article className="sheet" ref={sheet} {...dragging.handlers}>
               <span className="fold" aria-hidden="true" />

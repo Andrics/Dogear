@@ -102,7 +102,7 @@ Dogear is [AGPL-3.0](LICENSE): use, change and share it, and share your code too
 
 The dictionaries aren't part of the app and have their own license, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They are made from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), the property of the [Electronic Dictionary Research and Development Group](https://www.edrdg.org/) and used in conformance with the Group's [licence](https://www.edrdg.org/edrdg/licence.html), from [CC-CEDICT](https://cc-cedict.org), and from [Wiktionary](https://en.wiktionary.org).
 
-Japanese pitch accents come from [UniDic](https://clrd.ninjal.ac.jp/unidic/en/) by the UniDic Consortium, under the BSD license.
+Japanese pitch accents come from [UniDic](https://clrd.ninjal.ac.jp/unidic/en/) by the UniDic Consortium and from [Open JTalk](https://open-jtalk.sourceforge.net/), both under the BSD license ([their](https://andrics.github.io/Dogear/unidic-notice.txt) [notices](https://andrics.github.io/Dogear/open-jtalk-notice.txt)).
 
 The lists that put forms like "go" and "went" together aren't part of the app either. They are made from [Simplemma](https://github.com/adbar/simplemma) by Adrien Barbaresi (MIT) and the sources it names, which [keep their own licenses](https://andrics.github.io/Dogear/forms-notice.txt), and from FrequencyWords.
 
@@ -113,6 +113,8 @@ Automatic subtitles are made with [sherpa-onnx](https://github.com/k2-fsa/sherpa
 Slower and faster playback is done by [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) by Geraint Luff / Signalsmith Audio (MIT).
 
 The easy stories aren't part of the app. They come from [African Storybook](https://www.africanstorybook.org) and the translators of the [Global African Storybook Project](https://github.com/global-asp/global-asp), under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/). Only stories whose text and pictures both allow it are offered, and each one names who made it on its last page. The recordings of some come from [Global Storybooks](https://globalstorybooks.net), under the same license.
+
+The short sentences and their recordings aren't part of the app either. They are from the [TUFS Language Modules](https://www.coelang.tufs.ac.jp/mt/vmod/) of the Tokyo University of Foreign Studies, and the English of the Japanese ones is from [TALPCo](https://github.com/matbahasa/TALPCo). Both are under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/).
 
 The starter stories were written for this project and fall under the same license as the app. The pictures on this page show stories by several authors, who are [named here](docs/images/README.md).
 

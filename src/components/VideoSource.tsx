@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { db, type Video } from '../db'
 import { megabytes } from '../dictionaries'
-import { setVideoSync, useVideoStatus } from '../sync'
+import { setMediaSync, useMediaStatus } from '../sync'
 import { attachVideo, chooseVideo, type OpenedVideo, openVideo } from '../videos'
 import { toastError } from './Toast'
 
@@ -41,7 +41,7 @@ export function Missing(props: {
   onOpen: () => void
 }) {
   const { lessonId, video, reason, onOpen } = props
-  const { stored, transfer, problems } = useVideoStatus()
+  const { stored, transfer, problems } = useMediaStatus('video')
   const elsewhere = video ? undefined : stored?.get(lessonId.toLowerCase())
   const choose = async () => {
     const chosen = await chooseVideo()
@@ -68,7 +68,7 @@ export function Missing(props: {
           <button
             type="button"
             className="primary"
-            onClick={() => setVideoSync(lessonId, true).catch(toastError)}
+            onClick={() => setMediaSync('video', lessonId, true).catch(toastError)}
           >
             Get it ({megabytes(elsewhere.size)})
           </button>

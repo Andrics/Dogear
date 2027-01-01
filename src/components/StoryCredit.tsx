@@ -22,9 +22,9 @@ export function StoryCredit({ lessonId, credit }: { lessonId: string; credit: Cr
       {voice && (
         <>
           {' '}
-          Read by {voice.name}. Recording from <Link href={voice.url}>Global Storybooks</Link>,
-          under <Link href={voice.licenseUrl}>{voice.license}</Link>, joined and made smaller for
-          Dogear.
+          Read by {voice.name}. Recording from{' '}
+          <Link href={voice.url}>{voice.project ?? 'Global Storybooks'}</Link>, under{' '}
+          <Link href={voice.licenseUrl}>{voice.license}</Link>, joined and made smaller for Dogear.
         </>
       )}
     </p>

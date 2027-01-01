@@ -25,6 +25,8 @@ export interface Voice {
   licenseUrl: string
   /** Where it was published. */
   url: string
+  /** Who published it, when it isn't Global Storybooks. */
+  project?: string
 }
 
 export interface PublishedFile {
@@ -56,6 +58,28 @@ export interface StoryList {
   stories: StoryOffer[]
 }
 
+/** Short sentences that don't belong together, each read by a person. */
+export interface SentenceSet extends PublishedFile {
+  /** Its place in the list, from 1. */
+  id: string
+  title: string
+  /** The first one, to show what they are like. */
+  first: string
+  sentences: number
+  audio: PublishedFile
+}
+
+export interface SentenceList {
+  format: number
+  sets: SentenceSet[]
+}
+
+/** Enough of a story or a set to give it a place in the library. */
+export type Placed = Pick<StoryOffer, 'id' | 'level' | 'pages'> | Pick<SentenceSet, 'id' | 'first'>
+
+export const isSet = <T extends Placed>(offer: T): offer is Extract<T, { first: string }> =>
+  'first' in offer
+
 export interface StoryFile {
   title: string
   pages: { text: string; english?: string }[]
@@ -78,6 +102,10 @@ export function levelOf(words: number, pages: number): Level {
 
 /** Every device gives a story the same lesson, so that syncing doesn't double it. */
 export const storyLessonId = (lang: string, id: string) => `story-${lang}-${id}`
+export const setLessonId = (lang: string, id: string) => `sentences-${lang}-${id}`
+
+export const offerLessonId = (lang: string, offer: Placed) =>
+  (isSet(offer) ? setLessonId : storyLessonId)(lang, offer.id)
 
 const isLink = (v: unknown) => typeof v === 'string' && v.startsWith('https://')
 const isName = (v: unknown) => typeof v === 'string' && v !== ''

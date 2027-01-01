@@ -38,9 +38,12 @@ public class DownloadTest {
     private final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
     private final byte[] content = new byte[2_500_000];
     private final List<String> asked = new ArrayList<>();
+    private final List<String> paths = new ArrayList<>();
     private ServerSocket server;
-    /** What the server does with the request of this number: nothing, "break", "403" or "503". */
+    /** What the server does with the request of this number: nothing, "break", "403", "429" or "503". */
     private volatile String[] behaviour = {};
+    private int renewals;
+    private static final String NEW = "/new?itag=251&sig=x&c=TEST";
     private File file;
 
     @Before
@@ -69,13 +72,16 @@ public class DownloadTest {
     private void answer(Socket socket) throws IOException {
         BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
         String range = "";
+        String path = "";
         for (String line = in.readLine(); line != null && !line.isEmpty(); line = in.readLine()) {
+            if (path.isEmpty()) path = line.split(" ")[1];
             if (line.toLowerCase().startsWith("range: bytes=")) range = line.substring(13);
         }
         String what = asked.size() < behaviour.length ? behaviour[asked.size()] : "";
         asked.add(range);
+        paths.add(path);
         OutputStream out = socket.getOutputStream();
-        if (what.equals("403") || what.equals("503")) {
+        if (what.matches("403|429|503")) {
             out.write(("HTTP/1.1 " + what + " No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").getBytes());
             return;
         }
@@ -90,8 +96,12 @@ public class DownloadTest {
     }
 
     private void fetch() throws IOException {
-        String url = "http://127.0.0.1:" + server.getLocalPort() + "/";
-        Pieces.fetch(url, "Test", file, 1_000_000, new Pieces.Watcher() {
+        fetch(() -> null);
+    }
+
+    private void fetch(Pieces.Renewal renewal) throws IOException {
+        Pieces.Link link = new Pieces.Link("http://127.0.0.1:" + server.getLocalPort() + "/", "Test");
+        Pieces.fetch(link, renewal, file, 1_000_000, new Pieces.Watcher() {
             @Override
             public void arrived(long bytes) {}
 
@@ -134,6 +144,39 @@ public class DownloadTest {
         assertEquals("refused", YouTubePlugin.problemIn(error));
         assertEquals(2, asked.size());
         assertEquals("blocked", YouTubePlugin.problemIn(new Pieces.RefusedException(429)));
+    }
+
+    private Pieces.Link renewOnce() {
+        if (renewals++ > 0) return null;
+        return new Pieces.Link("http://127.0.0.1:" + server.getLocalPort() + NEW, "Test");
+    }
+
+    @Test
+    public void goesOnWithANewLink() throws IOException {
+        behaviour = new String[] { "", "403" };
+        fetch(this::renewOnce);
+        assertArrayEquals(content, Files.readAllBytes(file.toPath()));
+        assertEquals(List.of("0-999999", "1000000-1999999", "1000000-1999999", "2000000-2999999"), asked);
+        assertEquals(List.of("/", "/", NEW, NEW), paths);
+    }
+
+    @Test
+    public void stopsWhenTheNewLinkIsRefusedToo() {
+        behaviour = new String[] { "", "403", "403" };
+        Pieces.RefusedException error = assertThrows(
+            Pieces.RefusedException.class,
+            () -> fetch(this::renewOnce)
+        );
+        assertEquals("Answered 403 after 1000000 bytes, itag 251, c TEST", error.getMessage());
+        assertEquals(3, asked.size());
+        assertEquals(1_000_000, file.length());
+    }
+
+    @Test
+    public void asksForNoNewLinkWhenThereWasTooMuch() {
+        behaviour = new String[] { "429" };
+        assertThrows(Pieces.RefusedException.class, () -> fetch(this::renewOnce));
+        assertEquals(0, renewals);
     }
 
     private File asset(String name) throws IOException {
