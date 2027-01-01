@@ -11,6 +11,7 @@
       "!package-lock.json",
       "!tests/fixtures",
       "!src/lib/taiwan.ts",
+      "!stories/books",
       "!**/*.md"
     ]
   },
