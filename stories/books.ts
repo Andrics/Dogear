@@ -21,8 +21,8 @@ export interface BookSource {
   /** One of these says where the text is. */
   gutenberg?: number
   aozora?: string
-  /** Names of pages, or the beginning that they share and how many there are. */
-  wikisource?: { pages?: string[]; range?: [string, number] }
+  /** Names of pages, or the beginning that they share, and the first and last number. */
+  wikisource?: { pages?: string[]; range?: [string, number, number] }
 }
 
 export interface Sound {

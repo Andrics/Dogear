@@ -60,7 +60,9 @@ async function paragraphsOf({ lang, gutenberg, aozora, wikisource }: BookSource)
     return readAozora(new TextDecoder('shift_jis').decode(page), findLetter)
   }
   const { pages = [], range } = wikisource ?? {}
-  const names = range ? Array.from({ length: range[1] }, (_, i) => `${range[0]}${i + 1}`) : pages
+  const names = range
+    ? Array.from({ length: range[2] - range[1] + 1 }, (_, i) => `${range[0]}${range[1] + i}`)
+    : pages
   const paragraphs: string[] = []
   for (const name of names) {
     // Wikisource turns away whoever asks faster.
