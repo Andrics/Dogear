@@ -5,7 +5,8 @@
 //   node stories/matchbooks.ts <folder with the engine and models> <language>-<book> <results>
 //
 // The folder holds `engine/sherpa-onnx.node`, `vad.onnx`, `parakeet` and `turbo`, as listed in
-// src/listening/data/models.json. It needs ffmpeg.
+// src/listening/data/models.json. It needs ffmpeg. For a part of a long book, set FIRST to the
+// number of a recording and COUNT to how many.
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -119,6 +120,9 @@ const sounds: Sound[] = (about.files as ArchiveFile[])
     size: Number(size),
     seconds: length.split(':').reduce((all, part) => all * 60 + Number(part), 0),
   }))
+const first = Number(process.env.FIRST ?? 1)
+sounds.splice(0, first - 1)
+sounds.splice(Number(process.env.COUNT ?? sounds.length))
 if (sounds.length === 0) throw new Error('There are no recordings')
 
 const [model = 'turbo'] = modelsFor(book.lang, Number.POSITIVE_INFINITY)
@@ -150,6 +154,7 @@ for (const sound of sounds) {
 }
 
 const { file, report } = matchBook(book, paragraphs, sounds, heard)
+for (const chapter of file.chapters) chapter.place += first - 1
 console.log(report.join('\n'))
 // One sentence on each line, so that changes can be read.
 const text = JSON.stringify(file, null, 1).replace(

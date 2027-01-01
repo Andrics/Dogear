@@ -39,7 +39,11 @@ jobs:
         env:
           BOOK: ${{ matrix.book }}
       - name: Match
-        run: node stories/matchbooks.ts tools "$BOOK" results
+        run: |
+          IFS=@ read -r NAME FIRST COUNT <<< "$BOOK"
+          export FIRST=${FIRST:-1} COUNT=${COUNT:-999}
+          node stories/matchbooks.ts tools "$NAME" results
+          [ -f "results/$BOOK.json" ] || mv "results/$NAME.json" "results/$BOOK.json"
         env:
           BOOK: ${{ matrix.book }}
       - name: Result
