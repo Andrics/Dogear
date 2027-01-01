@@ -207,7 +207,7 @@ public class DownloadTest {
             if (mime != null && mime.startsWith(kind)) source.selectTrack(i);
         }
         ByteBuffer buffer = ByteBuffer.allocate(1 << 20);
-        while (source.getSampleTime() >= 0) {
+        while (source.getSampleTrackIndex() >= 0) {
             int size = source.readSampleData(buffer, 0);
             // Files count time in different steps.
             list.add(Math.round(source.getSampleTime() / 10000.0) + " " + size);
@@ -313,5 +313,50 @@ public class DownloadTest {
         assertEquals(0, Waiting.in("{'adPlacements': [" + String.format(placement, "AD_PLACEMENT_KIND_MILLISECONDS", whole) + "]}"));
         assertEquals(16000, Waiting.in("{'adSlots': [" + String.format(slot, before, String.format(layout, whole)) + "]}"));
         assertEquals(21000, Waiting.in("{'adSlots': [" + String.format(slot, before, String.format(layout, two)) + "]}"));
+    }
+
+    /** In seconds, as a player sees it. */
+    private static double length(File file, String kind) throws IOException {
+        MediaExtractor source = new MediaExtractor();
+        source.setDataSource(file.getPath());
+        try {
+            for (int i = 0; i < source.getTrackCount(); i++) {
+                MediaFormat format = source.getTrackFormat(i);
+                if (!String.valueOf(format.getString(MediaFormat.KEY_MIME)).startsWith(kind)) continue;
+                return format.getLong(MediaFormat.KEY_DURATION) / 1e6;
+            }
+        } finally {
+            source.release();
+        }
+        return -1;
+    }
+
+    @Test
+    public void keepsSoundThatStartsBeforeZero() throws Exception {
+        File film = asset("film.mp4");
+        File sound = asset("sound-early.mp4");
+        MediaExtractor source = new MediaExtractor();
+        source.setDataSource(sound.getPath());
+        source.selectTrack(0);
+        long first = source.getSampleTime();
+        source.release();
+        assertTrue("It starts at " + first, first < -1);
+
+        int count = samples(sound, "audio/").size();
+        for (List<File> parts : List.of(List.of(film, sound), List.of(sound))) {
+            File whole = new File(context.getCacheDir(), "early.mp4");
+            whole.delete();
+            int mode = ParcelFileDescriptor.MODE_READ_WRITE | ParcelFileDescriptor.MODE_CREATE;
+            try (ParcelFileDescriptor target = ParcelFileDescriptor.open(whole, mode)) {
+                Joiner.join(parts, false, target.getFileDescriptor(), () -> false);
+            }
+            assertEquals(count, samples(whole, "audio/").size());
+            assertEquals(3.05, length(whole, "audio/"), 0.1);
+            if (parts.size() == 2) {
+                assertEquals(samples(film, "video/").size(), samples(whole, "video/").size());
+                assertEquals(3, length(whole, "video/"), 0.1);
+            }
+            assertEquals("ok", playing(whole));
+        }
     }
 }

@@ -269,9 +269,14 @@ describe('showing a file to the page', () => {
 })
 
 it('puts a picture and its sound into one file without changing them', async () => {
-  for (const type of ['mp4', 'webm']) {
-    const parts = ['film', 'sound'].map((part) => `tests/fixtures/youtube/${part}.${type}`)
-    const target = join(folder, `whole.${type}`)
+  // The last sound starts a moment before zero, as that of some songs does.
+  for (const [type, sound] of [
+    ['mp4', 'sound'],
+    ['webm', 'sound'],
+    ['mp4', 'sound-early'],
+  ] as const) {
+    const parts = ['film', sound].map((part) => `tests/fixtures/youtube/${part}.${type}`)
+    const target = join(folder, `${sound}-whole.${type}`)
     await mux(parts, target)
     const { ALL_FORMATS, EncodedPacketSink, FilePathSource, Input } = await import('mediabunny')
     const open = (path: string) =>
