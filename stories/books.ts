@@ -116,6 +116,21 @@ export function rangesOf(
   })
 }
 
+/** Gives a few lines that weren't recognised to the chapter before, up to the next heading. */
+export function shareGaps(ranges: [number, number][], texts: string[]): [number, number][] {
+  const out = ranges.map(([from, to]): [number, number] => [from, to])
+  for (const [i, range] of out.entries()) {
+    const next = out[i + 1]
+    const gap = (next?.[0] ?? texts.length) - range[1]
+    if (range[1] === 0 || gap <= 0 || gap > SKIPPED) continue
+    const heading = texts.slice(range[1], range[1] + gap).findIndex(isHeading)
+    const to = range[1] + (heading < 0 ? gap : heading)
+    range[1] = to
+    if (next) next[0] = to
+  }
+  return out
+}
+
 const round = (n: number) => Math.round(n * 100) / 100
 
 export function matchBook(
@@ -131,10 +146,13 @@ export function matchBook(
   )
   const texts = lines.map(({ text }) => text)
   const places = placeLines(texts, heard)
-  const ranges = rangesOf(
-    places,
-    sounds.length,
-    texts.map((text) => text.length),
+  const ranges = shareGaps(
+    rangesOf(
+      places,
+      sounds.length,
+      texts.map((text) => text.length),
+    ),
+    texts,
   )
   const report: string[] = []
   const chapters: MatchedBook['chapters'] = []
@@ -168,7 +186,11 @@ export function matchBook(
       `${good ? 'ok ' : 'BAD'} ${sound.file} "${sound.title}" ${facts}: ${mine[0]?.text.slice(0, 40)}`,
     )
     if (!good) continue
-    chapters.push({ ...sound, place: i + 1, paragraphs: groupLines(mine, settleCues(cues)) })
+    chapters.push({
+      ...sound,
+      place: i + 1,
+      paragraphs: groupLines(mine, settleCues(cues, sound.seconds)),
+    })
   }
   return { file: { chapters: chapters.map(tidyChapter) }, report }
 }
@@ -182,7 +204,11 @@ const NUMBERED =
 const isHeading = (text: string) =>
   text.length < 60 &&
   !ENDS.test(text) &&
-  (NUMBERED.test(text) || (/^[^!?—]*\p{Lu}{2}[^!?—]*$/u.test(text) && text === text.toUpperCase()))
+  (NUMBERED.test(text) ||
+    /^(?:chapitre|cap[íi]tulo|capitolo|kapitel|hoofdstuk|luku|rozdział|глава|parte)\s\S+$/iu.test(
+      text,
+    ) ||
+    (/^[^!?—]*\p{Lu}{2}[^!?—]*$/u.test(text) && text === text.toUpperCase()))
 
 /** A chapter without what isn't part of the book, and without the next one's heading. */
 export function tidyChapter<T extends { paragraphs: Spoken[][] }>(chapter: T): T {
@@ -198,16 +224,20 @@ export function tidyChapter<T extends { paragraphs: Spoken[][] }>(chapter: T): T
   return { ...chapter, paragraphs }
 }
 
-/** Lines that weren't found get the moment between their neighbours, or go if many weren't read. */
-export function settleCues(cues: (Cue | null)[]): (Cue | null)[] {
+/**
+ * Lines that weren't found get the moment between their neighbours, or go if many weren't read.
+ * The last ones get up to three seconds each, as long as the recording goes on.
+ */
+export function settleCues(cues: (Cue | null)[], seconds = 0): (Cue | null)[] {
   const out = [...cues]
   for (let i = 0; i < out.length; i++) {
     if (out[i]) continue
     let to = i
     while (to < out.length && !out[to]) to++
     const start = out[i - 1]?.end ?? 0
-    const end = Math.max(start, out[to]?.start ?? start)
-    const inside = i > 0 && to < out.length
+    const last = Math.min(seconds, start + 3 * (to - i))
+    const end = Math.max(start, to < out.length ? (out[to] as Cue).start : last)
+    const inside = i > 0 && end > start
     if (inside && to - i <= SKIPPED) {
       const each = (end - start) / (to - i)
       for (let n = i; n < to; n++) {

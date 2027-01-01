@@ -22,7 +22,43 @@
     "year": 1872,
     "archive": "tartarin_de_tarascon_ezwa_librivox",
     "gutenberg": 10687,
-    "reader": "Ezwa"
+    "reader": "Ezwa",
+    "titles": [
+      "À Tarascon, 1",
+      "À Tarascon, 2",
+      "À Tarascon, 3",
+      "À Tarascon, 4",
+      "À Tarascon, 5",
+      "À Tarascon, 6",
+      "À Tarascon, 7",
+      "À Tarascon, 8",
+      "À Tarascon, 9",
+      "À Tarascon, 10",
+      "À Tarascon, 11",
+      "À Tarascon, 12",
+      "À Tarascon, 13",
+      "À Tarascon, 14",
+      "Chez les Teurs, 1",
+      "Chez les Teurs, 2",
+      "Chez les Teurs, 3",
+      "Chez les Teurs, 4",
+      "Chez les Teurs, 5",
+      "Chez les Teurs, 6",
+      "Chez les Teurs, 7",
+      "Chez les Teurs, 8",
+      "Chez les Teurs, 9",
+      "Chez les Teurs, 10",
+      "Chez les Teurs, 11",
+      "Chez les Teurs, 12",
+      "Chez les lions, 1",
+      "Chez les lions, 2",
+      "Chez les lions, 3",
+      "Chez les lions, 4",
+      "Chez les lions, 5",
+      "Chez les lions, 6",
+      "Chez les lions, 7",
+      "Chez les lions, 8"
+    ]
   },
   {
     "lang": "fr",
@@ -181,11 +217,9 @@
     "died": 1890,
     "year": 1883,
     "archive": "avventure_pinocchio_librivox",
-    "wikisource": {
-      "range": ["Le avventure di Pinocchio/Capitolo ", 36]
-    },
     "reader": "Simona",
-    "titles": "Capitolo {n}"
+    "titles": "Capitolo {n}",
+    "gutenberg": 52484
   },
   {
     "lang": "it",
@@ -303,19 +337,6 @@
     "reader": "Marcel Coenders"
   },
   {
-    "lang": "nl",
-    "id": "daden",
-    "title": "Gevleugelde Daden",
-    "english": "Winged Deeds",
-    "author": "Herman Heijermans",
-    "died": 1924,
-    "year": 1911,
-    "archive": "gevleugelde_daden_1005_librivox",
-    "gutenberg": 20060,
-    "reader": "Bart de Leeuw",
-    "titles": "Hoofdstuk {n}"
-  },
-  {
     "lang": "fi",
     "id": "rautatie",
     "title": "Rautatie",
@@ -388,7 +409,29 @@
     "year": 1910,
     "archive": "Paramythi_horis_onoma_1303_librivox",
     "gutenberg": 42962,
-    "reader": "Rapunzelina"
+    "reader": "Rapunzelina",
+    "titles": [
+      "Το δάσος",
+      "Παλάτι και παλατιανοί",
+      "Στο φτωχικό της κυρα-Φρόνησης",
+      "Στο γυρισμό",
+      "Το δώρο του θείου Βασιλιά",
+      "Στρατός και στόλος παρών!",
+      "Καινούριες αποκαλύψεις",
+      "Η κορώνα του Βασιλιά",
+      "Στη θέση όπου μας έβαλε η μοίρα...",
+      "Στην ταβέρνα",
+      "Χωροφύλακας ή ξυλοκόπος;",
+      "Πανικός",
+      "Πολύδωρος και Μονοχέρης",
+      "Η μάχη",
+      "Δικαιοσύνη",
+      "Η ζώνη του Πολύδωρου",
+      "Δουλειά",
+      "Ο εξάδελφος Βασιλιάς",
+      "Ο θείος Βασιλιάς",
+      "Συνετός Β'"
+    ]
   },
   {
     "lang": "el",
@@ -436,7 +479,15 @@
     "wikisource": {
       "pages": ["Za chlebem (Sienkiewicz)/całość"]
     },
-    "reader": "Piotr Nater"
+    "reader": "Piotr Nater",
+    "titles": [
+      "Na oceanie 1",
+      "Na oceanie 2",
+      "W Nowym-Yorku 1",
+      "W Nowym-Yorku 2",
+      "Życie osadnicze 1",
+      "Życie osadnicze 2"
+    ]
   },
   {
     "lang": "ru",
@@ -584,7 +635,7 @@
     "died": 1916,
     "year": 1906,
     "archive": "nihyakutouka_ez_librivox",
-    "aozora": "000148/files/751_14957",
+    "aozora": "000148/files/751_14958",
     "reader": "ekzemplaro",
     "titles": "{kanji}"
   },

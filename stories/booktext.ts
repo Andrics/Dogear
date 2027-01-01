@@ -35,17 +35,22 @@ export function readGutenberg(source: string, unspaced = false): string[] {
   const start = text.search(/^\*\*\* ?START OF .*$/m)
   const end = text.search(/^\*\*\* ?END OF .*$/m)
   if (start < 0 || end < start) throw new Error('This is not a text from Project Gutenberg')
-  return text
-    .slice(text.indexOf('\n', start), end)
-    .replace(/\[(?:Illustration|Ilustraci[oó]n|Illustrazione|Kuva|Afbeelding)[^\]]*\]/gi, '')
-    .replace(/\[(?:Note|Nota|Footnote|Fußnote|Voetnoot)[^\]]*\]/gi, '')
-    .replace(/ ?[[({]\d{1,3}[\])}]/g, '')
-    .replace(/[_=]([^_=\n]+(?:\n[^_=\n]+)*)[_=]/g, '$1')
-    .replace(/\^(o|a)\b/g, (_, letter) => (letter === 'o' ? 'º' : 'ª'))
-    .replace(/ ?--+ ?/g, (dash) => (dash.startsWith(' ') ? ' — ' : '—'))
-    .split(/\n\s*\n/)
-    .map((p) => (unspaced ? p.replace(/\s+/g, '') : tidy(p)))
-    .filter(isText)
+  return (
+    text
+      .slice(text.indexOf('\n', start), end)
+      .replace(/\[(?:Illustration|Ilustraci[oó]n|Illustrazione|Kuva|Afbeelding)[^\]]*\]/gi, '')
+      .replace(/\[(?:Note|Nota|Footnote|Fußnote|Voetnoot)[^\]]*\]/gi, '')
+      // A new page can be in the middle of a sentence.
+      .replace(/\s*\n *Page \d+ *\n\s*(?=\p{Ll})/gu, '\n')
+      .replace(/^ *Page \d+ *$/gm, '')
+      .replace(/ ?[[({]\d{1,3}[\])}]/g, '')
+      .replace(/[_=]([^_=\n]+(?:\n[^_=\n]+)*)[_=]/g, '$1')
+      .replace(/\^(o|a)\b/g, (_, letter) => (letter === 'o' ? 'º' : 'ª'))
+      .replace(/ ?--+ ?/g, (dash) => (dash.startsWith(' ') ? ' — ' : '—'))
+      .split(/\n\s*\n/)
+      .map((p) => (unspaced ? p.replace(/\s+/g, '') : tidy(p)))
+      .filter(isText)
+  )
 }
 
 /** The paragraphs of a page from Aozora Bunko, without the readings above the words. */

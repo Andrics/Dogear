@@ -26,6 +26,9 @@ describe('reading the texts', () => {
 CAPÍTULO I\r
 \r
 Era una _noche_\r
+\r
+Page 2\r
+\r
 muy oscura[1]. --¿Quién es?\r
 \r
 [Ilustración: un gato]\r
