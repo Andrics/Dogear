@@ -43,6 +43,7 @@ public class DownloadTest {
     /** What the server does with the request of this number: nothing, "break", "403", "429" or "503". */
     private volatile String[] behaviour = {};
     private int renewals;
+    private static final String NEW = "/new?itag=251&sig=x&c=TEST";
     private File file;
 
     @Before
@@ -147,7 +148,7 @@ public class DownloadTest {
 
     private Pieces.Link renewOnce() {
         if (renewals++ > 0) return null;
-        return new Pieces.Link("http://127.0.0.1:" + server.getLocalPort() + "/new", "Test");
+        return new Pieces.Link("http://127.0.0.1:" + server.getLocalPort() + NEW, "Test");
     }
 
     @Test
@@ -156,7 +157,7 @@ public class DownloadTest {
         fetch(this::renewOnce);
         assertArrayEquals(content, Files.readAllBytes(file.toPath()));
         assertEquals(List.of("0-999999", "1000000-1999999", "1000000-1999999", "2000000-2999999"), asked);
-        assertEquals(List.of("/", "/", "/new", "/new"), paths);
+        assertEquals(List.of("/", "/", NEW, NEW), paths);
     }
 
     @Test
@@ -166,7 +167,7 @@ public class DownloadTest {
             Pieces.RefusedException.class,
             () -> fetch(this::renewOnce)
         );
-        assertEquals("Answered 403 after 1000000 bytes", error.getMessage());
+        assertEquals("Answered 403 after 1000000 bytes, itag 251, c TEST", error.getMessage());
         assertEquals(3, asked.size());
         assertEquals(1_000_000, file.length());
     }

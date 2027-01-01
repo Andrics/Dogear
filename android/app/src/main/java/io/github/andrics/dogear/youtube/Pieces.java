@@ -7,6 +7,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Downloads a file in pieces of 10 MB, since YouTube slows down whoever asks for more at once. What
@@ -103,6 +105,16 @@ final class Pieces {
         }
     }
 
+    /** The number of the format, and which of YouTube's apps the link is for. Nothing else of it. */
+    private static String kindOf(String url) {
+        StringBuilder kind = new StringBuilder();
+        for (String name : new String[] { "itag", "c" }) {
+            Matcher found = Pattern.compile("[?&]" + name + "=(\\w+)").matcher(url);
+            if (found.find()) kind.append(", ").append(name).append(' ').append(found.group(1));
+        }
+        return kind.toString();
+    }
+
     /** Returns how long the whole file is. */
     private static long fetchPiece(Link link, File target, long size, Watcher watcher)
         throws IOException {
@@ -118,7 +130,7 @@ final class Pieces {
             if (status >= 500) throw new IOException("Answered " + status);
             // Everything had arrived already.
             if (status == 416 && start > 0) return start;
-            if (status != 206) throw new RefusedException(status, " after " + start + " bytes");
+            if (status != 206) throw new RefusedException(status, " after " + start + " bytes" + kindOf(link.url));
             String range = connection.getHeaderField("Content-Range");
             if (range == null || !range.startsWith("bytes " + start + "-")) {
                 throw new IOException("Another part came");
