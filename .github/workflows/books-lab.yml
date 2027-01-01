@@ -47,5 +47,8 @@ jobs:
           echo "RESULT-BEGIN"
           gzip --best --stdout "results/$BOOK.json" | base64 --wrap 4000
           echo "RESULT-END"
+          echo "HEARD-BEGIN"
+          tar --create --file - --directory results/work $(cd results/work && ls | grep json) | gzip --best | base64 --wrap 4000
+          echo "HEARD-END"
         env:
           BOOK: ${{ matrix.book }}

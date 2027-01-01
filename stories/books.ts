@@ -87,19 +87,32 @@ export function placeLines(lines: string[], heard: Piece[][]): number[] {
   })
 }
 
-/** The first and one past the last line of each recording, going by where most lines are. */
-export function rangesOf(places: number[], count: number): [number, number][] {
+/**
+ * The first and one past the last line of each recording: the stretch with the most text that
+ * was heard there and the least that wasn't. So a table of contents before a chapter stays out.
+ */
+export function rangesOf(
+  places: number[],
+  count: number,
+  sizes: number[] = places.map(() => 1),
+): [number, number][] {
   return Array.from({ length: count }, (_, place) => {
-    const mine = places.flatMap((p, i) => (p === place ? [i] : []))
-    // Single lines far away only look alike.
-    const middle = mine[mine.length >> 1]
-    if (middle === undefined) return [0, 0]
-    const at = mine.length >> 1
-    let [first, last] = [at, at]
-    const far = (a: number, b: number) => (mine[b] as number) - (mine[a] as number) > 60
-    while (first > 0 && !far(first - 1, first)) first--
-    while (last < mine.length - 1 && !far(last, last + 1)) last++
-    return [mine[first] as number, (mine[last] as number) + 1]
+    let best: [number, number] = [0, 0]
+    let most = 0
+    let from = 0
+    let sum = 0
+    for (const [i, size] of sizes.entries()) {
+      if (sum <= 0) {
+        sum = 0
+        from = i
+      }
+      sum += places[i] === place ? size : -size
+      if (sum >= most && sum > 0) {
+        most = sum
+        best = [from, i + 1]
+      }
+    }
+    return best
   })
 }
 
@@ -117,12 +130,30 @@ export function matchBook(
     ),
   )
   const texts = lines.map(({ text }) => text)
-  const ranges = rangesOf(placeLines(texts, heard), sounds.length)
+  const places = placeLines(texts, heard)
+  const ranges = rangesOf(
+    places,
+    sounds.length,
+    texts.map((text) => text.length),
+  )
   const report: string[] = []
   const chapters: MatchedBook['chapters'] = []
   for (const [i, sound] of sounds.entries()) {
     const [from, to] = ranges[i] as [number, number]
-    const mine = lines.slice(from, to)
+    // Whole paragraphs that weren't heard are notes, which nobody reads aloud.
+    const lengths = new Map<number, number>()
+    for (let n = from; n < to; n++) {
+      const { text, paragraph } = lines[n] as Line
+      const size = places[n] === i ? Number.POSITIVE_INFINITY : text.length
+      lengths.set(paragraph, (lengths.get(paragraph) ?? 0) + size)
+    }
+    const mine = lines
+      .slice(from, to)
+      .filter(
+        ({ paragraph }) =>
+          (lengths.get(paragraph) as number) < 25 ||
+          lengths.get(paragraph) === Number.POSITIVE_INFINITY,
+      )
     const { cues, heard: share } = timeLines(
       mine.map(({ text }) => text),
       heard[i] as Piece[],

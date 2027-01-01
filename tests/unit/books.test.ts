@@ -97,6 +97,22 @@ describe('matching a book with its recordings', () => {
     expect(two?.[0]?.[1]?.[0]).toBeCloseTo(5.5, 0)
   })
 
+  it('leaves out notes that nobody reads aloud', () => {
+    const [, first = '', , last = ''] = paragraphs
+    const { file } = matchBook(
+      { lang: 'es' },
+      [first, 'Xyz wkw qqq zzz xxx kkk www yyy.', last],
+      [sound('one')],
+      [
+        [
+          ...say('El perro negro duerme la casa está vacía', 0),
+          ...say('mañana lloverá mucho en toda la ciudad nadie quiere salir', 5),
+        ],
+      ],
+    )
+    expect(file.chapters[0]?.paragraphs).toHaveLength(2)
+  })
+
   it('leaves out a recording of something else', () => {
     const { file, report } = matchBook(
       { lang: 'es' },
