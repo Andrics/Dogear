@@ -174,7 +174,7 @@ There are 30 languages, including ones written without spaces such as Chinese an
 
 ## Windows
 
-[**Download Dogear for Windows**](https://github.com/Andrics/Dogear/releases/download/v0.10.0/Dogear-0.10.0-Windows-Setup.exe) and open the file. Choose a folder, or keep the suggested one, and press **Install**. It adds Dogear to the Start menu.
+[**Download Dogear for Windows**](https://github.com/Andrics/Dogear/releases/download/v0.11.0/Dogear-0.11.0-Windows-Setup.exe) and open the file. Choose a folder, or keep the suggested one, and press **Install**. It adds Dogear to the Start menu.
 
 Windows may say it doesn't recognize the app, because the installer isn't signed with a paid certificate. If you downloaded it from the link above, choose **More info**, then **Run anyway**.
 
@@ -188,7 +188,7 @@ If you've been using Dogear in a browser, its words don't move over on their own
 
 ## Android
 
-[**Download Dogear for Android**](https://github.com/Andrics/Dogear/releases/download/v0.10.0/Dogear-0.10.0-Android.apk) on your phone and open the file. Your phone may ask you to allow installing apps from your browser. The app works on its own and doesn't need your computer.
+[**Download Dogear for Android**](https://github.com/Andrics/Dogear/releases/download/v0.11.0/Dogear-0.11.0-Android.apk) on your phone and open the file. Your phone may ask you to allow installing apps from your browser. The app works on its own and doesn't need your computer.
 
 When a newer version is out, Dogear says so in the library and in **Settings**. Open **What's new** to see what it brings. Press **Download**, then **Install**. Your phone asks you to confirm, and the first time also to allow installing from Dogear. Dogear closes to update, and you can open it again after a few seconds. Sometimes Play Protect, which checks new apps, gets stuck. If nothing happens for 45 seconds, Dogear starts over once, and your phone asks you to confirm again. You can also press **Try again**. Your lessons and words stay. Version 0.5.0 and older can't do this yet, so download and open the newer file once.
 
