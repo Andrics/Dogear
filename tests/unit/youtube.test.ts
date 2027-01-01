@@ -128,7 +128,17 @@ describe('qualities', () => {
       sound('249', 50, 'webm', original),
       sound('139', 49, 'mp4', original),
     ])
-    expect(choices.map(ids)).toEqual([['251'], ['249']])
+    expect(choices.map(ids)).toEqual([['140'], ['139']])
+  })
+
+  it('prefers m4a for only the sound, unless it is much worse or dubbed', () => {
+    const opus = sound('251', 160, 'webm')
+    const first = (...formats: Format[]) => soundChoices(formats).map(ids)[0]
+    expect(first(opus, sound('140', 130, 'mp4'))).toEqual(['140'])
+    expect(first(opus, sound('139', 49, 'mp4'))).toEqual(['251'])
+    expect(first(opus, sound('140', 130, 'mp4', { rank: -1 }))).toEqual(['251'])
+    expect(first(opus)).toEqual(['251'])
+    expect(soundChoices([])).toEqual([])
   })
 })
 

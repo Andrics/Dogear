@@ -99,8 +99,18 @@ function soundsOf(formats: Format[], type?: Format['type']): Format[] {
 
 const sum = (formats: Format[]) => formats.reduce((n, f) => n + f.size, 0)
 
-export const soundChoices = (formats: Format[]): Choice[] =>
-  soundsOf(formats).map((f) => ({ formats: [f], size: f.size }))
+/**
+ * What to offer without the video. YouTube has most sound as m4a and as webm. The m4a is the one
+ * that goes with most videos, and more music players open it. YouTube has also refused the webm
+ * of a video whose m4a it handed over. So webm is only for when there's no m4a nearly as good.
+ */
+export function soundChoices(formats: Format[]): Choice[] {
+  const all = soundsOf(formats)
+  const m4a = soundsOf(formats, 'mp4')
+  const [best, own] = [all[0], m4a[0]]
+  const good = best && own && own.rank === best.rank && own.rate >= best.rate * 0.7
+  return (good ? m4a : all).map((f) => ({ formats: [f], size: f.size }))
+}
 
 /** One choice for each height, the best first. `limit` is the most bytes the device can play. */
 export function videoChoices(formats: Format[], limit = Number.POSITIVE_INFINITY): VideoChoice[] {

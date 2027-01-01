@@ -10,6 +10,7 @@ The apps show this to people when they are offered an update, so it is written f
 - The keyboard shortcuts next to the text and in reviews are readable again, and the Save button for a DeepL key no longer sticks to its field.
 - On phones, long pages scroll to their very end, and no longer show through behind the clock.
 - Many more Japanese words show their pitch accent, such as 図書館, 日本語 and 新幹線: about nine in ten common words instead of eight. Where Dogear worked the accent out from similar words, it says Probably and draws a dashed line. If you already have the pitch accents, press Update accents in Settings.
+- Downloading only the sound of a YouTube video now gets an m4a file when there is a good one, which more music players open. When a download is refused on Android, Dogear asks for a new link once and goes on from what it has.
 
 ## 0.10.0
 
