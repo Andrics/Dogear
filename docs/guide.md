@@ -127,6 +127,7 @@ Choose **Add something**, then **Download from YouTube**, and paste the link. Yo
 A video goes into a Dogear folder among your own videos (**Videos** on Windows, **Movies** on Android), and stays there if you delete the lesson. Sound is kept inside Dogear, and you can save it as a file from the lesson's menu in the library. Only one video is downloaded at a time, and an interrupted download goes on from where it stopped.
 
 - **YouTube has blocked downloads for a while.** YouTube does this to an internet connection that downloads a lot. Dogear waits an hour before it asks again, and doesn't try to get around it.
+- **Starts in a few seconds.** YouTube only hands over a video once the ads before it would be over or could be skipped. Dogear shows no ads, but it waits as long.
 - **YouTube refused to hand over this video.** It does this to some downloads at some times, even when others work. Dogear asks for a new link once, and then stops. What has arrived is kept, so you can try again later.
 - Videos for members only, for signed-in viewers, with copy protection or still streaming can't be downloaded.
 - YouTube changes often, which can break downloads. On Windows, Dogear gets fixes by itself. On Android they come with a newer version of Dogear.

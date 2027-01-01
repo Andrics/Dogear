@@ -219,8 +219,8 @@ const STAGES: Record<Job['stage'], string> = {
 }
 
 function Working({ job }: { job: Job }) {
-  const { stage, received, total } = job
-  const counted = (stage === 'downloading' || stage === 'preparing') && received > 0
+  const { stage, received, total, waiting } = job
+  const counted = (stage === 'downloading' || stage === 'preparing') && received > 0 && !waiting
   const amount = total
     ? `${megabytes(received)} of ${megabytes(Math.max(total, received))}`
     : megabytes(received)
@@ -229,7 +229,13 @@ function Working({ job }: { job: Job }) {
     <div className="youtube-working">
       <DownloadProgress
         label={STAGES[stage] === 'Starting' ? 'Downloading the video' : STAGES[stage]}
-        status={counted ? what + amount : STAGES[stage]}
+        status={
+          waiting
+            ? `Starts in ${waiting} ${waiting === 1 ? 'second' : 'seconds'}. YouTube makes everyone wait, as for its ads.`
+            : counted
+              ? what + amount
+              : STAGES[stage]
+        }
         spinning={!counted}
         received={counted || stage === 'joining' ? received : 0}
         total={total}

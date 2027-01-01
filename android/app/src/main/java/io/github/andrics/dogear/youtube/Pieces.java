@@ -94,7 +94,7 @@ final class Pieces {
         if (target.length() > total) throw new IOException("More came than there is");
     }
 
-    private static void pause(long time, Watcher watcher) throws CancelledException {
+    static void pause(long time, Watcher watcher) throws CancelledException {
         for (long left = time; left > 0; left -= 100) {
             if (watcher.cancelled()) throw new CancelledException();
             try {

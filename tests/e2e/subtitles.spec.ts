@@ -192,6 +192,21 @@ test('offers the subtitle maker when adding something, but not when editing', as
   await expect(page.getByRole('link', { name: /^Make subtitles/ })).toBeHidden()
 })
 
+test('says more about a recording that can not be played, and takes another', async ({ page }) => {
+  await begin(page)
+  await page.goto('/#/library')
+  await page.getByRole('link', { name: 'Make subtitles' }).click()
+  const broken = { name: 'rota.mp3', mimeType: 'audio/mpeg', buffer: Buffer.alloc(3000, 7) }
+  await choose(page, 'Choose audio', broken)
+  await page.getByRole('button', { name: 'Start' }).click()
+  await expect(page.getByText("Dogear can't play this recording here.")).toBeVisible()
+  await page.getByText('Details').click()
+  await expect(page.locator('.missing code')).toContainText(/audio\/mpeg, .*, 4 /)
+  await choose(page, 'Choose audio', audio)
+  await expect(page.getByText('/ 0:12')).toBeVisible()
+  await expect(page.getByText("Dogear can't play this recording here.")).toHaveCount(0)
+})
+
 test('asks for audio or a video when a lesson has neither', async ({ page }) => {
   await begin(page)
   await page.getByLabel('Options for La página doblada').click()
