@@ -54,7 +54,7 @@ export function DeepLSettings() {
             of your own. It's encrypted on this device, only ever sent to DeepL, and left out of
             backups and sync.
           </p>
-          <div className="answer">
+          <div className="field-button">
             <input
               ref={field}
               type="password"
