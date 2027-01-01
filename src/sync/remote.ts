@@ -20,7 +20,8 @@ export class DisconnectedError extends Error {}
 /** The place for synced files has no room left. */
 export class FullError extends Error {}
 
-export interface StoredVideo {
+/** A lesson's synced audio or video. */
+export interface StoredMedia {
   lessonId: string
   name: string
   path: string
@@ -30,9 +31,13 @@ export interface StoredVideo {
   modified: number
 }
 
-/** Where synced videos are kept. They go up and come down in parts, to survive interruptions. */
-export interface VideoStore {
-  videos(): Promise<StoredVideo[]>
+/**
+ * Where synced audio and videos are kept. They go up and come down in parts, to survive
+ * interruptions.
+ */
+export interface MediaStore {
+  /** What is there, for all lessons. */
+  stored(folder: string): Promise<StoredMedia[]>
   remove(paths: string[]): Promise<void>
   /** Bytes left, or null when that can't be told. */
   room(): Promise<number | null>
@@ -40,7 +45,7 @@ export interface VideoStore {
   begin(): Promise<string>
   /** Returns how much has arrived in all, or null when the upload is no longer known. */
   append(upload: string, offset: number, data: Blob): Promise<number | null>
-  /** Puts the finished video in place and returns its version, or null as above. */
+  /** Puts the finished file in place and returns its version, or null as above. */
   finish(upload: string, offset: number, path: string): Promise<string | null>
   /** The content from the given place on, in pieces of any size. */
   download(version: string, from: number): AsyncIterable<Uint8Array>

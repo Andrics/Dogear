@@ -215,9 +215,11 @@ You need a Dropbox account. A free one is enough. On each device:
 2. Sign in to the same Dropbox account and allow access. Dogear can only see its own folder there.
 3. Paste the code into Dogear and press **Connect**.
 
-Dogear then syncs by itself while it's open and online. If you use two devices at once, the changes from both are kept, and the latest change to a word wins. Lesson pictures and corrected words come along too. Audio you added stays on the device you added it to.
+Dogear then syncs by itself while it's open and online. If you use two devices at once, the changes from both are kept, and the latest change to a word wins. Lesson pictures and corrected words come along too.
 
-Videos only sync if you want them to, because they are large and a free Dropbox holds 2 GB. Turn on **Sync videos on this device** in Settings, on each device that should send and fetch them. For a single video, use **Sync this video** in the menu of its lesson in the library. That choice counts on all your devices and wins over the setting. Keep Dogear open while a video is on its way. If it's interrupted, it goes on from there next time.
+Audio only syncs if you want it to, because it takes space in your Dropbox. Turn on **Sync audio on this device** in Settings, on each device that should send and fetch it. For a single lesson, use **Sync this audio** in its menu in the library. That choice counts on all your devices and wins over the setting. Recordings that belong to downloaded stories aren't sent, since each device can download them.
+
+Videos work the same way, with a switch of their own, because they are large and a free Dropbox holds 2 GB. Turn on **Sync videos on this device** in Settings, on each device that should send and fetch them. For a single video, use **Sync this video** in the menu of its lesson in the library. That choice counts on all your devices and wins over the setting. Keep Dogear open while audio or a video is on its way. If it's interrupted, it goes on from there next time.
 
 ## Notifications
 
@@ -244,6 +246,6 @@ The browser version can't use DeepL, because DeepL doesn't answer web pages.
 - When you download from YouTube, YouTube sees your internet address and which video you ask for, like when you watch it there. Nothing is signed in, and no cookies are kept. On Windows, Dogear also asks GitHub for a newer yt-dlp, at most once a day and only when you use the downloader.
 - When you download a model for automatic subtitles, it comes from Hugging Face, GitHub and npm, which see your internet address. The recordings themselves never leave your device.
 - Some voices, depending on your device, read text aloud through the maker's servers.
-- If you connect Dropbox to sync, your words, lessons, their pictures and progress go to a folder in your own Dropbox. So do your videos, if you turn that on.
+- If you connect Dropbox to sync, your words, lessons, their pictures and progress go to a folder in your own Dropbox. So do your audio and videos, if you turn that on.
 
 Nothing else is sent anywhere.

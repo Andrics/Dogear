@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
+import { MediaSyncProgress } from '../components/MediaSync'
 import { toast, toastError } from '../components/Toast'
-import { VideoSyncProgress } from '../components/VideoSync'
 import { updateSettings, useSettings } from '../store'
 import { APP_KEY, connect, connectUrl, disconnect, syncNow, useSyncStatus } from '../sync'
 
 export function SyncSettings() {
   const { connected, busy, syncedAt, error } = useSyncStatus()
-  const { syncVideos } = useSettings()
+  const { syncAudio, syncVideos } = useSettings()
   if (!APP_KEY) return null
   return (
     <section className="settings">
@@ -20,7 +20,7 @@ export function SyncSettings() {
         <>
           <p>
             Your words, lessons and progress are kept in step through your Dropbox, whenever this
-            device is online. Audio stays on the device you added it to.
+            device is online. Audio and videos come along if you turn that on below.
           </p>
           <p className="hint" role="status">
             {busy
@@ -47,6 +47,24 @@ export function SyncSettings() {
           </div>
           <label className="setting">
             <span>
+              Sync audio on this device
+              <small>
+                Sends the audio you added on this device to your Dropbox, and fetches what your
+                other devices sent. Turn it on for each device that should do this. Recordings of
+                downloaded stories aren't sent, since each device can download them.
+              </small>
+            </span>
+            <input
+              type="checkbox"
+              checked={syncAudio}
+              onChange={(e) =>
+                updateSettings({ syncAudio: e.target.checked }).then(syncNow).catch(toastError)
+              }
+            />
+          </label>
+          <MediaSyncProgress kind="audio" />
+          <label className="setting">
+            <span>
               Sync videos on this device
               <small>
                 Sends the videos on this device to your Dropbox, and fetches the ones from your
@@ -63,10 +81,10 @@ export function SyncSettings() {
             />
           </label>
           <p className="hint">
-            Whether this is on or off, you can still choose for a single video, in the menu of its
-            lesson in the library.
+            Whether these are on or off, you can still choose for a single lesson, in its menu in
+            the library.
           </p>
-          <VideoSyncProgress />
+          <MediaSyncProgress kind="video" />
         </>
       ) : (
         <Connect />

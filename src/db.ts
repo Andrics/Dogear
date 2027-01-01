@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import type { AudioChoice } from './lib/audiochoice'
 import type { Bookmark } from './lib/bookmarks'
 import type { Cut } from './lib/cuts'
 import type { Lookup } from './lib/dictionary'
@@ -57,10 +58,24 @@ export interface Recording {
   lessonId: string
   name: string
   blob: Blob
+  /** When it was put here. Tells it apart from the one before. Missing in old ones. */
+  addedAt?: number
   /** Who is heard, when it came with a downloaded story. */
   voice?: Voice
   /** Another device replaced the text by a different one since this was added. */
   outdated?: true
+}
+
+/** What is known about a recording for syncing it. Kept apart, so that noting it copies no sound. */
+export interface AudioState {
+  lessonId: string
+  /** `addedAt` of the recording this is about. With another one there now, that one replaces it. */
+  of: number | undefined
+  /** The rest is as in a video. */
+  chosenAt?: number
+  synced?: string
+  replaces?: string
+  clash?: string
 }
 
 /** Where a lesson's video is on this device. Only a video that came in by syncing is a copy. */
@@ -95,7 +110,9 @@ export interface VideoHandle {
   handle: FileSystemFileHandle
 }
 
-/** A piece of a video that came in by syncing. */
+/**
+ * A piece of a video that came in by syncing. Audio is kept here too until all of it has arrived.
+ */
 export interface VideoPart {
   copy: string
   n: number
@@ -217,6 +234,10 @@ export class AppDatabase extends Dexie {
   forms!: Table<StoredForms, string>
   /** They stay out of backups and sync. */
   waves!: Table<Wave, string>
+  /** Only about this device, so they stay out of backups and sync. */
+  audioStates!: Table<AudioState, string>
+  /** Which lessons' audio syncs, where the person chose that. They sync like corrections. */
+  audioChoices!: Table<AudioChoice, string>
   meta!: Table<{ key: string; value: unknown }, string>
 
   constructor(name = 'dogear') {
@@ -241,6 +262,7 @@ export class AppDatabase extends Dexie {
     this.version(10).stores({ forms: 'lang' })
     this.version(11).stores({ ownDictionaries: 'id, lang' })
     this.version(12).stores({ waves: 'lessonId' })
+    this.version(13).stores({ audioStates: 'lessonId', audioChoices: 'lessonId' })
   }
 }
 

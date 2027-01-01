@@ -2,7 +2,7 @@ import { toast, toastError } from './components/Toast'
 import { db, type Lesson } from './db'
 import { type Content, markOf, nextEdition, otherVersion } from './lib/edition'
 import { replaceContent } from './lib/lesson'
-import { thisDevice } from './store'
+import { recordingOf, thisDevice } from './store'
 import { attachVideo, type ChosenVideo, holdVideo, putBack } from './videos'
 
 export interface Swap {
@@ -59,9 +59,7 @@ export async function swapContent(
       }
     }
     await db.lessons.put(after)
-    if (recording) {
-      await db.recordings.put({ lessonId: id, name: recording.name, blob: recording })
-    }
+    if (recording) await db.recordings.put(recordingOf(id, recording))
     if (video) await attachVideo(id, video)
 
     const mark = markOf(after)

@@ -4,10 +4,10 @@ import { setBackHandler } from '../back'
 import { HeadMenu } from '../components/HeadMenu'
 import { Icon } from '../components/Icon'
 import { chooseAudio } from '../components/MediaField'
+import { AudioElsewhere, useStored } from '../components/MediaSync'
 import { toast, toastError } from '../components/Toast'
 import { Speed, Track } from '../components/Track'
 import { Missing, useOpened } from '../components/VideoSource'
-import { useStoredVideo } from '../components/VideoSync'
 import { WithLesson } from '../components/WithLesson'
 import { db, type Lesson, type Video } from '../db'
 import { clock } from '../lib/cues'
@@ -83,7 +83,7 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
   const { lesson, video, recording } = props
   const { lang } = lesson
   const { opened, open, src } = useSource(lesson, recording)
-  const inDropbox = !!useStoredVideo(lesson.id)
+  const inDropbox = !!useStored('video', lesson.id)
   const player = useRef<HTMLVideoElement>(null)
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
@@ -379,6 +379,7 @@ function Maker(props: { lesson: Lesson; video: Video | null; recording: Blob | n
             onError={() => setProblem(true)}
           />
         )}
+        {!video && !recording && !inDropbox && <AudioElsewhere lessonId={lesson.id} />}
         {!video && (recording ? problem : !inDropbox) && (
           <NoMedia
             problem={problem}
